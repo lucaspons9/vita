@@ -40,13 +40,13 @@ struct TodayView: View {
             }
             .background(Color.white)
             .refreshable { await state.refreshHealth() }
-            .overlay(alignment: .bottomTrailing) { micButton }
+            .overlay(alignment: .bottomTrailing) { addButton }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType) }
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
             .onAppear { openRequestedVoiceLog(); openRequestedWorkoutLog() }
             .onChange(of: state.pendingWorkoutLog) { _, _ in openRequestedWorkoutLog() }
-            .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet().presentationDetents([.fraction(0.72), .large]) }
+            .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet().presentationDetents([.fraction(0.75), .large]).presentationDragIndicator(.visible) }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.medium]) }
             .sheet(isPresented: $showSleepCheckIn, onDismiss: { state.markSleepPrompted() }) {
                 SleepCheckInSheet().presentationDetents([.medium])
@@ -109,17 +109,21 @@ struct TodayView: View {
         .background(RoundedRectangle(cornerRadius: 18).fill(Palette.sleep.opacity(0.08)))
     }
 
-    private var micButton: some View {
-        Button { voiceType = nil; showVoiceLog = true } label: {
-            Image(systemName: "mic.fill")
-                .font(.system(size: 24, weight: .semibold))
+    /// One entry point for logging: food (voice first) or a workout.
+    private var addButton: some View {
+        Menu {
+            Button { showWorkoutLog = true } label: { Label("Workout", systemImage: "figure.run") }
+            Button { voiceType = nil; showVoiceLog = true } label: { Label("Food", systemImage: "fork.knife") }
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 66, height: 66)
                 .background(Circle().fill(Palette.ink))
                 .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
         }
-        .buttonStyle(PressableStyle())
-        .accessibilityLabel("Log food by voice")
+        .menuOrder(.fixed)
+        .accessibilityLabel("Add food or workout")
         .padding(.trailing, 20)
         .padding(.bottom, 16)
         .sensoryFeedback(.impact, trigger: showVoiceLog)

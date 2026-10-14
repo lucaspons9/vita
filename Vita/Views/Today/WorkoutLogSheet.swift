@@ -13,7 +13,7 @@ struct WorkoutLogSheet: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("What did you do?")
                 .font(.system(size: 24, weight: .bold))
-                .padding(.top, 28)
+                .padding(.top, 40)
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(WorkoutKind.allCases) { k in
