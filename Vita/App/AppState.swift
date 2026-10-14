@@ -359,6 +359,7 @@ final class AppState {
 
     private func seedDemo() {
         hasOnboarded = true
+        sleepLogs = []
         healthConnected = true
         let cal = Calendar.current
         let today = cal.startOfDay(for: .now)
