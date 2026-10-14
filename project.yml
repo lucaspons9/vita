@@ -24,7 +24,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lucaspons.vita
         # Supabase edge function, e.g. https://<ref>.supabase.co/functions/v1/analyze-meal
-        VITA_API_URL: ""
+        VITA_API_URL: "https://fowhituldmfepkcrhmtg.supabase.co/functions/v1/analyze-meal"
         CODE_SIGN_ENTITLEMENTS: Vita/Vita.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
