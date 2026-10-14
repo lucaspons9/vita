@@ -64,18 +64,26 @@ final class HealthManager {
         )
         guard let samples = try? await descriptor.result(for: store) else { return [] }
 
-        let asleep = HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue)
-        var intervalsByDay: [Date: [(Date, Date)]] = [:]
-        for s in samples where asleep.contains(s.value) {
+        let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
+        let inBed = HKCategoryValueSleepAnalysis.inBed.rawValue
+        var asleepByDay: [Date: [(Date, Date)]] = [:]
+        var inBedByDay: [Date: [(Date, Date)]] = [:]
+        for s in samples where asleep.contains(s.value) || s.value == inBed {
             // Anything ending after 18:00 belongs to the next morning.
             let shifted = s.endDate.addingTimeInterval(6 * 3600)
             let day = cal.startOfDay(for: shifted)
-            intervalsByDay[day, default: []].append((s.startDate, s.endDate))
+            if s.value == inBed {
+                inBedByDay[day, default: []].append((s.startDate, s.endDate))
+            } else {
+                asleepByDay[day, default: []].append((s.startDate, s.endDate))
+            }
         }
 
         return (0..<days).reversed().compactMap { offset -> DayStat? in
             guard let day = cal.date(byAdding: .day, value: -offset, to: todayStart) else { return nil }
-            let merged = Self.merge(intervalsByDay[day] ?? [])
+            // Without a Watch or tracker, iPhone only logs "In Bed" from its sleep schedule; use it as the estimate.
+            let intervals = asleepByDay[day] ?? inBedByDay[day] ?? []
+            let merged = Self.merge(intervals)
             let seconds = merged.reduce(0) { $0 + $1.1.timeIntervalSince($1.0) }
             return DayStat(date: day, value: seconds / 3600)
         }
