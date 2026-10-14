@@ -6,6 +6,8 @@ struct DayDetailView: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
     @State private var showSleep = false
+    @State private var deletions = 0
+    @State private var closing = false
 
     private var isToday: Bool { Calendar.current.isDateInToday(day) }
 
@@ -44,12 +46,12 @@ struct DayDetailView: View {
                             trailing: "\(w.minutes) min")
                             .swipeActions {
                                 if !w.fromHealth {
-                                    Button("Delete", systemImage: "trash", role: .destructive) { state.deleteWorkout(w) }
+                                    Button("Delete", systemImage: "trash", role: .destructive) { delete { state.deleteWorkout(w) } }
                                 }
                             }
                             .contextMenu {
                                 if !w.fromHealth {
-                                    Button("Delete", systemImage: "trash", role: .destructive) { state.deleteWorkout(w) }
+                                    Button("Delete", systemImage: "trash", role: .destructive) { delete { state.deleteWorkout(w) } }
                                 }
                             }
                     }
@@ -67,10 +69,10 @@ struct DayDetailView: View {
                                     detail: "P\(meal.protein) C\(meal.carbs) F\(meal.fat)",
                                     trailing: "\(meal.calories) kcal")
                                     .swipeActions {
-                                        Button("Delete", systemImage: "trash", role: .destructive) { state.deleteMeal(meal) }
+                                        Button("Delete", systemImage: "trash", role: .destructive) { delete { state.deleteMeal(meal) } }
                                     }
                                     .contextMenu {
-                                        Button("Delete", systemImage: "trash", role: .destructive) { state.deleteMeal(meal) }
+                                        Button("Delete", systemImage: "trash", role: .destructive) { delete { state.deleteMeal(meal) } }
                                     }
                             }
                         } header: {
@@ -93,13 +95,20 @@ struct DayDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.fontWeight(.semibold)
+                    Button("Done") { closing = true; dismiss() }.fontWeight(.semibold)
                 }
             }
             .overlay(alignment: .bottomTrailing) { AddMenuButton(day: day) }
             .sheet(isPresented: $showSleep) { SleepCheckInSheet(day: day).sleepSheetStyle() }
+            .sensoryFeedback(.warning, trigger: deletions)
+            .sensoryFeedback(.impact(weight: .light), trigger: closing) { _, new in new }
         }
         .presentationBackground(.white)
+    }
+
+    private func delete(_ action: () -> Void) {
+        action()
+        deletions += 1
     }
 
     private var title: String {

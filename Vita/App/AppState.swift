@@ -28,6 +28,8 @@ final class AppState {
     var sleepPromptedDay: String { didSet { persist() } }
     /// Workouts logged in Vita (Health ones are read fresh into `healthWorkouts`).
     var workoutLogs: [Workout] { didSet { persist() } }
+    /// Bumped whenever the user logs a meal, workout or sleep; drives the success haptic.
+    private(set) var entriesLogged = 0
     /// Start of workout tracking, so "no workout in 3 days" doesn't fire for brand-new users.
     var activitySince: Date { didSet { persist() } }
     private var healthWorkoutsAsked: Bool { didSet { persist() } }
@@ -325,6 +327,7 @@ final class AppState {
 
     func addMeal(_ meal: Meal) {
         meals.append(meal)
+        entriesLogged += 1
         if healthConnected && !isDemo {
             Task { await health.saveMeal(calories: meal.calories, date: meal.date) }
         }
@@ -473,6 +476,7 @@ final class AppState {
             ? Date.now.addingTimeInterval(-Double(minutes * 60))
             : day.at(minutes: 18 * 60)
         workoutLogs = Array(workoutLogs.suffix(500)) + [Workout(date: start, kind: kind, minutes: minutes, calories: kcal)]
+        entriesLogged += 1
         refreshNudges()
     }
 
@@ -522,6 +526,7 @@ final class AppState {
         let key = Self.dayKey(day)
         sleepLogs = Array(sleepLogs.filter { $0.day != key }.suffix(60)) + [SleepLog(day: key, hours: hours, quality: quality)]
         if Calendar.current.isDateInToday(day) { sleepPromptedDay = key }
+        entriesLogged += 1
         refreshNudges()
     }
 

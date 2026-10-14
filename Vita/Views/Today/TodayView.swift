@@ -43,6 +43,7 @@ struct TodayView: View {
                 SleepCheckInSheet().sleepSheetStyle()
             }
             .sheet(item: $selectedDay) { DayDetailView(day: $0.date) }
+            .sensoryFeedback(.selection, trigger: selectedDay?.date) { _, new in new != nil }
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
                 await state.askForWorkoutAccessIfNeeded()

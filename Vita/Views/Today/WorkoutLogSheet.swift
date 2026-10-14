@@ -7,6 +7,8 @@ struct WorkoutLogSheet: View {
     @State private var kind: WorkoutKind?
     @State private var minutes = 30
     @State private var day: Date
+    /// Counts taps (not the prefilled pick) so opening the sheet stays silent.
+    @State private var picks = 0
 
     init(day: Date = .now) { _day = State(initialValue: day) }
 
@@ -22,7 +24,7 @@ struct WorkoutLogSheet: View {
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(WorkoutKind.allCases) { k in
-                    Button { kind = k } label: {
+                    Button { if kind != k { kind = k; picks += 1 } } label: {
                         VStack(spacing: 6) {
                             Image(systemName: k.symbol).font(.system(size: 22))
                             Text(k.title)
@@ -42,7 +44,7 @@ struct WorkoutLogSheet: View {
             Text("How long?").font(.system(size: 17, weight: .semibold))
             HStack(spacing: 8) {
                 ForEach(durations, id: \.self) { d in
-                    Button { minutes = d } label: {
+                    Button { if minutes != d { minutes = d; picks += 1 } } label: {
                         Text("\(d) min")
                             .font(.system(size: 14, weight: .semibold))
                             .frame(maxWidth: .infinity)
@@ -68,7 +70,7 @@ struct WorkoutLogSheet: View {
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 22)
         .padding(.bottom, 12)
-        .sensoryFeedback(.selection, trigger: kind)
+        .sensoryFeedback(.selection, trigger: picks)
         .onAppear { kind = state.workoutLogs.last?.kind }
     }
 }

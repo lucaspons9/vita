@@ -71,7 +71,9 @@ struct MainView: View {
 
     var body: some View {
         tabs
-            .sensoryFeedback(.impact, trigger: addSheet == .chooser)
+            .sensoryFeedback(trigger: addSheet) { _, new in new == nil ? nil : .impact(weight: .light) }
+            .sensoryFeedback(.selection, trigger: tab)
+            .sensoryFeedback(.success, trigger: state.entriesLogged)
             .sheet(item: $addSheet) { sheet in
                 switch sheet {
                 case .chooser: AddChooserSheet { addSheet = .log($0) }

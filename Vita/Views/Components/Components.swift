@@ -14,6 +14,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .background(Capsule().fill(isEnabled ? Palette.ink : Color(white: 0.72)))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)
+            .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in pressed }
     }
 }
 
@@ -80,7 +81,7 @@ struct OptionCard: View {
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(selected ? Palette.ink : Palette.stroke, lineWidth: selected ? 1.5 : 1))
         }
         .buttonStyle(PressableStyle())
-        .sensoryFeedback(.selection, trigger: selected)
+        .sensoryFeedback(.selection, trigger: selected) { _, isSelected in isSelected }
     }
 }
 
@@ -126,6 +127,7 @@ struct SegmentedToggle<T: Hashable>: View {
         }
         .padding(3)
         .background(Capsule().fill(Palette.track))
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -187,7 +189,7 @@ struct RulerPicker: View {
         .onChange(of: position) { _, new in
             if let new { value = range.lowerBound + Double(new) * step }
         }
-        .sensoryFeedback(.selection, trigger: position)
+        .sensoryFeedback(.selection, trigger: position) { old, _ in old != nil }
     }
 }
 

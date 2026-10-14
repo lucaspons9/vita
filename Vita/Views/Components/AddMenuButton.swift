@@ -52,7 +52,7 @@ struct AddMenuButton: View {
         .accessibilityLabel("Add food, workout or sleep")
         .padding(.trailing, 20)
         .padding(.bottom, 16)
-        .sensoryFeedback(.impact, trigger: sheet)
+        .sensoryFeedback(trigger: sheet) { _, new in new == nil ? nil : .impact(weight: .light) }
         .sheet(item: $sheet) { LogSheet(kind: $0, day: day) }
     }
 }

@@ -15,6 +15,7 @@ struct VoiceLogSheet: View {
     @State private var showPaywall = false
     @FocusState private var fieldFocused: Bool
     @State private var keyboardUp = false
+    @State private var micTaps = 0
 
     init(initialType: MealType? = nil, day: Date = .now) {
         self.initialType = initialType
@@ -96,7 +97,7 @@ struct VoiceLogSheet: View {
                     .animation(.smooth, value: speech.isRecording)
                 }
                 .buttonStyle(PressableStyle())
-                .sensoryFeedback(.impact(weight: .medium), trigger: speech.isRecording)
+                .sensoryFeedback(.impact(weight: .medium), trigger: micTaps)
             }
 
             if let error = speech.errorMessage {
@@ -153,6 +154,7 @@ struct VoiceLogSheet: View {
     }
 
     private func toggleRecording() {
+        micTaps += 1
         if speech.isRecording { speech.stop() } else { Task { await speech.start() } }
     }
 
@@ -216,6 +218,7 @@ private struct MealsResultView: View {
             .padding(.horizontal, 22)
         }
         .scrollDismissesKeyboard(.interactively)
+        .sensoryFeedback(.warning, trigger: meals.count) { old, new in new < old }
     }
 }
 
@@ -228,6 +231,7 @@ private struct MealCard: View {
     @State private var editingDish = false
     @State private var dishDraft = ""
     @State private var updating = false
+    @State private var removedItems = 0
     @FocusState private var focus: Field?
 
     private enum Field: Hashable { case dish, calories, protein, fat }
@@ -287,6 +291,7 @@ private struct MealCard: View {
                             if items.count > 1 {
                                 Button {
                                     withAnimation { meal.items.removeAll { $0.id == item.id } }
+                                    removedItems += 1
                                 } label: {
                                     Image(systemName: "minus.circle.fill").foregroundStyle(Palette.stroke)
                                 }
@@ -298,6 +303,8 @@ private struct MealCard: View {
                 }
             }
         }
+        .sensoryFeedback(.selection, trigger: meal.type)
+        .sensoryFeedback(.warning, trigger: removedItems)
         .toolbar {
             if focus != nil {
                 ToolbarItemGroup(placement: .keyboard) {

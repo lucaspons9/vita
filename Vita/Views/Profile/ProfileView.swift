@@ -112,6 +112,7 @@ struct ProfileView: View {
             .sheet(isPresented: $showPaywall) { PaywallSheet() }
             .task { await state.refreshAIStatus() }
             .onChange(of: state.profile) { _, _ in state.refreshNudges() }
+            .sensoryFeedback(.warning, trigger: confirmReset) { _, showing in showing }
             .confirmationDialog("Erase your data and redo onboarding?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Start over", role: .destructive) { state.resetAll() }
             }

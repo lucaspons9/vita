@@ -7,6 +7,8 @@ struct SleepCheckInSheet: View {
     @State private var quality: SleepQuality?
     /// The morning you woke up.
     @State private var day: Date
+    /// Counts taps (not prefills on load) so opening the sheet or changing day stays silent.
+    @State private var picks = 0
 
     init(day: Date = .now) { _day = State(initialValue: day) }
 
@@ -23,18 +25,17 @@ struct SleepCheckInSheet: View {
             .padding(.top, 28)
 
             HStack(spacing: 28) {
-                stepButton("minus") { hours = max(hours - 0.25, 2) }
+                stepButton("minus") { setHours(hours - 0.25) }
                 Text(Coach.formatHours(hours))
                     .font(.system(size: 44, weight: .bold, design: .rounded))
                     .contentTransition(.numericText())
                     .frame(minWidth: 150)
-                stepButton("plus") { hours = min(hours + 0.25, 14) }
+                stepButton("plus") { setHours(hours + 0.25) }
             }
-            .sensoryFeedback(.selection, trigger: hours)
 
             HStack(spacing: 10) {
                 ForEach(SleepQuality.allCases, id: \.self) { q in
-                    Button { quality = quality == q ? nil : q } label: {
+                    Button { quality = quality == q ? nil : q; picks += 1 } label: {
                         Text(q.title)
                             .font(.system(size: 15, weight: .semibold))
                             .frame(maxWidth: .infinity)
@@ -57,8 +58,16 @@ struct SleepCheckInSheet: View {
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 22)
         .padding(.bottom, 12)
+        .sensoryFeedback(.selection, trigger: picks)
         .onAppear(perform: load)
         .onChange(of: day) { _, _ in load() }
+    }
+
+    private func setHours(_ value: Double) {
+        let value = min(max(value, 2), 14)
+        guard value != hours else { return }
+        hours = value
+        picks += 1
     }
 
     private func load() {

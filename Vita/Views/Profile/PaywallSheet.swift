@@ -6,6 +6,7 @@ struct PaywallSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var key = ""
     @State private var showKey = false
+    @State private var appeared = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -71,6 +72,8 @@ struct PaywallSheet: View {
         }
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 22).padding(.bottom, 8)
+        .onAppear { appeared = true }
+        .sensoryFeedback(.warning, trigger: appeared)
         .task { await state.pro.load() }
     }
 }
