@@ -47,12 +47,15 @@ function base64urlDecode(s: string): Uint8Array {
 }
 
 const SYSTEM_PROMPT =
-  "You are a nutrition assistant. The user describes what they ate, in any language. " +
-  "Estimate realistic portions and return ONLY JSON: " +
-  '{"title": short meal name in the user\'s language, "health_score": integer 1-10, ' +
-  '"items": [{"name": string, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}.';
+  "You are a nutrition assistant. The user describes what they ate, in any language, possibly several meals at once " +
+  "(e.g. lunch and dinner). Split it into one entry per meal and estimate realistic portions. Return ONLY JSON: " +
+  '{"meals": [{"type": "breakfast"|"lunch"|"dinner"|"snack"|null (null if the user did not say which meal), ' +
+  '"title": short meal name in the user\'s language, "health_score": integer 1-10, ' +
+  '"items": [{"name": string, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}]}.';
 
-async function analyze(text: string): Promise<unknown> {
+const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"];
+
+async function analyze(text: string): Promise<Record<string, unknown>[]> {
   const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
     method: "POST",
     headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
@@ -60,7 +63,7 @@ async function analyze(text: string): Promise<unknown> {
       model: MODEL,
       response_format: { type: "json_object" },
       temperature: 0.2,
-      max_tokens: 600,
+      max_tokens: 1200,
       messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: text }],
     }),
     signal: AbortSignal.timeout(20_000),
@@ -68,8 +71,12 @@ async function analyze(text: string): Promise<unknown> {
   if (!res.ok) throw new Error(`openai ${res.status}`);
   const content = (await res.json()).choices?.[0]?.message?.content;
   const parsed = JSON.parse(content);
-  if (!Array.isArray(parsed?.items) || typeof parsed?.title !== "string") throw new Error("bad ai payload");
-  return parsed;
+  const meals = (Array.isArray(parsed?.meals) ? parsed.meals : [parsed])
+    .filter((m: any) => Array.isArray(m?.items) && m.items.length > 0 && typeof m?.title === "string")
+    .slice(0, 4)
+    .map((m: any) => ({ ...m, type: MEAL_TYPES.includes(m.type) ? m.type : null }));
+  if (meals.length === 0) throw new Error("bad ai payload");
+  return meals;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -96,7 +103,7 @@ Deno.serve(async (req) => {
   }
 
   const text = (body.text ?? "").trim();
-  if (!text || text.length > 500) return json({ error: "bad_text" }, 400);
+  if (!text || text.length > 1000) return json({ error: "bad_text" }, 400);
 
   const { data: remaining, error } = await db.rpc("consume_log", {
     p_device: device, p_pro: pro, p_free_limit: FREE_LOGS, p_pro_daily: PRO_DAILY_LOGS,
@@ -105,8 +112,9 @@ Deno.serve(async (req) => {
   if (remaining < 0) return json({ error: pro ? "daily_limit" : "free_limit", pro, free_remaining: 0 }, 402);
 
   try {
-    const analysis = await analyze(text);
-    return json({ analysis, pro, free_remaining: pro ? null : remaining });
+    const meals = await analyze(text);
+    // `analysis` (first meal) keeps older app versions working.
+    return json({ analysis: meals[0], meals, pro, free_remaining: pro ? null : remaining });
   } catch (e) {
     console.error(e);
     await db.rpc("refund_log", { p_device: device, p_pro: pro });

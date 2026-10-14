@@ -329,13 +329,13 @@ final class AppState {
     var usesOwnKey: Bool { !openAIKey.isEmpty }
 
     /// Analyzes a meal and returns whether to offer Vita Pro (free allowance just ran out, at most once a day).
-    func analyzeFood(_ text: String) async -> (FoodAnalysis, offerPro: Bool) {
+    func analyzeFood(_ text: String) async -> ([FoodAnalysis], offerPro: Bool) {
         let r = await FoodAnalyzer.analyze(text, apiKey: openAIKey, transaction: pro.activeTransaction)
         if r.source == .vita || r.limitReached { freeAILogsLeft = r.isPro ? freeAILogsLeft : r.freeRemaining }
         let today = Self.dayKey(.now)
         let offer = r.limitReached && paywallShownDay != today
         if offer { paywallShownDay = today }
-        return (r.analysis, offer)
+        return (r.meals, offer)
     }
 
     func refreshAIStatus() async {

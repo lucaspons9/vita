@@ -3,7 +3,7 @@ import Foundation
 /// Client for Vita's hosted food AI (Supabase edge function `analyze-meal`).
 enum VitaAPI {
     enum Analysis {
-        case ok(FoodAnalysis, freeRemaining: Int?, pro: Bool)
+        case ok([FoodAnalysis], freeRemaining: Int?, pro: Bool)
         case limitReached(pro: Bool)
     }
 
@@ -16,6 +16,7 @@ enum VitaAPI {
 
     private struct Response: Decodable {
         var analysis: FoodAnalyzer.Payload?
+        var meals: [FoodAnalyzer.Payload]?
         var pro: Bool?
         var free_remaining: Int?
         var error: String?
@@ -25,8 +26,9 @@ enum VitaAPI {
     static func analyze(_ text: String, transaction: String?) async -> Analysis? {
         guard let (code, r) = await post(["device_id": Keychain.deviceID, "text": text, "transaction": transaction]) else { return nil }
         if code == 402 { return .limitReached(pro: r.pro ?? false) }
-        guard code == 200, let payload = r.analysis else { return nil }
-        return .ok(FoodAnalyzer.make(payload), freeRemaining: r.free_remaining, pro: r.pro ?? false)
+        guard code == 200, let payloads = r.meals ?? r.analysis.map({ [$0] }) else { return nil }
+        let meals = payloads.map(FoodAnalyzer.make).filter { !$0.items.isEmpty }
+        return .ok(meals, freeRemaining: r.free_remaining, pro: r.pro ?? false)
     }
 
     static func status(transaction: String?) async -> Status? {

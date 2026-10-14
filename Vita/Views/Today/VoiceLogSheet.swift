@@ -8,7 +8,7 @@ struct VoiceLogSheet: View {
     @State private var typed = ""
     @State private var typing = false
     @State private var analyzing = false
-    @State private var result: FoodAnalysis?
+    @State private var results: [FoodAnalysis] = []
     var initialType: MealType?
     @State private var mealType: MealType = .snack
     @State private var showPaywall = false
@@ -17,8 +17,10 @@ struct VoiceLogSheet: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let result {
-                    ResultView(result: Binding(get: { result }, set: { self.result = $0 }), mealType: $mealType)
+                if results.count > 1 {
+                    MultiResultView(meals: $results)
+                } else if !results.isEmpty {
+                    ResultView(result: $results[0], mealType: $mealType)
                 } else if analyzing {
                     VStack(spacing: 16) {
                         ProgressView().controlSize(.large)
@@ -113,10 +115,10 @@ struct VoiceLogSheet: View {
 
     @ViewBuilder
     private var bottomBar: some View {
-        if result != nil {
+        if !results.isEmpty {
             HStack(spacing: 12) {
                 Button {
-                    result = nil
+                    results = []
                     typed = ""
                     speech.transcript = ""
                 } label: {
@@ -126,7 +128,8 @@ struct VoiceLogSheet: View {
                         .frame(maxWidth: .infinity).frame(height: 58)
                         .overlay(Capsule().stroke(Palette.stroke, lineWidth: 1.5))
                 }
-                Button("Done", action: save).buttonStyle(PrimaryButtonStyle())
+                Button(results.count > 1 ? "Save \(results.count) meals" : "Done", action: save)
+                    .buttonStyle(PrimaryButtonStyle())
             }
             .padding(.horizontal, 22).padding(.bottom, 8)
         } else if !analyzing {
@@ -152,9 +155,11 @@ struct VoiceLogSheet: View {
         fieldFocused = false
         withAnimation { analyzing = true }
         Task {
-            let (r, offerPro) = await state.analyzeFood(text)
+            let (meals, offerPro) = await state.analyzeFood(text)
+            let guess = mealType
             withAnimation(.smooth) {
-                result = r
+                if meals.count == 1, let named = meals[0].type { mealType = named }
+                results = meals.map { var m = $0; m.type = m.type ?? guess; return m }
                 analyzing = false
             }
             if offerPro { showPaywall = true }
@@ -162,9 +167,11 @@ struct VoiceLogSheet: View {
     }
 
     private func save() {
-        guard let result else { return }
-        state.addMeal(Meal(date: .now, type: mealType, title: result.title, transcript: currentText,
-                           items: result.items, healthScore: result.healthScore))
+        guard !results.isEmpty else { return }
+        for r in results {
+            state.addMeal(Meal(date: .now, type: results.count == 1 ? mealType : (r.type ?? mealType), title: r.title,
+                               transcript: currentText, items: r.items, healthScore: r.healthScore))
+        }
         dismiss()
     }
 
@@ -173,6 +180,92 @@ struct VoiceLogSheet: View {
         let options: [(MealType, Int)] = [(.breakfast, p.breakfastMinutes), (.lunch, p.lunchMinutes), (.dinner, p.dinnerMinutes)]
         let closest = options.min { abs($0.1 - m) < abs($1.1 - m) }!
         return abs(closest.1 - m) <= 90 ? closest.0 : .snack
+    }
+}
+
+/// Several meals from one description ("pasta for lunch, salad for dinner"): one card per meal.
+private struct MultiResultView: View {
+    @Binding var meals: [FoodAnalysis]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(meals.count) meals").font(.system(size: 26, weight: .bold))
+                    Text("\(meals.reduce(0) { $0 + $1.items.reduce(0) { $0 + $1.calories } }) kcal in total")
+                        .font(.system(size: 15)).foregroundStyle(Palette.secondary)
+                }
+                .padding(.top, 8)
+
+                ForEach($meals) { $meal in
+                    MealCard(meal: $meal, canRemove: meals.count > 1) {
+                        withAnimation { meals.removeAll { $0.id == meal.id } }
+                    }
+                }
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 22)
+        }
+    }
+}
+
+private struct MealCard: View {
+    @Binding var meal: FoodAnalysis
+    var canRemove: Bool
+    var onRemove: () -> Void
+
+    var body: some View {
+        let items = meal.items
+        Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(meal.title).font(.system(size: 18, weight: .bold))
+                    Spacer()
+                    Text("\(items.reduce(0) { $0 + $1.calories }) kcal").font(.system(size: 16, weight: .semibold))
+                    if canRemove {
+                        Button(action: onRemove) {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.stroke)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove meal")
+                    }
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(MealType.allCases) { t in
+                            Button { meal.type = t } label: {
+                                Text(t.title)
+                                    .font(.system(size: 14, weight: .medium))
+                                    .padding(.horizontal, 12).padding(.vertical, 7)
+                                    .foregroundStyle(meal.type == t ? .white : Palette.ink)
+                                    .background(Capsule().fill(meal.type == t ? Palette.ink : Palette.card))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                Text("P \(items.reduce(0) { $0 + $1.protein })g · C \(items.reduce(0) { $0 + $1.carbs })g · F \(items.reduce(0) { $0 + $1.fat })g")
+                    .font(.system(size: 13)).foregroundStyle(Palette.secondary)
+
+                ForEach(items) { item in
+                    HStack {
+                        Text(item.name).font(.system(size: 15))
+                        Spacer()
+                        Text("\(item.calories) kcal").font(.system(size: 14)).foregroundStyle(Palette.secondary)
+                        if items.count > 1 {
+                            Button {
+                                withAnimation { meal.items.removeAll { $0.id == item.id } }
+                            } label: {
+                                Image(systemName: "minus.circle.fill").foregroundStyle(Palette.stroke)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
