@@ -59,8 +59,13 @@ enum NotificationManager {
     /// never nag about something already done.
     static func reschedule(_ i: NudgeInput) async {
         let center = UNUserNotificationCenter.current()
-        let stale = await center.pendingNotificationRequests().map(\.identifier).filter { !$0.hasPrefix(keepPrefix) }
-        center.removePendingNotificationRequests(withIdentifiers: stale)
+        // Re-planned reminders are rebuilt below; snoozed ones are kept unless their meal is already done.
+        let stale = await center.pendingNotificationRequests().filter { r in
+            guard r.identifier.hasPrefix(keepPrefix) else { return true }
+            let meal = (r.content.userInfo["meal"] as? String).flatMap(MealType.init(rawValue:))
+            return meal.map(i.doneMealsToday.contains) ?? false
+        }
+        center.removePendingNotificationRequests(withIdentifiers: stale.map(\.identifier))
         guard i.enabled else { return }
 
         let cal = Calendar.current
