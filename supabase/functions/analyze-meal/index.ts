@@ -50,6 +50,7 @@ const SYSTEM_PROMPT =
   "You are a nutrition assistant. The user describes what they ate, in any language, possibly several meals at once " +
   "(e.g. lunch and dinner). Split it into one entry per meal and estimate realistic portions. Return ONLY JSON: " +
   '{"meals": [{"type": "breakfast"|"lunch"|"dinner"|"snack"|null (null if the user did not say which meal), ' +
+  '"dish": what they said they ate for that meal, in their words and language, tidied up, ' +
   '"title": short meal name in the user\'s language, "health_score": integer 1-10, ' +
   '"items": [{"name": string, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}]}.';
 

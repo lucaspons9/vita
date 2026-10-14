@@ -17,10 +17,8 @@ struct VoiceLogSheet: View {
     var body: some View {
         NavigationStack {
             Group {
-                if results.count > 1 {
-                    MultiResultView(meals: $results)
-                } else if !results.isEmpty {
-                    ResultView(result: $results[0], mealType: $mealType)
+                if !results.isEmpty {
+                    MealsResultView(meals: $results)
                 } else if analyzing {
                     VStack(spacing: 16) {
                         ProgressView().controlSize(.large)
@@ -169,8 +167,8 @@ struct VoiceLogSheet: View {
     private func save() {
         guard !results.isEmpty else { return }
         for r in results {
-            state.addMeal(Meal(date: .now, type: results.count == 1 ? mealType : (r.type ?? mealType), title: r.title,
-                               transcript: currentText, items: r.items, healthScore: r.healthScore))
+            state.addMeal(Meal(date: .now, type: r.type ?? mealType, title: r.title,
+                               transcript: r.dish.isEmpty ? currentText : r.dish, items: r.items, healthScore: r.healthScore))
         }
         dismiss()
     }
@@ -183,20 +181,16 @@ struct VoiceLogSheet: View {
     }
 }
 
-/// Several meals from one description ("pasta for lunch, salad for dinner"): one card per meal.
-private struct MultiResultView: View {
+/// One card per meal described: what you ate in your words, then calories, protein and fat.
+private struct MealsResultView: View {
     @Binding var meals: [FoodAnalysis]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(meals.count) meals").font(.system(size: 26, weight: .bold))
-                    Text("\(meals.reduce(0) { $0 + $1.items.reduce(0) { $0 + $1.calories } }) kcal in total")
-                        .font(.system(size: 15)).foregroundStyle(Palette.secondary)
-                }
-                .padding(.top, 8)
-
+                Text(meals.count > 1 ? "\(meals.count) meals" : "Your meal")
+                    .font(.system(size: 26, weight: .bold))
+                    .padding(.top, 8)
                 ForEach($meals) { $meal in
                     MealCard(meal: $meal, canRemove: meals.count > 1) {
                         withAnimation { meals.removeAll { $0.id == meal.id } }
@@ -213,146 +207,88 @@ private struct MealCard: View {
     @Binding var meal: FoodAnalysis
     var canRemove: Bool
     var onRemove: () -> Void
+    @State private var showItems = false
 
     var body: some View {
         let items = meal.items
         Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(meal.title).font(.system(size: 18, weight: .bold))
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Menu {
+                        ForEach(MealType.allCases) { t in
+                            Button { meal.type = t } label: { Label(t.title, systemImage: t.symbol) }
+                        }
+                    } label: {
+                        Label(meal.type?.title ?? "Meal", systemImage: meal.type?.symbol ?? "fork.knife")
+                            .font(.system(size: 14, weight: .semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .foregroundStyle(Palette.ink)
+                            .background(Capsule().fill(Palette.card))
+                    }
                     Spacer()
-                    Text("\(items.reduce(0) { $0 + $1.calories }) kcal").font(.system(size: 16, weight: .semibold))
                     if canRemove {
                         Button(action: onRemove) {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.stroke)
+                            Image(systemName: "xmark.circle.fill").font(.system(size: 20)).foregroundStyle(Palette.stroke)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Remove meal")
                     }
                 }
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(MealType.allCases) { t in
-                            Button { meal.type = t } label: {
-                                Text(t.title)
-                                    .font(.system(size: 14, weight: .medium))
-                                    .padding(.horizontal, 12).padding(.vertical, 7)
-                                    .foregroundStyle(meal.type == t ? .white : Palette.ink)
-                                    .background(Capsule().fill(meal.type == t ? Palette.ink : Palette.card))
-                            }
-                            .buttonStyle(.plain)
-                        }
+                Text(meal.dish.isEmpty ? meal.title : meal.dish)
+                    .font(.system(size: 20, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 8) {
+                    stat("Calories", items.reduce(0) { $0 + $1.calories }, "kcal", Palette.ink)
+                    stat("Protein", items.reduce(0) { $0 + $1.protein }, "g", Palette.protein)
+                    stat("Fat", items.reduce(0) { $0 + $1.fat }, "g", Palette.fat)
+                }
+
+                Button {
+                    withAnimation(.smooth) { showItems.toggle() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(showItems ? "Hide details" : "Details · \(items.count) item\(items.count == 1 ? "" : "s")")
+                        Image(systemName: showItems ? "chevron.up" : "chevron.down")
                     }
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Palette.secondary)
                 }
+                .buttonStyle(.plain)
 
-                Text("P \(items.reduce(0) { $0 + $1.protein })g · C \(items.reduce(0) { $0 + $1.carbs })g · F \(items.reduce(0) { $0 + $1.fat })g")
-                    .font(.system(size: 13)).foregroundStyle(Palette.secondary)
-
-                ForEach(items) { item in
-                    HStack {
-                        Text(item.name).font(.system(size: 15))
-                        Spacer()
-                        Text("\(item.calories) kcal").font(.system(size: 14)).foregroundStyle(Palette.secondary)
-                        if items.count > 1 {
-                            Button {
-                                withAnimation { meal.items.removeAll { $0.id == item.id } }
-                            } label: {
-                                Image(systemName: "minus.circle.fill").foregroundStyle(Palette.stroke)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct ResultView: View {
-    @Binding var result: FoodAnalysis
-    @Binding var mealType: MealType
-
-    var body: some View {
-        let items = result.items
-        let kcal = items.reduce(0) { $0 + $1.calories }
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(result.title).font(.system(size: 26, weight: .bold)).padding(.top, 8)
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(MealType.allCases) { t in
-                            Button { mealType = t } label: {
-                                Text(t.title)
-                                    .font(.system(size: 14, weight: .medium))
-                                    .padding(.horizontal, 14).padding(.vertical, 8)
-                                    .foregroundStyle(mealType == t ? .white : Palette.ink)
-                                    .background(Capsule().fill(mealType == t ? Palette.ink : Palette.card))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                    tile("Calories", "\(kcal)", "flame.fill", Palette.ink)
-                    tile("Carbs", "\(items.reduce(0) { $0 + $1.carbs })g", "leaf.fill", Palette.carbs)
-                    tile("Protein", "\(items.reduce(0) { $0 + $1.protein })g", "bolt.heart.fill", Palette.protein)
-                    tile("Fat", "\(items.reduce(0) { $0 + $1.fat })g", "drop.fill", Palette.fat)
-                }
-
-                Card(padding: 16) {
-                    VStack(alignment: .leading, spacing: 10) {
+                if showItems {
+                    ForEach(items) { item in
                         HStack {
-                            Text("Health score").font(.system(size: 15, weight: .medium))
+                            Text(item.name).font(.system(size: 15))
                             Spacer()
-                            Text("\(result.healthScore)/10").font(.system(size: 15, weight: .semibold))
-                        }
-                        ProgressView(value: Double(result.healthScore), total: 10)
-                            .tint(result.healthScore >= 7 ? Palette.steps : (result.healthScore >= 4 ? Palette.carbs : Palette.protein))
-                    }
-                }
-
-                Text("Items").font(.system(size: 17, weight: .bold)).padding(.top, 4)
-                ForEach(items) { item in
-                    HStack {
-                        Text(item.name).font(.system(size: 16))
-                        Spacer()
-                        Text("\(item.calories) kcal").font(.system(size: 15, weight: .medium)).foregroundStyle(Palette.secondary)
-                        if items.count > 1 {
-                            Button {
-                                withAnimation { result.items.removeAll { $0.id == item.id } }
-                            } label: {
-                                Image(systemName: "minus.circle.fill").foregroundStyle(Palette.stroke)
+                            Text("\(item.calories) kcal").font(.system(size: 14)).foregroundStyle(Palette.secondary)
+                            if items.count > 1 {
+                                Button {
+                                    withAnimation { meal.items.removeAll { $0.id == item.id } }
+                                } label: {
+                                    Image(systemName: "minus.circle.fill").foregroundStyle(Palette.stroke)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Remove \(item.name)")
                             }
-                            .buttonStyle(.plain)
                         }
                     }
-                    .padding(.vertical, 6)
-                    Divider()
                 }
             }
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 22)
         }
     }
 
-    private func tile(_ title: String, _ value: String, _ symbol: String, _ color: Color) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 15))
-                .foregroundStyle(color)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(Palette.card))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 13)).foregroundStyle(Palette.secondary)
-                Text(value).font(.system(size: 18, weight: .bold, design: .rounded))
+    private func stat(_ title: String, _ value: Int, _ unit: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text("\(value)").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(color)
+                Text(unit).font(.system(size: 12)).foregroundStyle(Palette.secondary)
             }
-            Spacer()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 18).fill(.white))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Palette.stroke))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Palette.card))
     }
 }

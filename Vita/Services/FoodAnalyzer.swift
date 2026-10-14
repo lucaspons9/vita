@@ -7,6 +7,8 @@ struct FoodAnalysis: Equatable, Identifiable {
     var healthScore: Int
     /// Meal the user named ("for lunch…"), if any.
     var type: MealType? = nil
+    /// What the user said they ate for this meal, in their words.
+    var dish = ""
 }
 
 struct FoodResult {
@@ -65,6 +67,7 @@ enum FoodAnalyzer {
         let health_score: Int
         let items: [Item]
         var type: String?
+        var dish: String?
     }
 
     struct MultiPayload: Decodable {
@@ -81,6 +84,7 @@ enum FoodAnalyzer {
         You are a nutrition assistant. The user describes what they ate, in any language, possibly several meals \
         at once (e.g. lunch and dinner). Split it into one entry per meal and estimate realistic portions. \
         Return ONLY JSON: {"meals": [{"type": "breakfast"|"lunch"|"dinner"|"snack"|null (null if no meal was named), \
+        "dish": what they said they ate for that meal, in their words and language, tidied up, \
         "title": short meal name in the user's language, "health_score": integer 1-10, \
         "items": [{"name": string, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}]}.
         """
@@ -109,7 +113,8 @@ enum FoodAnalyzer {
                          carbs: Int($0.carbs.rounded()), fat: Int($0.fat.rounded()))
             },
             healthScore: min(max(p.health_score, 1), 10),
-            type: p.type.flatMap(MealType.init(rawValue:))
+            type: p.type.flatMap(MealType.init(rawValue:)),
+            dish: p.dish ?? ""
         )
     }
 }
@@ -199,6 +204,7 @@ enum LocalFoodEstimator {
         guard Set(marks.map(\.type)).count > 1 else {
             var single = estimate(text)
             single.type = marks.first?.type
+            single.dish = tidy(text)
             return [single]
         }
 
@@ -224,9 +230,34 @@ enum LocalFoodEstimator {
             guard !found.items.isEmpty else { return nil }
             var a = analysis(found.items, found.scores)
             a.type = type
+            a.dish = tidy(part)
             return a
         }
-        return meals.isEmpty ? [estimate(text)] : meals
+        if meals.isEmpty {
+            var single = estimate(text)
+            single.dish = tidy(text)
+            return [single]
+        }
+        return meals
+    }
+
+    /// "i had pasta for " → "Pasta"
+    static func tidy(_ s: String) -> String {
+        let junk = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",.:;-"))
+        let leading = ["and ", "then ", "i had ", "i ate ", "had ", "for ", "y ", "luego ", "he comido ", "comí ", "para "]
+        let trailing = [" for", " and", " then", " para", " y", " de"]
+        var t = s.trimmingCharacters(in: junk)
+        var changed = true
+        while changed {
+            changed = false
+            for w in leading where t.lowercased().hasPrefix(w) {
+                t = String(t.dropFirst(w.count)).trimmingCharacters(in: junk); changed = true
+            }
+            for w in trailing where t.lowercased().hasSuffix(w) {
+                t = String(t.dropLast(w.count)).trimmingCharacters(in: junk); changed = true
+            }
+        }
+        return t.prefix(1).uppercased() + t.dropFirst()
     }
 
     static func estimate(_ text: String) -> FoodAnalysis {
