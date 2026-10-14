@@ -49,7 +49,7 @@ struct MainView: View {
     var body: some View {
         TabView(selection: $tab) {
             TodayView()
-                .tabItem { Label("Today", systemImage: "circle.circle") }
+                .tabItem { Label("Home", systemImage: "house.fill") }
                 .tag(0)
             StatsView()
                 .tabItem { Label("Stats", systemImage: "chart.bar.fill") }

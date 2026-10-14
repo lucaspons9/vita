@@ -79,10 +79,11 @@ struct PartBar: View {
 
 struct DeltaBadge: View {
     var delta: Int
+    var label = "vs week"
 
     var body: some View {
         let color = delta >= 0 ? Palette.steps : Palette.secondary
-        Text("\(delta >= 0 ? "+" : "")\(delta) vs week")
+        Text("\(delta >= 0 ? "+" : "")\(delta) \(label)")
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(color)
             .padding(.horizontal, 8).padding(.vertical, 3)
