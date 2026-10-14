@@ -28,11 +28,15 @@ struct ProfileView: View {
                     LabeledContent("Protein · Carbs · Fat", value: "\(plan.protein) · \(plan.carbs) · \(plan.fat) g")
                     LabeledContent("Steps", value: plan.steps.formatted())
                     LabeledContent("Sleep", value: Coach.formatHours(plan.sleepHours))
+                    if state.focusSleep {
+                        LabeledContent("Workouts", value: "\(plan.weeklyActiveMinutes) min / week")
+                    } else {
                     Picker("Workouts", selection: Binding(
                         get: { state.profile.weeklyActiveGoal ?? Plan.recommendedActiveMinutes(for: state.profile) },
                         set: { state.profile.weeklyActiveGoal = $0 }
                     )) {
                         ForEach(Plan.activeMinuteOptions, id: \.self) { Text("\($0) min / week").tag($0) }
+                    }
                     }
                 }
 

@@ -536,6 +536,7 @@ struct PlanReadyStep: View {
                 row("fork.knife", Palette.food, "\(plan.calories.formatted()) kcal",
                     "\(plan.protein)g protein · \(plan.carbs)g carbs · \(plan.fat)g fat")
                 row("figure.walk", Palette.steps, "\(plan.steps.formatted()) steps", "About \(plan.steps / 100) minutes of walking")
+                row("figure.run", Palette.steps, "\(plan.weeklyActiveMinutes) min of workouts", "Per week, any sport counts")
                 row("moon.fill", Palette.sleep, "\(Coach.formatHours(plan.sleepHours)) of sleep",
                     "Bed at \(bed.clockString), up at \(state.profile.wakeMinutes.clockString)")
             }
