@@ -48,12 +48,27 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: VitaWidget/Info.plist
         SKIP_INSTALL: YES
+  VitaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - VitaTests
+      - Vita/Services/Insights.swift
+      - Vita/Models/Meal.swift
+      - Shared/VitaScore.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lucaspons.vita.tests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Vita:
     build:
       targets:
         Vita: all
         VitaWidget: all
+    test:
+      targets:
+        - VitaTests
     run:
       config: Debug
       storeKitConfiguration: Configuration/Vita.storekit
