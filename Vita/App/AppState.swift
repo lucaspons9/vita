@@ -23,13 +23,17 @@ final class AppState {
     var meals: [Meal] { didSet { persist() } }
     /// "yyyy-MM-dd|mealType" for meals the user chose to skip from a notification.
     var skippedMeals: [String] { didSet { persist() } }
+    var sleepLogs: [SleepLog] { didSet { persist() } }
+    /// Day key of the last morning we asked "How long did you sleep?".
+    var sleepPromptedDay: String { didSet { persist() } }
 
     /// Set when a notification asks to open the voice log.
     var pendingVoiceLog: VoiceLogRequest?
     private var nudgeTask: Task<Void, Never>?
 
     var stepsHistory: [DayStat] = []
-    var sleepHistory: [DayStat] = []
+    /// Nightly sleep as measured by Apple Health (0 when nothing was recorded).
+    var healthSleep: [DayStat] = []
 
     let health = HealthManager()
     let isDemo: Bool
@@ -39,7 +43,7 @@ final class AppState {
     init() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
@@ -48,6 +52,8 @@ final class AppState {
         profile = d.data(forKey: "profile").flatMap { try? JSONDecoder().decode(UserProfile.self, from: $0) } ?? UserProfile()
         meals = d.data(forKey: "meals").flatMap { try? JSONDecoder().decode([Meal].self, from: $0) } ?? []
         skippedMeals = d.stringArray(forKey: "skippedMeals") ?? []
+        sleepLogs = d.data(forKey: "sleepLogs").flatMap { try? JSONDecoder().decode([SleepLog].self, from: $0) } ?? []
+        sleepPromptedDay = d.string(forKey: "sleepPromptedDay") ?? ""
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         focusSleep = d.bool(forKey: "focusSleep")
         notificationsOn = d.bool(forKey: "notificationsOn")
@@ -75,6 +81,18 @@ final class AppState {
     var carbsToday: Int { todayMeals.reduce(0) { $0 + $1.carbs } }
     var fatToday: Int { todayMeals.reduce(0) { $0 + $1.fat } }
     var stepsToday: Int { Int(stepsHistory.last.map { Calendar.current.isDateInToday($0.date) ? $0.value : 0 } ?? 0) }
+    /// Last 30 nights: what you entered by hand, otherwise what Health measured.
+    var sleepHistory: [DayStat] {
+        let manual = Dictionary(sleepLogs.map { ($0.day, $0.hours) }, uniquingKeysWith: { $1 })
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        return (0..<30).reversed().compactMap { offset in
+            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            let measured = healthSleep.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
+            return DayStat(date: day, value: manual[Self.dayKey(day)] ?? measured)
+        }
+    }
+
     var lastNightSleep: Double { sleepHistory.last.map { Calendar.current.isDateInToday($0.date) ? $0.value : 0 } ?? 0 }
 
     var doneMealsToday: Set<MealType> {
@@ -217,7 +235,7 @@ final class AppState {
             async let steps = health.dailySteps(days: 30)
             async let sleep = health.dailySleep(days: 30)
             stepsHistory = await steps
-            sleepHistory = await sleep
+            healthSleep = await sleep
         }
         updateWidget()
     }
@@ -272,6 +290,35 @@ final class AppState {
         pendingVoiceLog = VoiceLogRequest(meal: type)
     }
 
+    // MARK: Sleep check-in
+
+    /// Ask once per morning, only when nothing is known about last night.
+    var needsSleepCheckIn: Bool {
+        let now = Date.now.minutesSinceMidnight
+        return hasOnboarded && lastNightSleep == 0 && sleepPromptedDay != Self.dayKey(.now)
+            && now >= max(profile.wakeMinutes - 120, 0) && now < 20 * 60
+    }
+
+    var todaySleepLog: SleepLog? { sleepLogs.first { $0.day == Self.dayKey(.now) } }
+
+    /// Last night's sleep if known, else the usual bed → wake time.
+    var suggestedSleepHours: Double {
+        if lastNightSleep > 0 { return (lastNightSleep * 4).rounded() / 4 }
+        let minutes = (profile.wakeMinutes - profile.bedMinutes + 24 * 60) % (24 * 60)
+        return minutes == 0 ? plan.sleepHours : (Double(minutes) / 15).rounded() / 4
+    }
+
+    func logSleep(hours: Double, quality: SleepQuality?) {
+        let today = Self.dayKey(.now)
+        sleepLogs = Array(sleepLogs.filter { $0.day != today }.suffix(60)) + [SleepLog(day: today, hours: hours, quality: quality)]
+        sleepPromptedDay = today
+        refreshNudges()
+    }
+
+    func markSleepPrompted() {
+        sleepPromptedDay = Self.dayKey(.now)
+    }
+
     private static func dayKey(_ date: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
@@ -305,6 +352,8 @@ final class AppState {
     func resetAll() {
         meals = []
         skippedMeals = []
+        sleepLogs = []
+        sleepPromptedDay = ""
         focusSleep = false
         profile = UserProfile()
         hasOnboarded = false
@@ -334,12 +383,15 @@ final class AppState {
         defaults.set(freeAILogsLeft, forKey: "freeAILogsLeft")
         defaults.set(paywallShownDay, forKey: "paywallShownDay")
         defaults.set(skippedMeals, forKey: "skippedMeals")
+        defaults.set(try? enc.encode(sleepLogs), forKey: "sleepLogs")
+        defaults.set(sleepPromptedDay, forKey: "sleepPromptedDay")
     }
 
     // MARK: Demo data (launch with -demo)
 
     private func seedDemo() {
         hasOnboarded = true
+        sleepLogs = []
         healthConnected = true
         let cal = Calendar.current
         let today = cal.startOfDay(for: .now)
@@ -380,7 +432,7 @@ final class AppState {
             let full = Double.random(in: 4500...11500, using: &rng)
             return DayStat(date: day, value: offset == 0 ? (full * dayFraction * 0.3).rounded() : full.rounded())
         }
-        sleepHistory = (0..<30).reversed().compactMap { offset in
+        healthSleep = (0..<30).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
             return DayStat(date: day, value: offset == 0 ? 6.3 : Double.random(in: 5.8...8.4, using: &rng))
         }
