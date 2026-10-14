@@ -42,6 +42,11 @@ private struct ChartCard: View {
     var days: Int
     var format: (Double) -> String
 
+    // Weekly ticks, skipping any too close to the trailing edge where the label would be truncated.
+    private var weeklyTicks: [Date] {
+        data.enumerated().filter { $0.offset % 7 == 0 && $0.offset <= data.count - 5 }.map(\.element.date)
+    }
+
     var body: some View {
         // Ignore empty days (e.g. today before logging) in the average.
         let filled = data.filter { $0.value > 0 }
@@ -79,7 +84,7 @@ private struct ChartCard: View {
                             AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
                         }
                     } else {
-                        AxisMarks(values: .stride(by: .day, count: 7)) { _ in
+                        AxisMarks(values: weeklyTicks) { _ in
                             AxisValueLabel(format: .dateTime.day().month(.abbreviated))
                         }
                     }
