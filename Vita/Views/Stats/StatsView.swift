@@ -25,7 +25,7 @@ struct StatsView: View {
                               format: { Int($0).formatted() })
                     ChartCard(title: "Workouts", symbol: "figure.run", color: Palette.steps,
                               data: state.workoutHistory(days: days), goal: Double(state.dailyWorkoutTarget), days: days,
-                              format: { "\(Int($0)) min" })
+                              format: { "\(Int($0)) min" }, zeroCounts: true)
                     ChartCard(title: "Calories", symbol: "flame.fill", color: Palette.food,
                               data: state.caloriesHistory(days: days), goal: Double(plan.calories), days: days,
                               format: { "\(Int($0).formatted()) kcal" })
@@ -48,6 +48,8 @@ private struct ChartCard: View {
     var goal: Double
     var days: Int
     var format: (Double) -> String
+    /// Days at zero are real data (rest days), not missing data.
+    var zeroCounts = false
 
     // Weekly ticks, skipping any too close to the trailing edge where the label would be truncated.
     private var weeklyTicks: [Date] {
@@ -55,8 +57,8 @@ private struct ChartCard: View {
     }
 
     var body: some View {
-        // Ignore empty days (e.g. today before logging) in the average.
-        let filled = data.filter { $0.value > 0 }
+        // Ignore empty days (e.g. today before logging) in the average, unless zero is a real value.
+        let filled = data.filter { $0.value > 0 || (zeroCounts && !Calendar.current.isDateInToday($0.date)) }
         let avg = filled.isEmpty ? 0 : filled.map(\.value).reduce(0, +) / Double(filled.count)
         let hit = filled.filter { $0.value >= goal * 0.9 }.count
 
