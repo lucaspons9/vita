@@ -1,3 +1,4 @@
+import BackgroundTasks
 import Foundation
 import Observation
 import WidgetKit
@@ -5,6 +6,9 @@ import WidgetKit
 @MainActor
 @Observable
 final class AppState {
+    static let shared = AppState()
+    nonisolated static let refreshTaskID = "com.lucaspons.vita.refresh"
+
     var profile: UserProfile { didSet { persist() } }
     var hasOnboarded: Bool { didSet { persist() } }
     var focusSleep: Bool { didSet { persist(); refreshNudges() } }
@@ -12,6 +16,12 @@ final class AppState {
     var healthConnected: Bool { didSet { persist() } }
     var openAIKey: String { didSet { persist() } }
     var meals: [Meal] { didSet { persist() } }
+    /// "yyyy-MM-dd|mealType" for meals the user chose to skip from a notification.
+    var skippedMeals: [String] { didSet { persist() } }
+
+    /// Set when a notification asks to open the voice log.
+    var pendingVoiceLog: VoiceLogRequest?
+    private var nudgeTask: Task<Void, Never>?
 
     var stepsHistory: [DayStat] = []
     var sleepHistory: [DayStat] = []
@@ -24,7 +34,7 @@ final class AppState {
     init() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
@@ -32,6 +42,7 @@ final class AppState {
         let d = AppGroup.defaults
         profile = d.data(forKey: "profile").flatMap { try? JSONDecoder().decode(UserProfile.self, from: $0) } ?? UserProfile()
         meals = d.data(forKey: "meals").flatMap { try? JSONDecoder().decode([Meal].self, from: $0) } ?? []
+        skippedMeals = d.stringArray(forKey: "skippedMeals") ?? []
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         focusSleep = d.bool(forKey: "focusSleep")
         notificationsOn = d.bool(forKey: "notificationsOn")
@@ -55,10 +66,103 @@ final class AppState {
     var stepsToday: Int { Int(stepsHistory.last.map { Calendar.current.isDateInToday($0.date) ? $0.value : 0 } ?? 0) }
     var lastNightSleep: Double { sleepHistory.last.map { Calendar.current.isDateInToday($0.date) ? $0.value : 0 } ?? 0 }
 
+    var doneMealsToday: Set<MealType> {
+        let today = Self.dayKey(.now)
+        let skipped = skippedMeals.compactMap { key -> MealType? in
+            let parts = key.split(separator: "|")
+            return parts.count == 2 && parts[0] == today ? MealType(rawValue: String(parts[1])) : nil
+        }
+        return Set(todayMeals.map(\.type)).union(skipped)
+    }
+
+    /// Typical meal times from the last 14 days of logs (median, rounded to 5 min).
+    var learnedMealMinutes: [MealType: Int] {
+        let cal = Calendar.current
+        guard let since = cal.date(byAdding: .day, value: -14, to: .now) else { return [:] }
+        var out: [MealType: Int] = [:]
+        for type in [MealType.breakfast, .lunch, .dinner] {
+            let times = meals
+                .filter { $0.type == type && $0.date >= since && !cal.isDateInToday($0.date) }
+                .map(\.date.minutesSinceMidnight)
+                .sorted()
+            guard times.count >= 4 else { continue }
+            out[type] = (times[times.count / 2] + 2) / 5 * 5
+        }
+        return out
+    }
+
+    /// The profile with meal times moved to when the user actually eats, if that differs by 20+ min.
+    var effectiveProfile: UserProfile {
+        var p = profile
+        let learned = learnedMealMinutes
+        let paths: [(MealType, WritableKeyPath<UserProfile, Int>)] = [
+            (.breakfast, \.breakfastMinutes), (.lunch, \.lunchMinutes), (.dinner, \.dinnerMinutes),
+        ]
+        for (type, path) in paths {
+            if let m = learned[type], abs(m - p[keyPath: path]) >= 20 { p[keyPath: path] = m }
+        }
+        return p
+    }
+
+    var learnedScheduleNote: String? {
+        let p = profile, e = effectiveProfile
+        let changes = [(MealType.breakfast, p.breakfastMinutes, e.breakfastMinutes),
+                       (.lunch, p.lunchMinutes, e.lunchMinutes),
+                       (.dinner, p.dinnerMinutes, e.dinnerMinutes)]
+            .filter { $0.1 != $0.2 }
+            .map { "\($0.0.title.lowercased()) ~\($0.2.clockString)" }
+        guard !changes.isEmpty else { return nil }
+        return "Reminders follow when you actually eat: \(changes.joined(separator: ", "))."
+    }
+
+    // MARK: Vita Score
+
+    /// 0 at wake-up, 1 at bedtime.
+    var dayProgress: Double {
+        let wake = profile.wakeMinutes
+        var bed = profile.bedMinutes
+        if bed <= wake { bed += 24 * 60 }
+        return min(max(Double(Date.now.minutesSinceMidnight - wake) / Double(bed - wake), 0), 1)
+    }
+
+    func score(for day: Date, progress: Double) -> VitaScore {
+        let cal = Calendar.current
+        let dayMeals = meals.filter { cal.isDate($0.date, inSameDayAs: day) }
+        let sleep = sleepHistory.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
+        let steps = stepsHistory.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
+        let p = plan
+        return VitaScore.make(.init(
+            sleepHours: sleep, sleepGoal: p.sleepHours,
+            steps: Int(steps), stepGoal: p.steps,
+            calories: dayMeals.reduce(0) { $0 + $1.calories }, calorieGoal: p.calories,
+            protein: dayMeals.reduce(0) { $0 + $1.protein }, proteinGoal: p.protein,
+            mealHealth: dayMeals.isEmpty ? nil : Double(dayMeals.reduce(0) { $0 + $1.healthScore }) / Double(dayMeals.count),
+            dayProgress: progress, focusSleep: focusSleep))
+    }
+
+    var todayScore: VitaScore { score(for: .now, progress: dayProgress) }
+
+    func scoreHistory(days: Int) -> [DayStat] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        return (0..<days).reversed().compactMap { offset in
+            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            let s = offset == 0 ? todayScore : score(for: day, progress: 1)
+            return DayStat(date: day, value: Double(s.total))
+        }
+    }
+
+    /// Today's score compared with the average of the previous 7 days.
+    var weekDelta: Int? {
+        let past = scoreHistory(days: 8).dropLast().map(\.value).filter { $0 > 0 }
+        guard past.count >= 3 else { return nil }
+        return todayScore.total - Int((past.reduce(0, +) / Double(past.count)).rounded())
+    }
+
     var suggestions: [Suggestion] {
-        Coach.suggestions(.init(profile: profile, plan: plan, focusSleep: focusSleep,
+        Coach.suggestions(.init(profile: effectiveProfile, plan: plan, focusSleep: focusSleep,
                                 caloriesToday: caloriesToday, proteinToday: proteinToday,
-                                loggedTypes: Set(todayMeals.map(\.type)),
+                                loggedTypes: doneMealsToday,
                                 steps: stepsToday, lastNightSleep: lastNightSleep))
     }
 
@@ -79,16 +183,17 @@ final class AppState {
         if healthConnected && !isDemo {
             Task { await health.saveMeal(calories: meal.calories, date: meal.date) }
         }
-        updateWidget()
+        refreshNudges()
     }
 
     func deleteMeal(_ meal: Meal) {
         meals.removeAll { $0.id == meal.id }
-        updateWidget()
+        refreshNudges()
     }
 
     func connectHealth() async {
         healthConnected = await health.requestAuthorization()
+        startBackgroundUpdates()
         await refreshHealth()
     }
 
@@ -108,8 +213,57 @@ final class AppState {
 
     func refreshNudges() {
         guard hasOnboarded else { return }
-        NotificationManager.reschedule(profile: profile, plan: plan, focusSleep: focusSleep, enabled: notificationsOn)
+        let input = NudgeInput(profile: effectiveProfile, plan: plan, focusSleep: focusSleep, enabled: notificationsOn,
+                               caloriesToday: caloriesToday, doneMealsToday: doneMealsToday,
+                               stepsToday: stepsToday, hasStepData: healthConnected,
+                               lastNightSleep: lastNightSleep)
+        // Chain so overlapping re-plans never interleave their remove/add calls.
+        let previous = nudgeTask
+        nudgeTask = Task {
+            await previous?.value
+            await NotificationManager.reschedule(input)
+        }
         updateWidget()
+    }
+
+    // MARK: Background
+
+    /// Health wakes the app when new steps or sleep arrive; we re-plan reminders and refresh the widget.
+    func startBackgroundUpdates() {
+        guard healthConnected, !isDemo else { return }
+        health.observeChanges {
+            await AppState.shared.backgroundRefresh()
+        }
+    }
+
+    func backgroundRefresh() async {
+        await refreshHealth()
+        refreshNudges()
+        await nudgeTask?.value
+        Self.scheduleBackgroundRefresh()
+    }
+
+    nonisolated static func scheduleBackgroundRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: refreshTaskID)
+        request.earliestBeginDate = .now.addingTimeInterval(45 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    // MARK: Notification actions
+
+    func skip(_ type: MealType) {
+        let today = Self.dayKey(.now)
+        skippedMeals = skippedMeals.filter { $0.hasPrefix(today) } + ["\(today)|\(type.rawValue)"]
+        refreshNudges()
+    }
+
+    func openVoiceLog(_ type: MealType?) {
+        pendingVoiceLog = VoiceLogRequest(meal: type)
+    }
+
+    private static func dayKey(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     func completeOnboarding() {
@@ -119,6 +273,7 @@ final class AppState {
 
     func resetAll() {
         meals = []
+        skippedMeals = []
         focusSleep = false
         profile = UserProfile()
         hasOnboarded = false
@@ -130,7 +285,8 @@ final class AppState {
                        steps: stepsToday, stepGoal: plan.steps,
                        sleepHours: lastNightSleep, sleepGoal: plan.sleepHours,
                        nextTitle: next?.title ?? "", nextDetail: next?.detail ?? "",
-                       focusSleep: focusSleep, updatedAt: .now).save()
+                       focusSleep: focusSleep, score: todayScore, weekDelta: weekDelta,
+                       updatedAt: .now).save()
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -145,6 +301,7 @@ final class AppState {
         defaults.set(notificationsOn, forKey: "notificationsOn")
         defaults.set(healthConnected, forKey: "healthConnected")
         defaults.set(openAIKey, forKey: "openAIKey")
+        defaults.set(skippedMeals, forKey: "skippedMeals")
     }
 
     // MARK: Demo data (launch with -demo)
@@ -195,6 +352,11 @@ final class AppState {
             return DayStat(date: day, value: offset == 0 ? 6.3 : Double.random(in: 5.8...8.4, using: &rng))
         }
     }
+}
+
+struct VoiceLogRequest: Equatable {
+    let id = UUID()
+    var meal: MealType?
 }
 
 struct SeededGenerator: RandomNumberGenerator {

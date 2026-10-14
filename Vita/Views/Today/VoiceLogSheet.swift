@@ -9,6 +9,7 @@ struct VoiceLogSheet: View {
     @State private var typing = false
     @State private var analyzing = false
     @State private var result: FoodAnalysis?
+    var initialType: MealType?
     @State private var mealType: MealType = .snack
     @FocusState private var fieldFocused: Bool
 
@@ -34,7 +35,7 @@ struct VoiceLogSheet: View {
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
         }
-        .onAppear { mealType = Self.guessType(state.profile) }
+        .onAppear { mealType = initialType ?? Self.guessType(state.effectiveProfile) }
         .onDisappear { speech.stop() }
     }
 

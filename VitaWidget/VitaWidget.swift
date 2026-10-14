@@ -101,9 +101,73 @@ struct VitaWidget: Widget {
     }
 }
 
+struct VitaScoreWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    var entry: VitaEntry
+
+    private var s: WidgetSnapshot { entry.snapshot }
+
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            Gauge(value: Double(s.score.total), in: 0...100) {
+                Text("Vita")
+            } currentValueLabel: {
+                Text("\(s.score.total)")
+            }
+            .gaugeStyle(.accessoryCircularCapacity)
+        case .systemMedium:
+            HStack(spacing: 18) {
+                ScoreDial(score: s.score.total, lineWidth: 12, fontSize: 38)
+                    .frame(width: 112, height: 112)
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack {
+                        Text("VITA SCORE").font(.system(size: 10, weight: .semibold)).tracking(1)
+                            .foregroundStyle(Palette.secondary)
+                        Spacer(minLength: 4)
+                        if let delta = s.weekDelta { DeltaBadge(delta: delta) }
+                    }
+                    ForEach(VitaScore.Part.allCases, id: \.self) { PartBar(part: $0, value: s.score.value($0)) }
+                    Text(s.score.hint).font(.system(size: 11)).foregroundStyle(Palette.secondary).lineLimit(1)
+                }
+            }
+            .foregroundStyle(Palette.ink)
+        default:
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(s.score.total)").font(.system(size: 44, weight: .bold, design: .rounded))
+                    Spacer(minLength: 0)
+                    if let delta = s.weekDelta {
+                        Text("\(delta >= 0 ? "+" : "")\(delta)")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(delta >= 0 ? Palette.steps : Palette.secondary)
+                    }
+                }
+                Text("Vita Score").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.secondary)
+                Spacer(minLength: 0)
+                ForEach(VitaScore.Part.allCases, id: \.self) { PartBar(part: $0, value: s.score.value($0)) }
+            }
+            .foregroundStyle(Palette.ink)
+        }
+    }
+}
+
+struct VitaScoreWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "VitaScoreWidget", provider: VitaProvider()) { entry in
+            VitaScoreWidgetView(entry: entry)
+                .containerBackground(.white, for: .widget)
+        }
+        .configurationDisplayName("Vita Score")
+        .description("One number for your day: sleep, activity and food.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
+    }
+}
+
 @main
 struct VitaWidgetBundle: WidgetBundle {
     var body: some Widget {
+        VitaScoreWidget()
         VitaWidget()
     }
 }

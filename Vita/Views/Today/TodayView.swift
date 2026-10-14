@@ -4,6 +4,7 @@ struct TodayView: View {
     @Environment(AppState.self) private var state
     @State private var showVoiceLog = false
     @State private var showFocus = false
+    @State private var voiceType: MealType?
 
     var body: some View {
         NavigationStack {
@@ -11,6 +12,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     header
                     if state.focusSleep { focusBanner }
+                    ScoreCard()
                     CoachCard(suggestions: state.suggestions)
                     CaloriesCard()
                     HStack(spacing: 12) {
@@ -32,9 +34,18 @@ struct TodayView: View {
             .refreshable { await state.refreshHealth() }
             .overlay(alignment: .bottomTrailing) { micButton }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showVoiceLog) { VoiceLogSheet() }
+            .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType) }
+            .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
+            .onAppear { openRequestedVoiceLog() }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.medium]) }
         }
+    }
+
+    private func openRequestedVoiceLog() {
+        guard let request = state.pendingVoiceLog else { return }
+        state.pendingVoiceLog = nil
+        voiceType = request.meal
+        showVoiceLog = true
     }
 
     private var header: some View {
@@ -74,7 +85,7 @@ struct TodayView: View {
     }
 
     private var micButton: some View {
-        Button { showVoiceLog = true } label: {
+        Button { voiceType = nil; showVoiceLog = true } label: {
             Image(systemName: "mic.fill")
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.white)
@@ -259,5 +270,27 @@ struct FocusSheet: View {
         }
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 22)
+    }
+}
+
+struct ScoreCard: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        let score = state.todayScore
+        Card {
+            HStack(spacing: 18) {
+                ScoreDial(score: score.total).frame(width: 88, height: 88)
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack {
+                        Text("Vita Score").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                        Spacer(minLength: 4)
+                        if let delta = state.weekDelta { DeltaBadge(delta: delta) }
+                    }
+                    ForEach(VitaScore.Part.allCases, id: \.self) { PartBar(part: $0, value: score.value($0)) }
+                }
+            }
+        }
+        .animation(.smooth, value: score)
     }
 }

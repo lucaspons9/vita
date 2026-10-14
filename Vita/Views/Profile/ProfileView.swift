@@ -43,12 +43,16 @@ struct ProfileView: View {
                     }
                 }
 
-                Section("Schedule") {
+                Section {
                     time("Wake up", \.wakeMinutes)
                     time("Breakfast", \.breakfastMinutes)
                     time("Lunch", \.lunchMinutes)
                     time("Dinner", \.dinnerMinutes)
                     time("Bedtime", \.bedMinutes)
+                } header: {
+                    Text("Schedule")
+                } footer: {
+                    if let note = state.learnedScheduleNote { Text(note) }
                 }
 
                 Section {
@@ -57,6 +61,9 @@ struct ProfileView: View {
                         set: { on in
                             if on { Task { await state.enableNotifications() } } else { state.notificationsOn = false }
                         }))
+                    if state.notificationsOn {
+                        NavigationLink("Upcoming reminders") { UpcomingRemindersView() }
+                    }
                     if state.healthConnected {
                         LabeledContent("Apple Health", value: "Connected")
                     } else {
@@ -91,5 +98,28 @@ struct ProfileView: View {
             get: { .todayAt(minutes: state.profile[keyPath: keyPath]) },
             set: { state.profile[keyPath: keyPath] = $0.minutesSinceMidnight }),
                    displayedComponents: .hourAndMinute)
+    }
+}
+
+struct UpcomingRemindersView: View {
+    @State private var items: [NotificationManager.Upcoming] = []
+
+    var body: some View {
+        List {
+            if items.isEmpty {
+                Text("Nothing scheduled right now.").foregroundStyle(.secondary)
+            }
+            ForEach(items.prefix(15)) { r in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(r.date.formatted(.dateTime.weekday(.abbreviated).hour().minute()))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(r.title).font(.body.weight(.semibold))
+                    Text(r.body).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 2)
+            }
+        }
+        .navigationTitle("Upcoming reminders")
+        .task { items = await NotificationManager.upcoming() }
     }
 }

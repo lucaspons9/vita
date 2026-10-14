@@ -18,6 +18,14 @@
 	<string>Vita uses the microphone so you can tell it what you ate.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Vita turns your voice into a meal log.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.lucaspons.vita.refresh</string>
+	</array>
 	<key>OPENAI_API_KEY</key>
 	<string>$(OPENAI_API_KEY)</string>
 </dict>

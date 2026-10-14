@@ -3,6 +3,7 @@ import HealthKit
 
 final class HealthManager {
     private let store = HKHealthStore()
+    private var observing = false
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
@@ -77,6 +78,27 @@ final class HealthManager {
             let merged = Self.merge(intervalsByDay[day] ?? [])
             let seconds = merged.reduce(0) { $0 + $1.1.timeIntervalSince($1.0) }
             return DayStat(date: day, value: seconds / 3600)
+        }
+    }
+
+    /// Wakes the app when new steps or sleep land in Health, even when it isn't open.
+    func observeChanges(_ onChange: @escaping @Sendable () async -> Void) {
+        guard isAvailable, !observing else { return }
+        observing = true
+        let types: [(HKSampleType, HKUpdateFrequency)] = [
+            (HKQuantityType(.stepCount), .hourly),
+            (HKCategoryType(.sleepAnalysis), .immediate),
+        ]
+        for (type, frequency) in types {
+            let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
+                guard error == nil else { completion(); return }
+                Task {
+                    await onChange()
+                    completion()
+                }
+            }
+            store.execute(query)
+            store.enableBackgroundDelivery(for: type, frequency: frequency) { _, _ in }
         }
     }
 

@@ -15,6 +15,8 @@ struct WidgetSnapshot: Codable, Equatable {
     var nextTitle: String
     var nextDetail: String
     var focusSleep: Bool
+    var score: VitaScore
+    var weekDelta: Int?
     var updatedAt: Date
 
     var calorieProgress: Double { calorieGoal > 0 ? min(Double(calories) / Double(calorieGoal), 1) : 0 }
@@ -27,7 +29,9 @@ struct WidgetSnapshot: Codable, Equatable {
         sleepHours: 7.2, sleepGoal: 8,
         nextTitle: "Lunch in 30 min",
         nextDetail: "Aim for ~650 kcal, protein first",
-        focusSleep: false, updatedAt: .now
+        focusSleep: false,
+        score: VitaScore(sleep: 90, activity: 72, food: 84, total: 82), weekDelta: 6,
+        updatedAt: .now
     )
 
     private static let key = "widgetSnapshot"

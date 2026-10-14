@@ -13,6 +13,10 @@ struct StatsView: View {
                     Text("Stats").font(.system(size: 34, weight: .bold)).padding(.top, 12)
                     SegmentedToggle(options: [(7, "Week"), (30, "Month")], selection: $days)
 
+                    ChartCard(title: "Vita Score", symbol: "sparkles", color: Palette.ink,
+                              data: state.scoreHistory(days: days), goal: 80, days: days,
+                              format: { "\(Int($0.rounded()))" })
+
                     ChartCard(title: "Sleep", symbol: "moon.fill", color: Palette.sleep,
                               data: Array(state.sleepHistory.suffix(days)), goal: plan.sleepHours, days: days,
                               format: { Coach.formatHours($0) })

@@ -129,14 +129,19 @@ enum Coach {
 
     // MARK: Steps
 
-    private static func stepsSuggestion(_ c: Context) -> Suggestion? {
-        let now = c.now.minutesSinceMidnight
-        let start = c.profile.wakeMinutes + 60
-        let end = max(c.profile.bedMinutes - 120, start + 60)
+    /// Steps behind the pace needed to hit today's goal, or nil when on track or outside the active window.
+    static func stepGap(steps: Int, plan: Plan, profile p: UserProfile, now date: Date) -> Int? {
+        let now = date.minutesSinceMidnight
+        let start = p.wakeMinutes + 60
+        let end = max(p.bedMinutes - 120, start + 60)
         guard now > start + 120, now < end else { return nil }
-        let expected = Double(c.plan.steps) * Double(now - start) / Double(end - start)
-        let behind = Int(expected) - c.steps
-        guard behind > 1000 else { return nil }
+        let expected = Double(plan.steps) * Double(now - start) / Double(end - start)
+        let behind = Int(expected) - steps
+        return behind > 1000 ? behind : nil
+    }
+
+    private static func stepsSuggestion(_ c: Context) -> Suggestion? {
+        guard let behind = stepGap(steps: c.steps, plan: c.plan, profile: c.profile, now: c.now) else { return nil }
         let minutes = max(10, Int((Double(behind) / 100).rounded(.up) / 5) * 5)
         let detail = c.focusSleep
             ? "Even a 10 min walk after your next meal helps you focus and sleep."
