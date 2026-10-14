@@ -342,10 +342,11 @@ final class AppState {
         meals = demoMeals
 
         let dayFraction = min(max(Double(now - profile.wakeMinutes) / Double(16 * 60), 0.05), 1)
+        // Today runs behind on steps so the move nudge can be seen in the afternoon.
         stepsHistory = (0..<30).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
             let full = Double.random(in: 4500...11500, using: &rng)
-            return DayStat(date: day, value: offset == 0 ? (full * dayFraction * 0.7).rounded() : full.rounded())
+            return DayStat(date: day, value: offset == 0 ? (full * dayFraction * 0.3).rounded() : full.rounded())
         }
         sleepHistory = (0..<30).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }

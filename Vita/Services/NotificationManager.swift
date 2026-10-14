@@ -119,7 +119,10 @@ enum NotificationManager {
 
     static func snooze(_ content: UNNotificationContent, minutes: Int) {
         guard let copy = content.mutableCopy() as? UNMutableNotificationContent else { return }
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60), repeats: false)
+        // Calendar trigger so "Upcoming reminders" shows the real fire time (interval triggers report now + interval).
+        let fire = Date.now.addingTimeInterval(TimeInterval(minutes * 60))
+        let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fire)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "\(keepPrefix)\(UUID().uuidString)",
                                                                      content: copy, trigger: trigger))
     }
