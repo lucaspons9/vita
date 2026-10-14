@@ -13,6 +13,7 @@ struct VoiceLogSheet: View {
     @State private var mealType: MealType = .snack
     @State private var showPaywall = false
     @FocusState private var fieldFocused: Bool
+    @State private var keyboardUp = false
 
     var body: some View {
         NavigationStack {
@@ -39,6 +40,8 @@ struct VoiceLogSheet: View {
         .onAppear { mealType = initialType ?? Self.guessType(state.effectiveProfile) }
         .sheet(isPresented: $showPaywall) { PaywallSheet() }
         .onDisappear { speech.stop() }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
     }
 
     // MARK: Recorder
@@ -114,9 +117,14 @@ struct VoiceLogSheet: View {
     @ViewBuilder
     private var bottomBar: some View {
         if !results.isEmpty {
-            Button(results.count > 1 ? "Save \(results.count) meals" : "Save", action: save)
-                .buttonStyle(PrimaryButtonStyle())
-                .padding(.horizontal, 22).padding(.bottom, 8)
+            if keyboardUp {
+                // Keeps the field being edited clear of the keyboard's Done button.
+                Color.clear.frame(height: 60)
+            } else {
+                Button(results.count > 1 ? "Save \(results.count) meals" : "Save", action: save)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.horizontal, 22).padding(.bottom, 8)
+            }
         } else if !analyzing {
             Button("Log it", action: analyze)
                 .buttonStyle(PrimaryButtonStyle())
@@ -370,13 +378,14 @@ private struct MealCard: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                TextField(title, value: total(key), format: .number)
+                TextField("0", value: total(key), format: .number)
                     .keyboardType(.numberPad)
                     .focused($focus, equals: field)
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundStyle(color)
                     .fixedSize()
-                Text(unit).font(.system(size: 12)).foregroundStyle(Palette.secondary)
+                    .accessibilityLabel(title)
+                Text(unit).font(.system(size: 12)).foregroundStyle(Palette.secondary).fixedSize()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
