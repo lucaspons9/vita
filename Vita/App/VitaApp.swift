@@ -42,27 +42,95 @@ struct VitaApp: App {
     }
 }
 
+enum MainTab: Hashable {
+    case home, stats, you, add
+}
+
 struct MainView: View {
     @Environment(AppState.self) private var state
-    @State private var tab = 0
+    @State private var tab = MainTab.home
+    @State private var addSheet: AddSheet?
 
-    var body: some View {
-        TabView(selection: $tab) {
-            TodayView()
-                .tabItem { Label("Home", systemImage: "house.fill") }
-                .tag(0)
-            StatsView()
-                .tabItem { Label("Stats", systemImage: "chart.bar.fill") }
-                .tag(1)
-            ProfileView()
-                .tabItem { Label("You", systemImage: "person.fill") }
-                .tag(2)
-        }
-        .onChange(of: state.pendingVoiceLog) { _, request in
-            if request != nil { tab = 0 }
-        }
-        .onChange(of: state.pendingWorkoutLog) { _, open in
-            if open { tab = 0 }
+    private enum AddSheet: Identifiable, Equatable {
+        case chooser
+        case log(LogKind)
+        var id: String {
+            switch self {
+            case .chooser: "chooser"
+            case .log(let kind): kind.rawValue
+            }
         }
     }
+
+    /// The "+" tab never becomes the selected tab: picking it opens the chooser.
+    private var selection: Binding<MainTab> {
+        Binding(get: { tab }, set: { new in
+            if new == .add { addSheet = .chooser } else { tab = new }
+        })
+    }
+
+    var body: some View {
+        tabs
+            .sensoryFeedback(.impact, trigger: addSheet == .chooser)
+            .sheet(item: $addSheet) { sheet in
+                switch sheet {
+                case .chooser: AddChooserSheet { addSheet = .log($0) }
+                case .log(let kind): LogSheet(kind: kind)
+                }
+            }
+            .onChange(of: state.pendingVoiceLog) { _, request in
+                if request != nil { addSheet = nil; tab = .home }
+            }
+            .onChange(of: state.pendingWorkoutLog) { _, open in
+                if open { addSheet = nil; tab = .home }
+            }
+    }
+
+    @ViewBuilder private var tabs: some View {
+        if #available(iOS 26, *) {
+            TabView(selection: selection) {
+                Tab("Home", systemImage: "house.fill", value: MainTab.home) { TodayView() }
+                Tab("Stats", systemImage: "chart.bar.fill", value: MainTab.stats) { StatsView() }
+                Tab("You", systemImage: "person.fill", value: MainTab.you) { ProfileView() }
+                // The separate round slot on the right of the glass tab bar, used as "+".
+                Tab(value: MainTab.add, role: .search) { Color.white } label: {
+                    Label { Text("Add") } icon: { Image(uiImage: .addTabIcon) }
+                }
+            }
+        } else {
+            TabView(selection: selection) {
+                TodayView()
+                    .tabItem { Label("Home", systemImage: "house.fill") }
+                    .tag(MainTab.home)
+                StatsView()
+                    .tabItem { Label("Stats", systemImage: "chart.bar.fill") }
+                    .tag(MainTab.stats)
+                ProfileView()
+                    .tabItem { Label("You", systemImage: "person.fill") }
+                    .tag(MainTab.you)
+                Color.white
+                    .tabItem { Label { Text("Add") } icon: { Image(uiImage: .addTabIcon) } }
+                    .tag(MainTab.add)
+                    .accessibilityLabel("Add food, workout or sleep")
+            }
+        }
+    }
+}
+
+private extension UIImage {
+    /// Solid ink circle with a white "+", drawn as-is in the tab bar.
+    static let addTabIcon: UIImage = {
+        let size = CGSize(width: 34, height: 34)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor(Palette.ink).setFill()
+            UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+            let plus = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .bold))?
+                .withTintColor(.white, renderingMode: .alwaysOriginal)
+            if let plus {
+                plus.draw(in: CGRect(x: (size.width - plus.size.width) / 2, y: (size.height - plus.size.height) / 2,
+                                     width: plus.size.width, height: plus.size.height))
+            }
+        }
+        return image.withRenderingMode(.alwaysOriginal)
+    }()
 }

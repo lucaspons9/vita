@@ -41,15 +41,13 @@ struct StatsView: View {
                     } else {
                         EmptyInsightsCard()
                     }
-                    // Room for the floating add button.
-                    Color.clear.frame(height: 90)
                 }
                 .padding(.horizontal, 20)
                 .foregroundStyle(Palette.ink)
             }
             .background(Color.white)
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(item: $sheetDay) { DaySummarySheet(day: $0.date) }
+            .sheet(item: $sheetDay) { DayDetailView(day: $0.date) }
         }
     }
 }
