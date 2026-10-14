@@ -1,0 +1,182 @@
+import Foundation
+
+struct FoodAnalysis: Equatable {
+    var title: String
+    var items: [FoodItem]
+    var healthScore: Int
+}
+
+enum FoodAnalyzer {
+    static let model = "gpt-4o-mini"
+
+    /// Uses OpenAI when a key is configured, otherwise a small on-device estimator.
+    static func analyze(_ text: String, apiKey: String) async -> FoodAnalysis {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !apiKey.isEmpty, let result = try? await openAI(trimmed, apiKey: apiKey), !result.items.isEmpty {
+            return result
+        }
+        return LocalFoodEstimator.estimate(trimmed)
+    }
+
+    private struct ChatResponse: Decodable {
+        struct Choice: Decodable {
+            struct Message: Decodable { let content: String }
+            let message: Message
+        }
+        let choices: [Choice]
+    }
+
+    private struct Payload: Decodable {
+        struct Item: Decodable {
+            let name: String
+            let calories: Double
+            let protein: Double
+            let carbs: Double
+            let fat: Double
+        }
+        let title: String
+        let health_score: Int
+        let items: [Item]
+    }
+
+    private static func openAI(_ text: String, apiKey: String) async throws -> FoodAnalysis {
+        var req = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 20
+        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let system = """
+        You are a nutrition assistant. The user describes what they ate, in any language. \
+        Estimate realistic portions and return ONLY JSON: \
+        {"title": short meal name in the user's language, "health_score": integer 1-10, \
+        "items": [{"name": string, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}.
+        """
+        let body: [String: Any] = [
+            "model": model,
+            "response_format": ["type": "json_object"],
+            "temperature": 0.2,
+            "messages": [
+                ["role": "system", "content": system],
+                ["role": "user", "content": text],
+            ],
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let chat = try JSONDecoder().decode(ChatResponse.self, from: data)
+        guard let content = chat.choices.first?.message.content.data(using: .utf8) else { throw URLError(.cannotParseResponse) }
+        let p = try JSONDecoder().decode(Payload.self, from: content)
+        return FoodAnalysis(
+            title: p.title,
+            items: p.items.map {
+                FoodItem(name: $0.name, calories: Int($0.calories.rounded()), protein: Int($0.protein.rounded()),
+                         carbs: Int($0.carbs.rounded()), fat: Int($0.fat.rounded()))
+            },
+            healthScore: min(max(p.health_score, 1), 10)
+        )
+    }
+}
+
+/// Offline fallback: keyword matching against common foods with typical portions.
+enum LocalFoodEstimator {
+    private struct Food {
+        let name: String
+        let keys: [String]
+        let kcal: Int, p: Int, c: Int, f: Int
+        let score: Int
+    }
+
+    private static let foods: [Food] = [
+        Food(name: "Egg", keys: ["egg", "eggs", "huevo", "huevos"], kcal: 78, p: 6, c: 1, f: 5, score: 8),
+        Food(name: "Toast", keys: ["toast", "bread", "slice of bread", "pan", "tostada"], kcal: 80, p: 3, c: 14, f: 1, score: 6),
+        Food(name: "Avocado toast", keys: ["avocado toast"], kcal: 250, p: 6, c: 24, f: 15, score: 8),
+        Food(name: "Avocado", keys: ["avocado", "aguacate"], kcal: 160, p: 2, c: 9, f: 15, score: 9),
+        Food(name: "Oatmeal", keys: ["oatmeal", "oats", "porridge", "avena"], kcal: 160, p: 6, c: 27, f: 3, score: 9),
+        Food(name: "Greek yogurt", keys: ["greek yogurt", "yogurt", "yoghurt", "yogur"], kcal: 130, p: 15, c: 8, f: 4, score: 9),
+        Food(name: "Granola", keys: ["granola", "cereal", "cereales"], kcal: 200, p: 5, c: 32, f: 7, score: 5),
+        Food(name: "Banana", keys: ["banana", "platano", "plátano"], kcal: 105, p: 1, c: 27, f: 0, score: 8),
+        Food(name: "Apple", keys: ["apple", "manzana"], kcal: 95, p: 0, c: 25, f: 0, score: 9),
+        Food(name: "Berries", keys: ["berries", "strawberries", "blueberries", "fresas"], kcal: 60, p: 1, c: 14, f: 0, score: 10),
+        Food(name: "Orange juice", keys: ["orange juice", "juice", "zumo"], kcal: 110, p: 2, c: 26, f: 0, score: 5),
+        Food(name: "Coffee with milk", keys: ["latte", "cappuccino", "coffee with milk", "cafe con leche", "café con leche"], kcal: 120, p: 6, c: 10, f: 5, score: 6),
+        Food(name: "Coffee", keys: ["coffee", "espresso", "cafe", "café"], kcal: 5, p: 0, c: 0, f: 0, score: 7),
+        Food(name: "Milk", keys: ["milk", "leche"], kcal: 120, p: 8, c: 12, f: 5, score: 7),
+        Food(name: "Croissant", keys: ["croissant", "cruasan"], kcal: 230, p: 5, c: 26, f: 12, score: 3),
+        Food(name: "Pancakes", keys: ["pancake", "pancakes", "tortitas"], kcal: 350, p: 8, c: 50, f: 12, score: 4),
+        Food(name: "Chicken breast", keys: ["chicken", "pollo"], kcal: 250, p: 45, c: 0, f: 6, score: 9),
+        Food(name: "Salmon", keys: ["salmon", "salmón"], kcal: 360, p: 34, c: 0, f: 23, score: 9),
+        Food(name: "Tuna", keys: ["tuna", "atun", "atún"], kcal: 180, p: 30, c: 0, f: 6, score: 9),
+        Food(name: "Steak", keys: ["steak", "beef", "ternera", "filete"], kcal: 420, p: 40, c: 0, f: 28, score: 6),
+        Food(name: "Burger", keys: ["burger", "hamburger", "hamburguesa"], kcal: 550, p: 28, c: 40, f: 30, score: 3),
+        Food(name: "Pizza slice", keys: ["pizza"], kcal: 285, p: 12, c: 36, f: 10, score: 3),
+        Food(name: "Pasta", keys: ["pasta", "spaghetti", "macarrones", "espaguetis"], kcal: 400, p: 14, c: 75, f: 5, score: 5),
+        Food(name: "Rice", keys: ["rice", "arroz"], kcal: 240, p: 5, c: 53, f: 1, score: 6),
+        Food(name: "Paella", keys: ["paella"], kcal: 550, p: 25, c: 70, f: 18, score: 6),
+        Food(name: "Spanish omelette", keys: ["tortilla de patatas", "spanish omelette", "tortilla"], kcal: 300, p: 10, c: 20, f: 20, score: 5),
+        Food(name: "Salad", keys: ["salad", "ensalada"], kcal: 150, p: 4, c: 12, f: 10, score: 10),
+        Food(name: "Vegetables", keys: ["vegetables", "veggies", "broccoli", "verduras", "brocoli"], kcal: 80, p: 4, c: 14, f: 1, score: 10),
+        Food(name: "Potatoes", keys: ["potato", "potatoes", "patatas"], kcal: 160, p: 4, c: 36, f: 0, score: 6),
+        Food(name: "Fries", keys: ["fries", "chips", "patatas fritas"], kcal: 365, p: 4, c: 48, f: 17, score: 2),
+        Food(name: "Sandwich", keys: ["sandwich", "bocadillo", "bocata"], kcal: 450, p: 22, c: 45, f: 18, score: 5),
+        Food(name: "Wrap", keys: ["wrap", "burrito"], kcal: 500, p: 25, c: 55, f: 18, score: 5),
+        Food(name: "Sushi", keys: ["sushi"], kcal: 350, p: 15, c: 60, f: 5, score: 7),
+        Food(name: "Soup", keys: ["soup", "sopa", "crema"], kcal: 180, p: 8, c: 20, f: 6, score: 8),
+        Food(name: "Lentils", keys: ["lentils", "lentejas", "beans", "chickpeas", "garbanzos"], kcal: 230, p: 18, c: 40, f: 1, score: 10),
+        Food(name: "Cheese", keys: ["cheese", "queso"], kcal: 110, p: 7, c: 1, f: 9, score: 5),
+        Food(name: "Ham", keys: ["ham", "jamon", "jamón"], kcal: 70, p: 10, c: 1, f: 3, score: 5),
+        Food(name: "Nuts", keys: ["nuts", "almonds", "walnuts", "frutos secos", "almendras"], kcal: 170, p: 6, c: 6, f: 15, score: 8),
+        Food(name: "Protein shake", keys: ["protein shake", "shake", "batido"], kcal: 160, p: 25, c: 8, f: 3, score: 7),
+        Food(name: "Chocolate", keys: ["chocolate"], kcal: 210, p: 3, c: 24, f: 13, score: 3),
+        Food(name: "Cookie", keys: ["cookie", "cookies", "galleta", "galletas"], kcal: 150, p: 2, c: 20, f: 7, score: 2),
+        Food(name: "Ice cream", keys: ["ice cream", "helado"], kcal: 270, p: 5, c: 31, f: 14, score: 2),
+        Food(name: "Soda", keys: ["soda", "coke", "cola", "refresco"], kcal: 140, p: 0, c: 39, f: 0, score: 1),
+        Food(name: "Beer", keys: ["beer", "cerveza", "caña"], kcal: 150, p: 1, c: 13, f: 0, score: 2),
+        Food(name: "Wine", keys: ["wine", "vino"], kcal: 125, p: 0, c: 4, f: 0, score: 3),
+    ]
+
+    private static let numberWords: [String: Double] = [
+        "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "half": 0.5, "couple": 2,
+        "un": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "medio": 0.5, "media": 0.5,
+    ]
+
+    static func estimate(_ text: String) -> FoodAnalysis {
+        let lower = text.lowercased()
+        let separators = [" and ", ",", " with ", " plus ", "+", " y ", " con ", ".", "\n"]
+        var chunks = [lower]
+        for sep in separators { chunks = chunks.flatMap { $0.components(separatedBy: sep) } }
+        chunks = chunks.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+
+        var items: [FoodItem] = []
+        var scores: [Int] = []
+        for chunk in chunks {
+            let matches = foods.flatMap { food in food.keys.map { (food, $0) } }
+                .filter { chunk.range(of: "\\b\($0.1)\\b", options: .regularExpression) != nil }
+                .sorted { $0.1.count > $1.1.count }
+            guard let (food, _) = matches.first else { continue }
+            let qty = quantity(in: chunk)
+            let mult = qty * (chunk.contains("big") || chunk.contains("large") || chunk.contains("grande") ? 1.4 : 1)
+            items.append(FoodItem(
+                name: qty == 1 ? food.name : "\(food.name) × \(qty.formatted())",
+                calories: Int(Double(food.kcal) * mult), protein: Int(Double(food.p) * mult),
+                carbs: Int(Double(food.c) * mult), fat: Int(Double(food.f) * mult)))
+            scores.append(food.score)
+        }
+
+        if items.isEmpty {
+            items = [FoodItem(name: text.isEmpty ? "Meal" : text.capitalized, calories: 500, protein: 25, carbs: 55, fat: 18)]
+            scores = [6]
+        }
+        let title = items.count == 1 ? items[0].name : items.prefix(2).map(\.name).joined(separator: " & ")
+        let score = scores.reduce(0, +) / max(scores.count, 1)
+        return FoodAnalysis(title: title, items: items, healthScore: score)
+    }
+
+    private static func quantity(in chunk: String) -> Double {
+        let words = chunk.split(separator: " ").map(String.init)
+        for w in words {
+            if let n = Double(w), n > 0, n < 20 { return n }
+            if let n = numberWords[w] { return n }
+        }
+        return 1
+    }
+}

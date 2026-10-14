@@ -1,0 +1,45 @@
+import Foundation
+
+enum AppGroup {
+    static let id = "group.com.lucaspons.vita"
+    static var defaults: UserDefaults { UserDefaults(suiteName: id) ?? .standard }
+}
+
+struct WidgetSnapshot: Codable, Equatable {
+    var calories: Int
+    var calorieGoal: Int
+    var steps: Int
+    var stepGoal: Int
+    var sleepHours: Double
+    var sleepGoal: Double
+    var nextTitle: String
+    var nextDetail: String
+    var focusSleep: Bool
+    var updatedAt: Date
+
+    var calorieProgress: Double { calorieGoal > 0 ? min(Double(calories) / Double(calorieGoal), 1) : 0 }
+    var stepProgress: Double { stepGoal > 0 ? min(Double(steps) / Double(stepGoal), 1) : 0 }
+    var sleepProgress: Double { sleepGoal > 0 ? min(sleepHours / sleepGoal, 1) : 0 }
+
+    static let placeholder = WidgetSnapshot(
+        calories: 1240, calorieGoal: 2100,
+        steps: 6400, stepGoal: 8000,
+        sleepHours: 7.2, sleepGoal: 8,
+        nextTitle: "Lunch in 30 min",
+        nextDetail: "Aim for ~650 kcal, protein first",
+        focusSleep: false, updatedAt: .now
+    )
+
+    private static let key = "widgetSnapshot"
+
+    static func load() -> WidgetSnapshot? {
+        guard let data = AppGroup.defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
+    }
+
+    func save() {
+        if let data = try? JSONEncoder().encode(self) {
+            AppGroup.defaults.set(data, forKey: Self.key)
+        }
+    }
+}

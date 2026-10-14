@@ -1,0 +1,158 @@
+import SwiftUI
+
+struct Suggestion: Identifiable, Equatable {
+    enum Kind { case meal, steps, sleep, focus }
+    var id: String { title }
+    var kind: Kind
+    var symbol: String
+    var color: Color
+    var title: String
+    var detail: String
+}
+
+/// Turns the current state into a short, prioritised list of things to do.
+enum Coach {
+    struct Context {
+        var profile: UserProfile
+        var plan: Plan
+        var focusSleep: Bool
+        var caloriesToday: Int
+        var proteinToday: Int
+        var loggedTypes: Set<MealType>
+        var steps: Int
+        var lastNightSleep: Double
+        var now: Date = .now
+    }
+
+    static func suggestions(_ c: Context) -> [Suggestion] {
+        var out: [Suggestion] = []
+        if let meal = mealSuggestion(c) { out.append(meal) }
+        if let sleep = sleepSuggestion(c) { out.append(sleep) }
+        if let steps = stepsSuggestion(c) { out.append(steps) }
+        if out.isEmpty {
+            out.append(Suggestion(kind: .focus, symbol: "checkmark.circle.fill", color: Palette.steps,
+                                  title: "You're on track", detail: "Nothing to fix right now. Keep it up."))
+        }
+        // In a busy period, sleep always comes first.
+        if c.focusSleep, let i = out.firstIndex(where: { $0.kind == .sleep }) {
+            out.insert(out.remove(at: i), at: 0)
+        }
+        return out
+    }
+
+    // MARK: Meals
+
+    static func nextMeal(after now: Date, profile p: UserProfile, logged: Set<MealType>) -> (MealType, Int)? {
+        let m = now.minutesSinceMidnight
+        let schedule: [(MealType, Int)] = [(.breakfast, p.breakfastMinutes), (.lunch, p.lunchMinutes), (.dinner, p.dinnerMinutes)]
+        // The next meal not logged yet whose window (until 90 min after) hasn't passed.
+        return schedule.first { !logged.contains($0.0) && m < $0.1 + 90 }
+    }
+
+    static func targetCalories(for type: MealType, plan: Plan) -> Int {
+        Int((Double(plan.calories) * type.share / 10).rounded()) * 10
+    }
+
+    static func idea(for type: MealType, goal: Goal, focusSleep: Bool, day: Int) -> String {
+        let ideas: [String]
+        switch type {
+        case .breakfast:
+            ideas = goal == .gain
+                ? ["Oats with banana, peanut butter and milk", "3 eggs, toast and an avocado", "Greek yogurt, granola and honey"]
+                : ["Greek yogurt with berries and a few nuts", "2 eggs on wholegrain toast + fruit", "Oats with berries and a scoop of protein"]
+        case .lunch:
+            ideas = goal == .lose
+                ? ["Big salad with chicken, chickpeas and olive oil", "Lentil soup + a piece of fruit", "Tuna, rice and lots of veggies"]
+                : ["Chicken, rice and vegetables", "Salmon bowl with quinoa and avocado", "Wholegrain wrap with turkey and salad"]
+        case .dinner:
+            ideas = focusSleep
+                ? ["Salmon, sweet potato and greens — carbs help you sleep", "Turkey, rice and veggies, light and early", "Warm lentil stew with yogurt"]
+                : (goal == .lose
+                    ? ["White fish with roasted vegetables", "Omelette with spinach and a side salad", "Chicken stir-fry, light on the rice"]
+                    : ["Salmon, potatoes and greens", "Pasta with chicken and tomato", "Steak, rice and a big salad"])
+        case .snack:
+            ideas = ["An apple and a handful of almonds", "Greek yogurt", "Hummus with carrots"]
+        }
+        return ideas[day % ideas.count]
+    }
+
+    private static func mealSuggestion(_ c: Context) -> Suggestion? {
+        guard let next = nextMeal(after: c.now, profile: c.profile, logged: c.loggedTypes) else {
+            let left = c.plan.calories - c.caloriesToday
+            guard left > 250, c.now.minutesSinceMidnight < c.profile.bedMinutes - 120 else { return nil }
+            return Suggestion(kind: .meal, symbol: MealType.snack.symbol, color: Palette.food,
+                              title: "\(left) kcal left today",
+                              detail: "A light snack works: \(idea(for: .snack, goal: c.profile.goal, focusSleep: c.focusSleep, day: day(c.now)).lowercased()).")
+        }
+        let (type, minutes) = next
+        let delta = minutes - c.now.minutesSinceMidnight
+        let when: String
+        if delta > 60 { when = "\(type.title) at \(minutes.clockString)" }
+        else if delta > 0 { when = "\(type.title) in \(delta) min" }
+        else { when = "Time for \(type.title.lowercased())" }
+
+        let remaining = max(c.plan.calories - c.caloriesToday, 0)
+        let target = min(targetCalories(for: type, plan: c.plan), max(remaining, 200))
+        let idea = idea(for: type, goal: c.profile.goal, focusSleep: c.focusSleep, day: day(c.now))
+        return Suggestion(kind: .meal, symbol: type.symbol, color: Palette.food,
+                          title: when, detail: "~\(target) kcal · \(idea)")
+    }
+
+    // MARK: Sleep
+
+    static func bedtime(for p: UserProfile, plan: Plan) -> Int {
+        let m = p.wakeMinutes - Int(plan.sleepHours * 60) - 15
+        return (m + 24 * 60) % (24 * 60)
+    }
+
+    private static func sleepSuggestion(_ c: Context) -> Suggestion? {
+        let now = c.now.minutesSinceMidnight
+        let bed = bedtime(for: c.profile, plan: c.plan)
+        let toBed = (bed - now + 24 * 60) % (24 * 60)
+        if toBed <= 60 {
+            return Suggestion(kind: .sleep, symbol: "moon.zzz.fill", color: Palette.sleep,
+                              title: "Wind down", detail: "Lights low and screens off — bed at \(bed.clockString).")
+        }
+        if c.lastNightSleep > 0, c.lastNightSleep < c.plan.sleepHours - 0.5 {
+            let debt = c.plan.sleepHours - c.lastNightSleep
+            return Suggestion(kind: .sleep, symbol: "bed.double.fill", color: Palette.sleep,
+                              title: "You slept \(formatHours(c.lastNightSleep))",
+                              detail: "\(formatHours(debt)) short. Go to bed by \(bed.clockString) and skip caffeine after 2 PM.")
+        }
+        if c.focusSleep {
+            return Suggestion(kind: .sleep, symbol: "moon.fill", color: Palette.sleep,
+                              title: "Busy period: protect your sleep",
+                              detail: "Bed at \(bed.clockString). Sleep is what keeps you sharp this week.")
+        }
+        return nil
+    }
+
+    // MARK: Steps
+
+    private static func stepsSuggestion(_ c: Context) -> Suggestion? {
+        let now = c.now.minutesSinceMidnight
+        let start = c.profile.wakeMinutes + 60
+        let end = max(c.profile.bedMinutes - 120, start + 60)
+        guard now > start + 120, now < end else { return nil }
+        let expected = Double(c.plan.steps) * Double(now - start) / Double(end - start)
+        let behind = Int(expected) - c.steps
+        guard behind > 1000 else { return nil }
+        let minutes = max(10, Int((Double(behind) / 100).rounded(.up) / 5) * 5)
+        let detail = c.focusSleep
+            ? "Even a 10 min walk after your next meal helps you focus and sleep."
+            : "A \(minutes) min walk closes the gap."
+        return Suggestion(kind: .steps, symbol: "figure.walk", color: Palette.steps,
+                          title: "\(behind.formatted()) steps behind", detail: detail)
+    }
+
+    // MARK: Helpers
+
+    static func formatHours(_ h: Double) -> String {
+        let total = Int((h * 60).rounded())
+        return total % 60 == 0 ? "\(total / 60)h" : "\(total / 60)h \(total % 60)m"
+    }
+
+    private static func day(_ date: Date) -> Int {
+        Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 0
+    }
+}

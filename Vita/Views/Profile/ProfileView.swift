@@ -1,0 +1,95 @@
+import SwiftUI
+
+struct ProfileView: View {
+    @Environment(AppState.self) private var state
+    @State private var confirmReset = false
+
+    var body: some View {
+        @Bindable var state = state
+        let plan = state.plan
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle(isOn: $state.focusSleep) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Busy period")
+                            Text("Focus on sleep, soften other goals").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(Palette.sleep)
+                    Picker("Main focus", selection: $state.profile.priority) {
+                        ForEach(Priority.allCases) { Text($0.title).tag($0) }
+                    }
+                }
+
+                Section("Daily goals") {
+                    LabeledContent("Calories", value: "\(plan.calories.formatted()) kcal")
+                    LabeledContent("Protein · Carbs · Fat", value: "\(plan.protein) · \(plan.carbs) · \(plan.fat) g")
+                    LabeledContent("Steps", value: plan.steps.formatted())
+                    LabeledContent("Sleep", value: Coach.formatHours(plan.sleepHours))
+                }
+
+                Section("About you") {
+                    Picker("Goal", selection: $state.profile.goal) {
+                        ForEach(Goal.allCases) { Text($0.title).tag($0) }
+                    }
+                    Stepper(value: $state.profile.weightKg, in: 35...200, step: 0.5) {
+                        LabeledContent("Weight", value: state.profile.usesMetric
+                                       ? String(format: "%.1f kg", state.profile.weightKg)
+                                       : "\(Int((state.profile.weightKg * 2.20462).rounded())) lbs")
+                    }
+                    Picker("Workouts / week", selection: $state.profile.activity) {
+                        ForEach(Activity.allCases) { Text($0.title).tag($0) }
+                    }
+                }
+
+                Section("Schedule") {
+                    time("Wake up", \.wakeMinutes)
+                    time("Breakfast", \.breakfastMinutes)
+                    time("Lunch", \.lunchMinutes)
+                    time("Dinner", \.dinnerMinutes)
+                    time("Bedtime", \.bedMinutes)
+                }
+
+                Section {
+                    Toggle("Smart reminders", isOn: Binding(
+                        get: { state.notificationsOn },
+                        set: { on in
+                            if on { Task { await state.enableNotifications() } } else { state.notificationsOn = false }
+                        }))
+                    if state.healthConnected {
+                        LabeledContent("Apple Health", value: "Connected")
+                    } else {
+                        Button("Connect Apple Health") { Task { await state.connectHealth() } }
+                    }
+                }
+
+                Section {
+                    SecureField("OpenAI API key (optional)", text: $state.openAIKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("Food AI")
+                } footer: {
+                    Text("With a key, meals are estimated by AI. Without one, Vita uses a built-in food list.")
+                }
+
+                Section {
+                    Button("Start over", role: .destructive) { confirmReset = true }
+                }
+            }
+            .navigationTitle("You")
+            .onChange(of: state.profile) { _, _ in state.refreshNudges() }
+            .confirmationDialog("Erase your data and redo onboarding?", isPresented: $confirmReset, titleVisibility: .visible) {
+                Button("Start over", role: .destructive) { state.resetAll() }
+            }
+        }
+    }
+
+    private func time(_ title: String, _ keyPath: WritableKeyPath<UserProfile, Int>) -> some View {
+        DatePicker(title, selection: Binding(
+            get: { .todayAt(minutes: state.profile[keyPath: keyPath]) },
+            set: { state.profile[keyPath: keyPath] = $0.minutesSinceMidnight }),
+                   displayedComponents: .hourAndMinute)
+    }
+}

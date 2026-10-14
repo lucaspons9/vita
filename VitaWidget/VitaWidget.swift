@@ -1,0 +1,109 @@
+import SwiftUI
+import WidgetKit
+
+struct VitaEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot
+}
+
+struct VitaProvider: TimelineProvider {
+    func placeholder(in context: Context) -> VitaEntry {
+        VitaEntry(date: .now, snapshot: .placeholder)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (VitaEntry) -> Void) {
+        completion(VitaEntry(date: .now, snapshot: context.isPreview ? .placeholder : (WidgetSnapshot.load() ?? .placeholder)))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<VitaEntry>) -> Void) {
+        let entry = VitaEntry(date: .now, snapshot: WidgetSnapshot.load() ?? .placeholder)
+        completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(30 * 60))))
+    }
+}
+
+struct VitaWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    var entry: VitaEntry
+
+    private var s: WidgetSnapshot { entry.snapshot }
+
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            Gauge(value: s.calorieProgress) {
+                Image(systemName: "flame.fill")
+            } currentValueLabel: {
+                Text("\(max(s.calorieGoal - s.calories, 0))")
+            }
+            .gaugeStyle(.accessoryCircular)
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 1) {
+                Text(s.nextTitle).font(.headline).widgetAccentable()
+                Text(s.nextDetail).font(.caption).lineLimit(2)
+            }
+        case .accessoryInline:
+            Text("\(max(s.calorieGoal - s.calories, 0)) kcal left · \(s.steps.formatted()) steps")
+        case .systemMedium:
+            HStack(spacing: 16) {
+                rings.frame(width: 110, height: 110)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("NEXT UP").font(.system(size: 10, weight: .semibold)).tracking(1).foregroundStyle(Palette.secondary)
+                    Text(s.nextTitle).font(.system(size: 16, weight: .bold)).lineLimit(2)
+                    Text(s.nextDetail).font(.system(size: 12)).foregroundStyle(Palette.secondary).lineLimit(3)
+                    Spacer(minLength: 0)
+                    HStack(spacing: 10) {
+                        stat("flame.fill", "\(s.calories)", Palette.food)
+                        stat("figure.walk", s.steps.formatted(), Palette.steps)
+                        stat("moon.fill", String(format: "%.1fh", s.sleepHours), Palette.sleep)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Palette.ink)
+        default:
+            VStack(alignment: .leading, spacing: 8) {
+                rings.frame(maxWidth: .infinity)
+                HStack {
+                    stat("flame.fill", "\(max(s.calorieGoal - s.calories, 0)) left", Palette.food)
+                    Spacer(minLength: 0)
+                }
+            }
+            .foregroundStyle(Palette.ink)
+        }
+    }
+
+    private var rings: some View {
+        ZStack {
+            RingView(progress: s.calorieProgress, color: Palette.food, lineWidth: 11)
+            RingView(progress: s.stepProgress, color: Palette.steps, lineWidth: 11).padding(14)
+            RingView(progress: s.sleepProgress, color: Palette.sleep, lineWidth: 11).padding(28)
+        }
+    }
+
+    private func stat(_ symbol: String, _ value: String, _ color: Color) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol).foregroundStyle(color)
+            Text(value)
+        }
+        .font(.system(size: 12, weight: .semibold))
+    }
+}
+
+struct VitaWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "VitaWidget", provider: VitaProvider()) { entry in
+            VitaWidgetView(entry: entry)
+                .containerBackground(.white, for: .widget)
+        }
+        .configurationDisplayName("Today")
+        .description("Food, steps and sleep at a glance, plus what to do next.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+@main
+struct VitaWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        VitaWidget()
+    }
+}

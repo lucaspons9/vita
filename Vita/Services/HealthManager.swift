@@ -1,0 +1,106 @@
+import Foundation
+import HealthKit
+
+final class HealthManager {
+    private let store = HKHealthStore()
+
+    var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
+
+    func requestAuthorization() async -> Bool {
+        guard isAvailable else { return false }
+        let read: Set<HKObjectType> = [
+            HKQuantityType(.stepCount),
+            HKQuantityType(.activeEnergyBurned),
+            HKCategoryType(.sleepAnalysis),
+        ]
+        let share: Set<HKSampleType> = [HKQuantityType(.dietaryEnergyConsumed)]
+        do {
+            try await store.requestAuthorization(toShare: share, read: read)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Daily step totals for the last `days` days (oldest first, today last).
+    func dailySteps(days: Int) async -> [DayStat] {
+        guard isAvailable else { return [] }
+        let cal = Calendar.current
+        let end = Date()
+        guard let start = cal.date(byAdding: .day, value: -(days - 1), to: cal.startOfDay(for: end)) else { return [] }
+        let predicate = HKSamplePredicate.quantitySample(
+            type: HKQuantityType(.stepCount),
+            predicate: HKQuery.predicateForSamples(withStart: start, end: end)
+        )
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: predicate,
+            options: .cumulativeSum,
+            anchorDate: start,
+            intervalComponents: DateComponents(day: 1)
+        )
+        do {
+            let collection = try await descriptor.result(for: store)
+            var out: [DayStat] = []
+            collection.enumerateStatistics(from: start, to: end) { stats, _ in
+                out.append(DayStat(date: stats.startDate, value: stats.sumQuantity()?.doubleValue(for: .count()) ?? 0))
+            }
+            return out
+        } catch {
+            return []
+        }
+    }
+
+    /// Hours asleep per night for the last `days` days, attributed to the morning you woke up.
+    func dailySleep(days: Int) async -> [DayStat] {
+        guard isAvailable else { return [] }
+        let cal = Calendar.current
+        let todayStart = cal.startOfDay(for: .now)
+        guard let start = cal.date(byAdding: .hour, value: -(days * 24 + 6), to: todayStart) else { return [] }
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis),
+                                         predicate: HKQuery.predicateForSamples(withStart: start, end: .now))],
+            sortDescriptors: [SortDescriptor(\.startDate)]
+        )
+        guard let samples = try? await descriptor.result(for: store) else { return [] }
+
+        let asleep = HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue)
+        var intervalsByDay: [Date: [(Date, Date)]] = [:]
+        for s in samples where asleep.contains(s.value) {
+            // Anything ending after 18:00 belongs to the next morning.
+            let shifted = s.endDate.addingTimeInterval(6 * 3600)
+            let day = cal.startOfDay(for: shifted)
+            intervalsByDay[day, default: []].append((s.startDate, s.endDate))
+        }
+
+        return (0..<days).reversed().compactMap { offset -> DayStat? in
+            guard let day = cal.date(byAdding: .day, value: -offset, to: todayStart) else { return nil }
+            let merged = Self.merge(intervalsByDay[day] ?? [])
+            let seconds = merged.reduce(0) { $0 + $1.1.timeIntervalSince($1.0) }
+            return DayStat(date: day, value: seconds / 3600)
+        }
+    }
+
+    func saveMeal(calories: Int, date: Date) async {
+        guard isAvailable, calories > 0 else { return }
+        let sample = HKQuantitySample(
+            type: HKQuantityType(.dietaryEnergyConsumed),
+            quantity: HKQuantity(unit: .kilocalorie(), doubleValue: Double(calories)),
+            start: date, end: date
+        )
+        try? await store.save(sample)
+    }
+
+    /// Merge overlapping intervals so watch + phone samples aren't double counted.
+    private static func merge(_ intervals: [(Date, Date)]) -> [(Date, Date)] {
+        let sorted = intervals.sorted { $0.0 < $1.0 }
+        var out: [(Date, Date)] = []
+        for i in sorted {
+            if let last = out.last, i.0 <= last.1 {
+                out[out.count - 1].1 = max(last.1, i.1)
+            } else {
+                out.append(i)
+            }
+        }
+        return out
+    }
+}

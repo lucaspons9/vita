@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Vita</string>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Vita reads your steps and sleep to give you daily suggestions.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Vita can save the meals you log as dietary energy in Health.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Vita uses the microphone so you can tell it what you ate.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Vita turns your voice into a meal log.</string>
+	<key>OPENAI_API_KEY</key>
+	<string>$(OPENAI_API_KEY)</string>
+</dict>
+</plist>
