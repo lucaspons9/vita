@@ -101,6 +101,8 @@ struct UserProfile: Codable, Equatable {
     var lunchMinutes: Int = 13 * 60 + 30
     var dinnerMinutes: Int = 20 * 60 + 30
     var usesMetric: Bool = Locale.current.measurementSystem == .metric
+    /// Weekly workout minutes chosen by the user; nil means the recommendation for their goal.
+    var weeklyActiveGoal: Int?
 
     var age: Int {
         Calendar.current.dateComponents([.year], from: birthDate, to: .now).year ?? 30

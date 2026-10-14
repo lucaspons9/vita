@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, sex, birth, height, weight, goal, pace, activity, sleep, priority, health, notifications, building, plan
+    case welcome, sex, birth, height, weight, goal, pace, activity, workoutGoal, sleep, priority, health, notifications, building, plan
 }
 
 struct OnboardingFlow: View {
@@ -46,6 +46,7 @@ struct OnboardingFlow: View {
         case .goal: GoalStep(profile: $state.profile, progress: progress, back: back, next: next)
         case .pace: PaceStep(profile: $state.profile, progress: progress, back: back, next: next)
         case .activity: ActivityStep(profile: $state.profile, progress: progress, back: back, next: next)
+        case .workoutGoal: WorkoutGoalStep(profile: $state.profile, progress: progress, back: back, next: next)
         case .sleep: SleepScheduleStep(profile: $state.profile, progress: progress, back: back, next: next)
         case .priority: PriorityStep(profile: $state.profile, progress: progress, back: back, next: next)
         case .health: HealthStep(progress: progress, back: back, next: next)

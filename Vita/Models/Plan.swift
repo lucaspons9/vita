@@ -49,10 +49,8 @@ struct Plan: Equatable {
         var sleep: Double = p.age < 18 ? 9 : 8
         if focusSleep { sleep += 0.5 }
 
-        var active = 150
-        if p.goal == .lose { active = 200 } else if p.goal == .gain { active = 180 }
-        if p.priority == .activity { active += 30 }
-        if focusSleep { active = 90 }
+        var active = p.weeklyActiveGoal ?? recommendedActiveMinutes(for: p)
+        if focusSleep { active = min(active, 90) }
 
         return Plan(calories: Int(kcal.rounded() / 10) * 10,
                     protein: Int(protein.rounded()),
@@ -61,6 +59,13 @@ struct Plan: Equatable {
                     steps: steps,
                     sleepHours: sleep,
                     weeklyActiveMinutes: active)
+    }
+
+    static let activeMinuteOptions = [60, 90, 120, 150, 200, 250, 300]
+
+    /// WHO's 150 min a week, a bit more when losing weight or when moving more is the priority.
+    static func recommendedActiveMinutes(for p: UserProfile) -> Int {
+        p.goal == .lose || p.priority == .activity ? 200 : 150
     }
 
     /// Weeks to reach a goal of `deltaKg`, used for the pace screen.

@@ -268,6 +268,41 @@ struct ActivityStep: View {
     }
 }
 
+struct WorkoutGoalStep: View {
+    @Binding var profile: UserProfile
+    var progress: Double
+    var back: () -> Void
+    var next: () -> Void
+
+    private let options: [(Int, String, String)] = [
+        (90, "figure.walk", "Light: a few walks"),
+        (150, "figure.run", "Recommended by the WHO"),
+        (200, "flame", "Active: most days"),
+        (300, "flame.fill", "Very active"),
+    ]
+
+    var body: some View {
+        let recommended = Plan.recommendedActiveMinutes(for: profile)
+        let selected = profile.weeklyActiveGoal ?? recommended
+        OnboardingScaffold(title: "How much do you want to move each week?",
+                           subtitle: "Any workout counts: gym, a run, padel, a long walk. You can change it later.",
+                           progress: progress, back: back, next: {
+                               profile.weeklyActiveGoal = selected
+                               next()
+                           }) {
+            VStack(spacing: 12) {
+                ForEach(options, id: \.0) { minutes, symbol, subtitle in
+                    OptionCard(symbol: symbol, title: "\(minutes) min",
+                               subtitle: minutes == recommended ? "Suggested for you" : subtitle,
+                               selected: selected == minutes) {
+                        profile.weeklyActiveGoal = minutes
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct SleepScheduleStep: View {
     @Binding var profile: UserProfile
     var progress: Double
