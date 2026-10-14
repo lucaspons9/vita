@@ -18,7 +18,7 @@ struct VoiceLogSheet: View {
         NavigationStack {
             Group {
                 if !results.isEmpty {
-                    MealsResultView(meals: $results)
+                    MealsResultView(meals: $results) { text in await state.analyzeFood(text).0.first }
                 } else if analyzing {
                     VStack(spacing: 16) {
                         ProgressView().controlSize(.large)
@@ -114,22 +114,9 @@ struct VoiceLogSheet: View {
     @ViewBuilder
     private var bottomBar: some View {
         if !results.isEmpty {
-            HStack(spacing: 12) {
-                Button {
-                    results = []
-                    typed = ""
-                    speech.transcript = ""
-                } label: {
-                    Label("Redo", systemImage: "arrow.counterclockwise")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .frame(maxWidth: .infinity).frame(height: 58)
-                        .overlay(Capsule().stroke(Palette.stroke, lineWidth: 1.5))
-                }
-                Button(results.count > 1 ? "Save \(results.count) meals" : "Done", action: save)
-                    .buttonStyle(PrimaryButtonStyle())
-            }
-            .padding(.horizontal, 22).padding(.bottom, 8)
+            Button(results.count > 1 ? "Save \(results.count) meals" : "Save", action: save)
+                .buttonStyle(PrimaryButtonStyle())
+                .padding(.horizontal, 22).padding(.bottom, 8)
         } else if !analyzing {
             Button("Log it", action: analyze)
                 .buttonStyle(PrimaryButtonStyle())
@@ -181,9 +168,10 @@ struct VoiceLogSheet: View {
     }
 }
 
-/// One card per meal described: what you ate in your words, then calories, protein and fat.
+/// One card per meal described: what you ate in your words, then calories, protein and fat. Everything is editable.
 private struct MealsResultView: View {
     @Binding var meals: [FoodAnalysis]
+    var reanalyze: (String) async -> FoodAnalysis?
 
     var body: some View {
         ScrollView {
@@ -192,22 +180,35 @@ private struct MealsResultView: View {
                     .font(.system(size: 26, weight: .bold))
                     .padding(.top, 8)
                 ForEach($meals) { $meal in
-                    MealCard(meal: $meal, canRemove: meals.count > 1) {
+                    MealCard(meal: $meal, reanalyze: reanalyze) {
                         withAnimation { meals.removeAll { $0.id == meal.id } }
                     }
                 }
+                Text("Tap the text or any number to fix it.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.secondary)
             }
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 22)
         }
+        .scrollDismissesKeyboard(.interactively)
     }
 }
 
 private struct MealCard: View {
     @Binding var meal: FoodAnalysis
-    var canRemove: Bool
+    var reanalyze: (String) async -> FoodAnalysis?
     var onRemove: () -> Void
+
     @State private var showItems = false
+    @State private var editingDish = false
+    @State private var dishDraft = ""
+    @State private var updating = false
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case dish, calories, protein, fat }
+
+    private var dishText: String { meal.dish.isEmpty ? meal.title : meal.dish }
 
     var body: some View {
         let items = meal.items
@@ -226,23 +227,19 @@ private struct MealCard: View {
                             .background(Capsule().fill(Palette.card))
                     }
                     Spacer()
-                    if canRemove {
-                        Button(action: onRemove) {
-                            Image(systemName: "xmark.circle.fill").font(.system(size: 20)).foregroundStyle(Palette.stroke)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Remove meal")
+                    Button(action: onRemove) {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 22)).foregroundStyle(Palette.stroke)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove meal")
                 }
 
-                Text(meal.dish.isEmpty ? meal.title : meal.dish)
-                    .font(.system(size: 20, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
+                dish
 
                 HStack(spacing: 8) {
-                    stat("Calories", items.reduce(0) { $0 + $1.calories }, "kcal", Palette.ink)
-                    stat("Protein", items.reduce(0) { $0 + $1.protein }, "g", Palette.protein)
-                    stat("Fat", items.reduce(0) { $0 + $1.fat }, "g", Palette.fat)
+                    stat("Calories", \.calories, "kcal", Palette.ink, .calories)
+                    stat("Protein", \.protein, "g", Palette.protein, .protein)
+                    stat("Fat", \.fat, "g", Palette.fat, .fat)
                 }
 
                 Button {
@@ -277,18 +274,115 @@ private struct MealCard: View {
                 }
             }
         }
+        .toolbar {
+            if focus != nil {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        if focus == .dish { updateDish() } else { focus = nil }
+                    }
+                }
+            }
+        }
     }
 
-    private func stat(_ title: String, _ value: Int, _ unit: String, _ color: Color) -> some View {
+    @ViewBuilder
+    private var dish: some View {
+        if editingDish {
+            HStack(alignment: .top, spacing: 8) {
+                TextField("What did you eat?", text: $dishDraft, axis: .vertical)
+                    .font(.system(size: 20, weight: .semibold))
+                    .focused($focus, equals: .dish)
+                    .submitLabel(.done)
+                    .onSubmit(updateDish)
+                if updating {
+                    ProgressView()
+                } else {
+                    Button("Update", action: updateDish)
+                        .font(.system(size: 14, weight: .semibold))
+                        .disabled(dishDraft.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        } else {
+            Button {
+                dishDraft = dishText
+                editingDish = true
+                focus = .dish
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(dishText)
+                        .font(.system(size: 20, weight: .semibold))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "pencil").font(.system(size: 14)).foregroundStyle(Palette.secondary)
+                }
+                .foregroundStyle(Palette.ink)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Edit what you ate")
+        }
+    }
+
+    /// New text → new estimate for this card only, keeping its meal type.
+    private func updateDish() {
+        let text = dishDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        focus = nil
+        guard !text.isEmpty, text != dishText else { editingDish = false; return }
+        updating = true
+        Task {
+            if var fresh = await reanalyze(text) {
+                fresh.id = meal.id
+                fresh.type = meal.type
+                fresh.dish = text
+                withAnimation(.smooth) { meal = fresh }
+            }
+            updating = false
+            editingDish = false
+        }
+    }
+
+    /// Typing a new total spreads it over the items in proportion, so details stay consistent.
+    private func total(_ key: WritableKeyPath<FoodItem, Int>) -> Binding<Int> {
+        Binding(
+            get: { meal.items.reduce(0) { $0 + $1[keyPath: key] } },
+            set: { newTotal in
+                let newTotal = max(newTotal, 0)
+                let old = meal.items.reduce(0) { $0 + $1[keyPath: key] }
+                guard !meal.items.isEmpty, newTotal != old else { return }
+                var assigned = 0
+                for i in meal.items.indices {
+                    let v: Int
+                    if i == meal.items.count - 1 {
+                        v = newTotal - assigned
+                    } else if old > 0 {
+                        v = Int((Double(meal.items[i][keyPath: key]) * Double(newTotal) / Double(old)).rounded())
+                    } else {
+                        v = i == 0 ? newTotal : 0
+                    }
+                    meal.items[i][keyPath: key] = max(v, 0)
+                    assigned += max(v, 0)
+                }
+            }
+        )
+    }
+
+    private func stat(_ title: String, _ key: WritableKeyPath<FoodItem, Int>, _ unit: String, _ color: Color, _ field: Field) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text("\(value)").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(color)
+                TextField(title, value: total(key), format: .number)
+                    .keyboardType(.numberPad)
+                    .focused($focus, equals: field)
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .foregroundStyle(color)
+                    .fixedSize()
                 Text(unit).font(.system(size: 12)).foregroundStyle(Palette.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 14).fill(Palette.card))
+        .contentShape(Rectangle())
+        .onTapGesture { focus = field }
     }
 }
