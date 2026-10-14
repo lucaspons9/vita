@@ -1,19 +1,25 @@
 import Foundation
 
-struct FoodAnalysis: Equatable {
+struct FoodAnalysis: Equatable, Identifiable {
+    var id = UUID()
     var title: String
     var items: [FoodItem]
     var healthScore: Int
+    /// Meal the user named ("for lunch…"), if any.
+    var type: MealType? = nil
+    /// What the user said they ate for this meal, in their words.
+    var dish = ""
 }
 
 struct FoodResult {
     enum Source { case ownKey, vita, offline }
-    var analysis: FoodAnalysis
+    /// One entry per meal described (e.g. lunch and dinner in one go).
+    var meals: [FoodAnalysis]
     var source: Source
     /// Free hosted logs left after this one (nil for Pro or when unknown).
     var freeRemaining: Int?
     var isPro = false
-    /// The hosted free allowance is used up; `analysis` is the offline estimate.
+    /// The hosted free allowance is used up; `meals` is the offline estimate.
     var limitReached = false
 }
 
@@ -24,21 +30,21 @@ enum FoodAnalyzer {
     static func analyze(_ text: String, apiKey: String, transaction: String?) async -> FoodResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !apiKey.isEmpty {
-            if let result = try? await openAI(trimmed, apiKey: apiKey), !result.items.isEmpty {
-                return FoodResult(analysis: result, source: .ownKey)
+            if let meals = try? await openAI(trimmed, apiKey: apiKey), !meals.isEmpty {
+                return FoodResult(meals: meals, source: .ownKey)
             }
         } else if let hosted = await VitaAPI.analyze(trimmed, transaction: transaction) {
             switch hosted {
-            case .ok(let analysis, let remaining, let pro) where !analysis.items.isEmpty:
-                return FoodResult(analysis: analysis, source: .vita, freeRemaining: remaining, isPro: pro)
+            case .ok(let meals, let remaining, let pro) where !meals.isEmpty:
+                return FoodResult(meals: meals, source: .vita, freeRemaining: remaining, isPro: pro)
             case .limitReached(let pro):
-                return FoodResult(analysis: LocalFoodEstimator.estimate(trimmed), source: .offline,
+                return FoodResult(meals: LocalFoodEstimator.estimateMeals(trimmed), source: .offline,
                                   freeRemaining: pro ? nil : 0, isPro: pro, limitReached: !pro)
             default:
                 break
             }
         }
-        return FoodResult(analysis: LocalFoodEstimator.estimate(trimmed), source: .offline)
+        return FoodResult(meals: LocalFoodEstimator.estimateMeals(trimmed), source: .offline)
     }
 
     private struct ChatResponse: Decodable {
@@ -60,19 +66,27 @@ enum FoodAnalyzer {
         let title: String
         let health_score: Int
         let items: [Item]
+        var type: String?
+        var dish: String?
     }
 
-    private static func openAI(_ text: String, apiKey: String) async throws -> FoodAnalysis {
+    struct MultiPayload: Decodable {
+        let meals: [Payload]
+    }
+
+    private static func openAI(_ text: String, apiKey: String) async throws -> [FoodAnalysis] {
         var req = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
         req.httpMethod = "POST"
         req.timeoutInterval = 20
         req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let system = """
-        You are a nutrition assistant. The user describes what they ate, in any language. \
-        Estimate realistic portions and return ONLY JSON: \
-        {"title": short meal name in the user's language, "health_score": integer 1-10, \
-        "items": [{"name": string, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}.
+        You are a nutrition assistant. The user describes what they ate, in any language, possibly several meals \
+        at once (e.g. lunch and dinner). Split it into one entry per meal and estimate realistic portions. \
+        Return ONLY JSON: {"meals": [{"type": "breakfast"|"lunch"|"dinner"|"snack"|null (null if no meal was named), \
+        "dish": what they said they ate for that meal, in their words and language, tidied up, \
+        "title": short meal name in the user's language, "health_score": integer 1-10, \
+        "items": [{"name": string, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}]}.
         """
         let body: [String: Any] = [
             "model": model,
@@ -88,7 +102,7 @@ enum FoodAnalyzer {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         let chat = try JSONDecoder().decode(ChatResponse.self, from: data)
         guard let content = chat.choices.first?.message.content.data(using: .utf8) else { throw URLError(.cannotParseResponse) }
-        return make(try JSONDecoder().decode(Payload.self, from: content))
+        return try JSONDecoder().decode(MultiPayload.self, from: content).meals.map(make).filter { !$0.items.isEmpty }
     }
 
     static func make(_ p: Payload) -> FoodAnalysis {
@@ -98,7 +112,9 @@ enum FoodAnalyzer {
                 FoodItem(name: $0.name, calories: Int($0.calories.rounded()), protein: Int($0.protein.rounded()),
                          carbs: Int($0.carbs.rounded()), fat: Int($0.fat.rounded()))
             },
-            healthScore: min(max(p.health_score, 1), 10)
+            healthScore: min(max(p.health_score, 1), 10),
+            type: p.type.flatMap(MealType.init(rawValue:)),
+            dish: p.dish ?? ""
         )
     }
 }
@@ -165,7 +181,101 @@ enum LocalFoodEstimator {
         "un": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "medio": 0.5, "media": 0.5,
     ]
 
+    private static let mealWords: [(MealType, [String])] = [
+        (.breakfast, ["breakfast", "desayuno", "desayuné", "desayune"]),
+        (.lunch, ["lunch", "almuerzo", "comida"]),
+        (.dinner, ["dinner", "supper", "cena", "cené", "cene"]),
+        (.snack, ["snack", "merienda", "merendé", "merende"]),
+    ]
+
+    /// Splits "pasta for lunch and salad for dinner" (or "lunch: pasta, dinner: salad") into one estimate per meal.
+    static func estimateMeals(_ text: String) -> [FoodAnalysis] {
+        let lower = text.lowercased() as NSString
+        var marks: [(type: MealType, range: NSRange)] = []
+        for (type, words) in mealWords {
+            for w in words {
+                let re = try! NSRegularExpression(pattern: "\\b\(w)\\b")
+                for m in re.matches(in: lower as String, range: NSRange(location: 0, length: lower.length)) {
+                    marks.append((type, m.range))
+                }
+            }
+        }
+        marks.sort { $0.range.location < $1.range.location }
+        guard Set(marks.map(\.type)).count > 1 else {
+            var single = estimate(text)
+            single.type = marks.first?.type
+            single.dish = tidy(text)
+            return [single]
+        }
+
+        func slice(_ from: Int, _ to: Int) -> String { lower.substring(with: NSRange(location: from, length: max(to - from, 0))) }
+        let head = slice(0, marks[0].range.location)
+        let tail = slice(NSMaxRange(marks[marks.count - 1].range), lower.length)
+        // "pasta for lunch, salad for dinner": the food comes before each meal word.
+        let foodFirst = !matches(head).items.isEmpty && matches(tail).items.isEmpty
+
+        var textByType: [(MealType, String)] = []
+        for (i, mark) in marks.enumerated() {
+            let part = foodFirst
+                ? slice(i == 0 ? 0 : NSMaxRange(marks[i - 1].range), mark.range.location)
+                : slice(NSMaxRange(mark.range), i + 1 < marks.count ? marks[i + 1].range.location : lower.length)
+            if let j = textByType.firstIndex(where: { $0.0 == mark.type }) {
+                textByType[j].1 += ", " + part
+            } else {
+                textByType.append((mark.type, part))
+            }
+        }
+        let meals = textByType.compactMap { type, part -> FoodAnalysis? in
+            let found = matches(part)
+            guard !found.items.isEmpty else { return nil }
+            var a = analysis(found.items, found.scores)
+            a.type = type
+            a.dish = tidy(part)
+            return a
+        }
+        if meals.isEmpty {
+            var single = estimate(text)
+            single.dish = tidy(text)
+            return [single]
+        }
+        return meals
+    }
+
+    /// "i had pasta for " → "Pasta"
+    static func tidy(_ s: String) -> String {
+        let junk = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",.:;-"))
+        let leading = ["and ", "then ", "i had ", "i ate ", "had ", "for ", "y ", "luego ", "he comido ", "comí ", "para ", "a ", "an ", "un ", "una "]
+        let trailing = [" for", " and", " then", " para", " y", " de"]
+        var t = s.trimmingCharacters(in: junk)
+        var changed = true
+        while changed {
+            changed = false
+            for w in leading where t.lowercased().hasPrefix(w) {
+                t = String(t.dropFirst(w.count)).trimmingCharacters(in: junk); changed = true
+            }
+            for w in trailing where t.lowercased().hasSuffix(w) {
+                t = String(t.dropLast(w.count)).trimmingCharacters(in: junk); changed = true
+            }
+        }
+        return t.prefix(1).uppercased() + t.dropFirst()
+    }
+
     static func estimate(_ text: String) -> FoodAnalysis {
+        var (items, scores) = matches(text)
+        if items.isEmpty {
+            items = [FoodItem(name: text.isEmpty ? "Meal" : text.capitalized, calories: 500, protein: 25, carbs: 55, fat: 18)]
+            scores = [6]
+        }
+        return analysis(items, scores)
+    }
+
+    private static func analysis(_ items: [FoodItem], _ scores: [Int]) -> FoodAnalysis {
+        let title = items.count == 1 ? items[0].name : items.prefix(2).map(\.name).joined(separator: " & ")
+        let score = scores.reduce(0, +) / max(scores.count, 1)
+        return FoodAnalysis(title: title, items: items, healthScore: score)
+    }
+
+    private static func matches(_ text: String) -> (items: [FoodItem], scores: [Int]) {
         let lower = text.lowercased()
         let separators = [" and ", ",", " with ", " plus ", "+", " y ", " con ", ".", "\n"]
         var chunks = [lower]
@@ -187,14 +297,7 @@ enum LocalFoodEstimator {
                 carbs: Int(Double(food.c) * mult), fat: Int(Double(food.f) * mult)))
             scores.append(food.score)
         }
-
-        if items.isEmpty {
-            items = [FoodItem(name: text.isEmpty ? "Meal" : text.capitalized, calories: 500, protein: 25, carbs: 55, fat: 18)]
-            scores = [6]
-        }
-        let title = items.count == 1 ? items[0].name : items.prefix(2).map(\.name).joined(separator: " & ")
-        let score = scores.reduce(0, +) / max(scores.count, 1)
-        return FoodAnalysis(title: title, items: items, healthScore: score)
+        return (items, scores)
     }
 
     private static func quantity(in chunk: String) -> Double {
