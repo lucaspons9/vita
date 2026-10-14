@@ -81,6 +81,9 @@ struct ProfileView: View {
                         }
                         Button("Get Vita Pro") { showPaywall = true }
                     }
+                    if !state.pro.isPro {
+                        Button("Restore purchases") { Task { await state.refreshAIStatus(); await state.pro.restore() } }
+                    }
                     SecureField("Your own OpenAI key (optional)", text: $state.openAIKey)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
