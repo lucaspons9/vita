@@ -100,8 +100,11 @@ enum Coach {
 
     // MARK: Sleep
 
+    /// The earlier of the usual bedtime and the one the sleep goal needs.
     static func bedtime(for p: UserProfile, plan: Plan) -> Int {
-        let m = p.wakeMinutes - Int(plan.sleepHours * 60) - 15
+        let needed = Int(plan.sleepHours * 60) + 15
+        let usual = (p.wakeMinutes - p.bedMinutes + 24 * 60) % (24 * 60)
+        let m = p.wakeMinutes - max(needed, usual)
         return (m + 24 * 60) % (24 * 60)
     }
 
