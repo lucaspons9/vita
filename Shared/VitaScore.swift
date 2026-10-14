@@ -38,6 +38,9 @@ struct VitaScore: Codable, Equatable {
         /// 0 at wake-up, 1 at bedtime (1 for past days).
         var dayProgress: Double
         var focusSleep: Bool
+        var workoutMinutes: Int = 0
+        /// Minutes that make a full workout day (weekly goal spread over 5 days).
+        var workoutTarget: Int = 0
     }
 
     static func make(_ i: Input) -> VitaScore {
@@ -45,8 +48,12 @@ struct VitaScore: Codable, Equatable {
 
         // Steps are judged against the pace expected by now, so mornings aren't punished.
         let expectedSteps = Double(i.stepGoal) * max(i.dayProgress, 0.15)
-        let activity: Int? = i.stepGoal > 0 && (i.steps > 0 || i.dayProgress >= 0.5)
+        let stepActivity: Int? = i.stepGoal > 0 && (i.steps > 0 || i.dayProgress >= 0.5)
             ? pct(Double(i.steps) / expectedSteps) : nil
+        // A gym or swim day with few steps still counts: take whichever is better.
+        let workoutActivity: Int? = i.workoutMinutes > 0 && i.workoutTarget > 0
+            ? pct(Double(i.workoutMinutes) / Double(i.workoutTarget)) : nil
+        let activity = [stepActivity, workoutActivity].compactMap { $0 }.max()
 
         var food: Int?
         if i.calories > 0, i.calorieGoal > 0 {

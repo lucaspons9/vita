@@ -23,6 +23,9 @@ struct StatsView: View {
                     ChartCard(title: "Steps", symbol: "figure.walk", color: Palette.steps,
                               data: Array(state.stepsHistory.suffix(days)), goal: Double(plan.steps), days: days,
                               format: { Int($0).formatted() })
+                    ChartCard(title: "Workouts", symbol: "figure.run", color: Palette.steps,
+                              data: state.workoutHistory(days: days), goal: Double(state.dailyWorkoutTarget), days: days,
+                              format: { "\(Int($0)) min" })
                     ChartCard(title: "Calories", symbol: "flame.fill", color: Palette.food,
                               data: state.caloriesHistory(days: days), goal: Double(plan.calories), days: days,
                               format: { "\(Int($0).formatted()) kcal" })

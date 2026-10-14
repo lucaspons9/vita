@@ -61,5 +61,8 @@ struct MainView: View {
         .onChange(of: state.pendingVoiceLog) { _, request in
             if request != nil { tab = 0 }
         }
+        .onChange(of: state.pendingWorkoutLog) { _, open in
+            if open { tab = 0 }
+        }
     }
 }

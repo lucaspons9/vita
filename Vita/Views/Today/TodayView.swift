@@ -6,6 +6,7 @@ struct TodayView: View {
     @State private var showFocus = false
     @State private var voiceType: MealType?
     @State private var showSleepCheckIn = false
+    @State private var showWorkoutLog = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -31,6 +32,7 @@ struct TodayView: View {
                         .buttonStyle(PressableStyle())
                         .accessibilityHint("Log last night's sleep")
                     }
+                    WorkoutsCard { showWorkoutLog = true }
                     MealsSection()
                     Color.clear.frame(height: 90)
                 }
@@ -42,17 +44,26 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType) }
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
-            .onAppear { openRequestedVoiceLog() }
+            .onAppear { openRequestedVoiceLog(); openRequestedWorkoutLog() }
+            .onChange(of: state.pendingWorkoutLog) { _, _ in openRequestedWorkoutLog() }
+            .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet().presentationDetents([.fraction(0.72), .large]) }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.medium]) }
             .sheet(isPresented: $showSleepCheckIn, onDismiss: { state.markSleepPrompted() }) {
                 SleepCheckInSheet().presentationDetents([.medium])
             }
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
+                await state.askForWorkoutAccessIfNeeded()
                 await state.refreshHealth()
                 if state.needsSleepCheckIn && !showVoiceLog && !showFocus { showSleepCheckIn = true }
             }
         }
+    }
+
+    private func openRequestedWorkoutLog() {
+        guard state.pendingWorkoutLog else { return }
+        state.pendingWorkoutLog = false
+        showWorkoutLog = true
     }
 
     private func openRequestedVoiceLog() {

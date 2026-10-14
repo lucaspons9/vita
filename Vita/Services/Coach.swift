@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct Suggestion: Identifiable, Equatable {
-    enum Kind { case meal, steps, sleep, focus }
+    enum Kind { case meal, steps, sleep, focus, workout }
     var id: String { title }
     var kind: Kind
     var symbol: String
@@ -21,6 +21,8 @@ enum Coach {
         var loggedTypes: Set<MealType>
         var steps: Int
         var lastNightSleep: Double
+        var daysWithoutWorkout: Int = 0
+        var workedOutToday = false
         var now: Date = .now
     }
 
@@ -28,6 +30,7 @@ enum Coach {
         var out: [Suggestion] = []
         if let meal = mealSuggestion(c) { out.append(meal) }
         if let sleep = sleepSuggestion(c) { out.append(sleep) }
+        if let workout = workoutSuggestion(c) { out.append(workout) }
         if let steps = stepsSuggestion(c) { out.append(steps) }
         if out.isEmpty {
             out.append(Suggestion(kind: .focus, symbol: "checkmark.circle.fill", color: Palette.steps,
@@ -151,6 +154,27 @@ enum Coach {
             : "A \(minutes) min walk closes the gap."
         return Suggestion(kind: .steps, symbol: "figure.walk", color: Palette.steps,
                           title: "\(behind.formatted()) steps behind", detail: detail)
+    }
+
+    // MARK: Workouts
+
+    static let workoutGapDays = 3
+
+    /// When to suggest moving: two hours before dinner, else 6 PM.
+    static func workoutSlot(_ p: UserProfile) -> Int {
+        let beforeDinner = p.dinnerMinutes - 120
+        return beforeDinner > p.wakeMinutes + 180 ? beforeDinner : 18 * 60
+    }
+
+    private static func workoutSuggestion(_ c: Context) -> Suggestion? {
+        guard c.daysWithoutWorkout >= workoutGapDays, !c.workedOutToday else { return nil }
+        let slot = workoutSlot(c.profile)
+        let minutes = c.focusSleep ? 15 : 20
+        let detail = c.now.minutesSinceMidnight < slot
+            ? "A \(minutes) min walk at \(slot.clockString) fits before dinner."
+            : "A \(minutes) min walk after dinner still counts."
+        return Suggestion(kind: .workout, symbol: "figure.run", color: Palette.steps,
+                          title: "No workout in \(c.daysWithoutWorkout) days", detail: detail)
     }
 
     // MARK: Helpers

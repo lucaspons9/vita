@@ -14,6 +14,7 @@ struct NudgeInput {
     var stepsToday: Int
     var hasStepData: Bool
     var lastNightSleep: Double
+    var daysWithoutWorkout: Int = 0
     var now: Date = .now
 }
 
@@ -22,6 +23,7 @@ enum NotificationManager {
         static let meal = "MEAL"
         static let move = "MOVE"
         static let sleep = "SLEEP"
+        static let workout = "WORKOUT"
     }
 
     enum Action {
@@ -29,6 +31,7 @@ enum NotificationManager {
         static let skipMeal = "SKIP_MEAL"
         static let snoozeHour = "SNOOZE_1H"
         static let snooze15 = "SNOOZE_15"
+        static let logWorkout = "LOG_WORKOUT"
     }
 
     /// Snoozed and test reminders survive re-planning.
@@ -47,7 +50,10 @@ enum NotificationManager {
                                         icon: UNNotificationActionIcon(systemImageName: "clock"))
         let quarter = UNNotificationAction(identifier: Action.snooze15, title: "Remind me in 15 min", options: [],
                                            icon: UNNotificationActionIcon(systemImageName: "clock"))
+        let workout = UNNotificationAction(identifier: Action.logWorkout, title: "Log workout", options: [.foreground],
+                                           icon: UNNotificationActionIcon(systemImageName: "plus"))
         UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: Category.workout, actions: [workout, hour], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.meal, actions: [log, skip], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.move, actions: [hour], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.sleep, actions: [quarter], intentIdentifiers: []),
@@ -119,6 +125,26 @@ enum NotificationManager {
                     body: "A \(walk) min walk gets you back on track.",
                     category: Category.move)
             }
+        }
+
+        scheduleWorkoutNudges(i, center: center, today: today)
+    }
+
+    private static func scheduleWorkoutNudges(_ i: NudgeInput, center: UNUserNotificationCenter, today: Date) {
+        // "No workout in 3 days": today and the next days it would still apply. Logging a workout re-plans and clears them.
+        let slot = Coach.workoutSlot(i.profile)
+        let minutes = i.focusSleep ? 15 : 20
+        for offset in 0..<4 {
+            let days = i.daysWithoutWorkout + offset
+            guard days >= Coach.workoutGapDays,
+                  let day = Calendar.current.date(byAdding: .day, value: offset, to: today) else { continue }
+            if offset == 0 && slot <= i.now.minutesSinceMidnight + 5 { continue }
+            add(center, id: "workout-\(offset)", day: day, minutes: slot,
+                title: "No workout in \(days) days",
+                body: i.focusSleep
+                    ? "A \(minutes) min walk clears your head and helps you sleep tonight."
+                    : "A \(minutes) min walk before dinner fits now. Did something else? Log it.",
+                category: Category.workout)
         }
     }
 

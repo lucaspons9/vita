@@ -26,6 +26,12 @@ final class AppState {
     var sleepLogs: [SleepLog] { didSet { persist() } }
     /// Day key of the last morning we asked "How long did you sleep?".
     var sleepPromptedDay: String { didSet { persist() } }
+    /// Workouts logged in Vita (Health ones are read fresh into `healthWorkouts`).
+    var workoutLogs: [Workout] { didSet { persist() } }
+    /// Start of workout tracking, so "no workout in 3 days" doesn't fire for brand-new users.
+    var activitySince: Date { didSet { persist() } }
+    private var healthWorkoutsAsked: Bool { didSet { persist() } }
+    var pendingWorkoutLog = false
 
     /// Set when a notification asks to open the voice log.
     var pendingVoiceLog: VoiceLogRequest?
@@ -34,6 +40,7 @@ final class AppState {
     var stepsHistory: [DayStat] = []
     /// Nightly sleep as measured by Apple Health (0 when nothing was recorded).
     var healthSleep: [DayStat] = []
+    var healthWorkouts: [Workout] = []
 
     let health = HealthManager()
     let isDemo: Bool
@@ -43,7 +50,7 @@ final class AppState {
     init() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
@@ -54,6 +61,10 @@ final class AppState {
         skippedMeals = d.stringArray(forKey: "skippedMeals") ?? []
         sleepLogs = d.data(forKey: "sleepLogs").flatMap { try? JSONDecoder().decode([SleepLog].self, from: $0) } ?? []
         sleepPromptedDay = d.string(forKey: "sleepPromptedDay") ?? ""
+        workoutLogs = d.data(forKey: "workoutLogs").flatMap { try? JSONDecoder().decode([Workout].self, from: $0) } ?? []
+        if d.object(forKey: "activitySince") == nil { d.set(Date.now, forKey: "activitySince") }
+        activitySince = d.object(forKey: "activitySince") as? Date ?? .now
+        healthWorkoutsAsked = d.bool(forKey: "healthWorkoutsAsked")
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         focusSleep = d.bool(forKey: "focusSleep")
         notificationsOn = d.bool(forKey: "notificationsOn")
@@ -166,7 +177,8 @@ final class AppState {
             calories: dayMeals.reduce(0) { $0 + $1.calories }, calorieGoal: p.calories,
             protein: dayMeals.reduce(0) { $0 + $1.protein }, proteinGoal: p.protein,
             mealHealth: dayMeals.isEmpty ? nil : Double(dayMeals.reduce(0) { $0 + $1.healthScore }) / Double(dayMeals.count),
-            dayProgress: progress, focusSleep: focusSleep))
+            dayProgress: progress, focusSleep: focusSleep,
+            workoutMinutes: workoutMinutes(on: day), workoutTarget: dailyWorkoutTarget))
     }
 
     var todayScore: VitaScore { score(for: .now, progress: dayProgress) }
@@ -192,7 +204,8 @@ final class AppState {
         Coach.suggestions(.init(profile: effectiveProfile, plan: plan, focusSleep: focusSleep,
                                 caloriesToday: caloriesToday, proteinToday: proteinToday,
                                 loggedTypes: doneMealsToday,
-                                steps: stepsToday, lastNightSleep: lastNightSleep))
+                                steps: stepsToday, lastNightSleep: lastNightSleep,
+                                daysWithoutWorkout: daysWithoutWorkout, workedOutToday: workoutMinutes(on: .now) > 0))
     }
 
     func caloriesHistory(days: Int) -> [DayStat] {
@@ -234,8 +247,10 @@ final class AppState {
         if !isDemo, healthConnected {
             async let steps = health.dailySteps(days: 30)
             async let sleep = health.dailySleep(days: 30)
+            async let workouts = health.workouts(days: 30)
             stepsHistory = await steps
             healthSleep = await sleep
+            healthWorkouts = await workouts
         }
         updateWidget()
     }
@@ -245,7 +260,7 @@ final class AppState {
         let input = NudgeInput(profile: effectiveProfile, plan: plan, focusSleep: focusSleep, enabled: notificationsOn,
                                caloriesToday: caloriesToday, doneMealsToday: doneMealsToday,
                                stepsToday: stepsToday, hasStepData: healthConnected,
-                               lastNightSleep: lastNightSleep)
+                               lastNightSleep: lastNightSleep, daysWithoutWorkout: daysWithoutWorkout)
         // Chain so overlapping re-plans never interleave their remove/add calls.
         let previous = nudgeTask
         nudgeTask = Task {
@@ -288,6 +303,63 @@ final class AppState {
 
     func openVoiceLog(_ type: MealType?) {
         pendingVoiceLog = VoiceLogRequest(meal: type)
+    }
+
+    func openWorkoutLog() {
+        pendingWorkoutLog = true
+    }
+
+    // MARK: Workouts
+
+    var workouts: [Workout] { (workoutLogs + healthWorkouts).sorted { $0.date < $1.date } }
+
+    var weekWorkouts: [Workout] {
+        guard let week = Calendar.current.dateInterval(of: .weekOfYear, for: .now) else { return [] }
+        return workouts.filter { week.contains($0.date) }
+    }
+
+    var weekActiveMinutes: Int { weekWorkouts.reduce(0) { $0 + $1.minutes } }
+
+    /// Minutes that make a full workout day: the weekly goal over 5 days.
+    var dailyWorkoutTarget: Int { max(plan.weeklyActiveMinutes / 5, 10) }
+
+    func workoutMinutes(on day: Date) -> Int {
+        workouts.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }.reduce(0) { $0 + $1.minutes }
+    }
+
+    /// Whole days since the last workout (or since tracking started).
+    var daysWithoutWorkout: Int {
+        let cal = Calendar.current
+        let last = max(workouts.last?.date ?? .distantPast, activitySince)
+        return cal.dateComponents([.day], from: cal.startOfDay(for: last), to: cal.startOfDay(for: .now)).day ?? 0
+    }
+
+    func workoutHistory(days: Int) -> [DayStat] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        return (0..<days).reversed().compactMap { offset in
+            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            return DayStat(date: day, value: Double(workoutMinutes(on: day)))
+        }
+    }
+
+    func addWorkout(_ kind: WorkoutKind, minutes: Int) {
+        let kcal = Int((kind.met * profile.weightKg * Double(minutes) / 60).rounded())
+        let start = Date.now.addingTimeInterval(-Double(minutes * 60))
+        workoutLogs = Array(workoutLogs.suffix(500)) + [Workout(date: start, kind: kind, minutes: minutes, calories: kcal)]
+        refreshNudges()
+    }
+
+    func deleteWorkout(_ workout: Workout) {
+        workoutLogs.removeAll { $0.id == workout.id }
+        refreshNudges()
+    }
+
+    /// Users who connected Health before workouts existed get asked once for the new permission.
+    func askForWorkoutAccessIfNeeded() async {
+        guard healthConnected, !isDemo, !healthWorkoutsAsked else { return }
+        healthWorkoutsAsked = true
+        _ = await health.requestAuthorization()
     }
 
     // MARK: Sleep check-in
@@ -354,6 +426,8 @@ final class AppState {
         skippedMeals = []
         sleepLogs = []
         sleepPromptedDay = ""
+        workoutLogs = []
+        activitySince = .now
         focusSleep = false
         profile = UserProfile()
         hasOnboarded = false
@@ -385,6 +459,9 @@ final class AppState {
         defaults.set(skippedMeals, forKey: "skippedMeals")
         defaults.set(try? enc.encode(sleepLogs), forKey: "sleepLogs")
         defaults.set(sleepPromptedDay, forKey: "sleepPromptedDay")
+        defaults.set(try? enc.encode(workoutLogs), forKey: "workoutLogs")
+        defaults.set(activitySince, forKey: "activitySince")
+        defaults.set(healthWorkoutsAsked, forKey: "healthWorkoutsAsked")
     }
 
     // MARK: Demo data (launch with -demo)
@@ -435,6 +512,17 @@ final class AppState {
         healthSleep = (0..<30).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
             return DayStat(date: day, value: offset == 0 ? 6.3 : Double.random(in: 5.8...8.4, using: &rng))
+        }
+        // Last workout 3 days ago, so the "no workout in 3 days" nudge shows.
+        workoutLogs = []
+        activitySince = cal.date(byAdding: .day, value: -30, to: today) ?? today
+        let kinds: [WorkoutKind] = [.gym, .run, .racket, .cycling, .walk]
+        healthWorkouts = [28, 26, 24, 21, 19, 17, 14, 12, 10, 7, 5, 3].enumerated().compactMap { n, offset in
+            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            let minutes = [30, 45, 60][n % 3]
+            let kind = kinds[n % kinds.count]
+            return Workout(date: day.addingTimeInterval(18.5 * 3600), kind: kind, minutes: minutes,
+                           calories: Int(kind.met * profile.weightKg * Double(minutes) / 60), fromHealth: true)
         }
     }
 }

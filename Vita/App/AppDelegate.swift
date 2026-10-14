@@ -39,6 +39,9 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
                 AppState.shared.openVoiceLog(meal)
             case UNNotificationDefaultActionIdentifier where content.categoryIdentifier == NotificationManager.Category.meal:
                 AppState.shared.openVoiceLog(meal)
+            case NotificationManager.Action.logWorkout,
+                 UNNotificationDefaultActionIdentifier where content.categoryIdentifier == NotificationManager.Category.workout:
+                AppState.shared.openWorkoutLog()
             default:
                 break
             }

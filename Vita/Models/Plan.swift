@@ -7,6 +7,8 @@ struct Plan: Equatable {
     var fat: Int
     var steps: Int
     var sleepHours: Double
+    /// Active minutes from workouts per week (WHO recommends 150).
+    var weeklyActiveMinutes: Int
 
     static func make(for p: UserProfile, focusSleep: Bool) -> Plan {
         // Mifflin-St Jeor
@@ -47,12 +49,18 @@ struct Plan: Equatable {
         var sleep: Double = p.age < 18 ? 9 : 8
         if focusSleep { sleep += 0.5 }
 
+        var active = 150
+        if p.goal == .lose { active = 200 } else if p.goal == .gain { active = 180 }
+        if p.priority == .activity { active += 30 }
+        if focusSleep { active = 90 }
+
         return Plan(calories: Int(kcal.rounded() / 10) * 10,
                     protein: Int(protein.rounded()),
                     carbs: Int(carbs.rounded()),
                     fat: Int(fat.rounded()),
                     steps: steps,
-                    sleepHours: sleep)
+                    sleepHours: sleep,
+                    weeklyActiveMinutes: active)
     }
 
     /// Weeks to reach a goal of `deltaKg`, used for the pace screen.

@@ -13,6 +13,7 @@ final class HealthManager {
             HKQuantityType(.stepCount),
             HKQuantityType(.activeEnergyBurned),
             HKCategoryType(.sleepAnalysis),
+            HKObjectType.workoutType(),
         ]
         let share: Set<HKSampleType> = [HKQuantityType(.dietaryEnergyConsumed)]
         do {
@@ -96,6 +97,7 @@ final class HealthManager {
         let types: [(HKSampleType, HKUpdateFrequency)] = [
             (HKQuantityType(.stepCount), .hourly),
             (HKCategoryType(.sleepAnalysis), .immediate),
+            (HKObjectType.workoutType(), .immediate),
         ]
         for (type, frequency) in types {
             let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
@@ -107,6 +109,23 @@ final class HealthManager {
             }
             store.execute(query)
             store.enableBackgroundDelivery(for: type, frequency: frequency) { _, _ in }
+        }
+    }
+
+    /// Workouts recorded by a Watch, Fitness or any app writing to Health, oldest first.
+    func workouts(days: Int) async -> [Workout] {
+        guard isAvailable else { return [] }
+        let cal = Calendar.current
+        guard let start = cal.date(byAdding: .day, value: -(days - 1), to: cal.startOfDay(for: .now)) else { return [] }
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.workout(HKQuery.predicateForSamples(withStart: start, end: .now))],
+            sortDescriptors: [SortDescriptor(\.startDate)]
+        )
+        guard let samples = try? await descriptor.result(for: store) else { return [] }
+        return samples.map { w in
+            let kcal = w.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+            return Workout(date: w.startDate, kind: WorkoutKind(w.workoutActivityType),
+                           minutes: Int((w.duration / 60).rounded()), calories: Int(kcal.rounded()), fromHealth: true)
         }
     }
 
@@ -132,5 +151,26 @@ final class HealthManager {
             }
         }
         return out
+    }
+}
+
+extension WorkoutKind {
+    init(_ type: HKWorkoutActivityType) {
+        switch type {
+        case .traditionalStrengthTraining, .functionalStrengthTraining, .crossTraining, .coreTraining,
+             .highIntensityIntervalTraining, .mixedCardio, .elliptical, .rowing, .stairClimbing:
+            self = .gym
+        case .running: self = .run
+        case .walking: self = .walk
+        case .cycling: self = .cycling
+        case .swimming: self = .swim
+        case .soccer, .basketball, .americanFootball, .rugby, .volleyball, .handball, .hockey:
+            self = .teamSport
+        case .tennis, .tableTennis, .badminton, .squash, .racquetball, .pickleball:
+            self = .racket
+        case .yoga, .pilates, .mindAndBody, .flexibility: self = .yoga
+        case .hiking: self = .hike
+        default: self = .other
+        }
     }
 }
