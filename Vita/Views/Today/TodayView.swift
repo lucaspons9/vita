@@ -40,16 +40,16 @@ struct TodayView: View {
             }
             .background(Color.white)
             .refreshable { await state.refreshHealth() }
-            .overlay(alignment: .bottomTrailing) { addButton }
+            .overlay(alignment: .bottomTrailing) { AddMenuButton() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType) }
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
             .onAppear { openRequestedVoiceLog(); openRequestedWorkoutLog() }
             .onChange(of: state.pendingWorkoutLog) { _, _ in openRequestedWorkoutLog() }
-            .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet().presentationDetents([.fraction(0.85), .large]).presentationDragIndicator(.visible).presentationBackground(.white) }
+            .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet().workoutSheetStyle() }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.medium]) }
             .sheet(isPresented: $showSleepCheckIn, onDismiss: { state.markSleepPrompted() }) {
-                SleepCheckInSheet().presentationDetents([.medium])
+                SleepCheckInSheet().sleepSheetStyle()
             }
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
@@ -107,26 +107,6 @@ struct TodayView: View {
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 18).fill(Palette.sleep.opacity(0.08)))
-    }
-
-    /// One entry point for logging: food (voice first) or a workout.
-    private var addButton: some View {
-        Menu {
-            Button { showWorkoutLog = true } label: { Label("Workout", systemImage: "figure.run") }
-            Button { voiceType = nil; showVoiceLog = true } label: { Label("Food", systemImage: "fork.knife") }
-        } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 66, height: 66)
-                .background(Circle().fill(Palette.ink))
-                .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
-        }
-        .menuOrder(.fixed)
-        .accessibilityLabel("Add food or workout")
-        .padding(.trailing, 20)
-        .padding(.bottom, 16)
-        .sensoryFeedback(.impact, trigger: showVoiceLog)
     }
 }
 
@@ -227,6 +207,7 @@ struct CaloriesCard: View {
 
 struct MealsSection: View {
     @Environment(AppState.self) private var state
+    @State private var showDay = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -242,7 +223,8 @@ struct MealsSection: View {
                 .background(RoundedRectangle(cornerRadius: 20).fill(Palette.card))
             } else {
                 ForEach(state.todayMeals) { meal in
-                    MealRow(meal: meal)
+                    Button { showDay = true } label: { MealRow(meal: meal) }
+                        .buttonStyle(PressableStyle())
                         .contextMenu {
                             Button(role: .destructive) { withAnimation { state.deleteMeal(meal) } } label: {
                                 Label("Delete", systemImage: "trash")
@@ -251,6 +233,7 @@ struct MealsSection: View {
                 }
             }
         }
+        .sheet(isPresented: $showDay) { DayDetailView(day: .now) }
     }
 }
 

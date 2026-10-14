@@ -5,12 +5,22 @@ struct SleepCheckInSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var hours: Double = 7.5
     @State private var quality: SleepQuality?
+    /// The morning you woke up.
+    @State private var day: Date
+
+    init(day: Date = .now) { _day = State(initialValue: day) }
 
     var body: some View {
         VStack(spacing: 22) {
-            Text("How long did you sleep?")
-                .font(.system(size: 24, weight: .bold))
-                .padding(.top, 28)
+            VStack(spacing: 14) {
+                Text("How long did you sleep?")
+                    .font(.system(size: 24, weight: .bold))
+                DayPicker(day: $day)
+                Text(nightLabel)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.secondary)
+            }
+            .padding(.top, 28)
 
             HStack(spacing: 28) {
                 stepButton("minus") { hours = max(hours - 0.25, 2) }
@@ -39,7 +49,7 @@ struct SleepCheckInSheet: View {
             Spacer(minLength: 0)
 
             Button("Save") {
-                state.logSleep(hours: hours, quality: quality)
+                state.logSleep(hours: hours, quality: quality, for: day)
                 dismiss()
             }
             .buttonStyle(PrimaryButtonStyle())
@@ -47,10 +57,20 @@ struct SleepCheckInSheet: View {
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 22)
         .padding(.bottom, 12)
-        .onAppear {
-            hours = state.suggestedSleepHours
-            quality = state.todaySleepLog?.quality
-        }
+        .onAppear(perform: load)
+        .onChange(of: day) { _, _ in load() }
+    }
+
+    private func load() {
+        hours = state.suggestedSleepHours(for: day)
+        quality = state.sleepLog(for: day)?.quality
+    }
+
+    private var nightLabel: String {
+        if Calendar.current.isDateInToday(day) { return "Last night" }
+        let before = Calendar.current.date(byAdding: .day, value: -1, to: day) ?? day
+        let f = Date.FormatStyle.dateTime.weekday(.abbreviated).day()
+        return "Night of \(before.formatted(f)) → \(day.formatted(f))"
     }
 
     private func stepButton(_ symbol: String, action: @escaping () -> Void) -> some View {

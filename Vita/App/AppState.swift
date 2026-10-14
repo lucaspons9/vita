@@ -228,6 +228,26 @@ final class AppState {
         refreshNudges()
     }
 
+    /// Now for today; for a past day, that day's usual time for the meal.
+    func mealDate(_ type: MealType, on day: Date) -> Date {
+        if Calendar.current.isDateInToday(day) { return .now }
+        let minutes = switch type {
+        case .breakfast: profile.breakfastMinutes
+        case .lunch: profile.lunchMinutes
+        case .dinner: profile.dinnerMinutes
+        case .snack: 16 * 60 + 30
+        }
+        return day.at(minutes: minutes)
+    }
+
+    func meals(on day: Date) -> [Meal] {
+        meals.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }.sorted { $0.date < $1.date }
+    }
+
+    func workouts(on day: Date) -> [Workout] {
+        workouts.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+    }
+
     func deleteMeal(_ meal: Meal) {
         meals.removeAll { $0.id == meal.id }
         refreshNudges()
@@ -343,9 +363,12 @@ final class AppState {
         }
     }
 
-    func addWorkout(_ kind: WorkoutKind, minutes: Int) {
+    /// Today's workouts end now; past days get an early-evening start.
+    func addWorkout(_ kind: WorkoutKind, minutes: Int, on day: Date = .now) {
         let kcal = Int((kind.met * profile.weightKg * Double(minutes) / 60).rounded())
-        let start = Date.now.addingTimeInterval(-Double(minutes * 60))
+        let start = Calendar.current.isDateInToday(day)
+            ? Date.now.addingTimeInterval(-Double(minutes * 60))
+            : day.at(minutes: 18 * 60)
         workoutLogs = Array(workoutLogs.suffix(500)) + [Workout(date: start, kind: kind, minutes: minutes, calories: kcal)]
         refreshNudges()
     }
@@ -371,19 +394,31 @@ final class AppState {
             && now >= max(profile.wakeMinutes - 120, 0) && now < 20 * 60
     }
 
-    var todaySleepLog: SleepLog? { sleepLogs.first { $0.day == Self.dayKey(.now) } }
+    var todaySleepLog: SleepLog? { sleepLog(for: .now) }
+
+    /// What was entered by hand for the night ending on the morning of `day`.
+    func sleepLog(for day: Date) -> SleepLog? { sleepLogs.first { $0.day == Self.dayKey(day) } }
+
+    /// Sleep for the night ending on the morning of `day` (0 when unknown).
+    func sleepHours(for day: Date) -> Double {
+        sleepHistory.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value ?? 0
+    }
 
     /// Last night's sleep if known, else the usual bed → wake time.
-    var suggestedSleepHours: Double {
-        if lastNightSleep > 0 { return (lastNightSleep * 4).rounded() / 4 }
+    var suggestedSleepHours: Double { suggestedSleepHours(for: .now) }
+
+    func suggestedSleepHours(for day: Date) -> Double {
+        let known = sleepHours(for: day)
+        if known > 0 { return (known * 4).rounded() / 4 }
         let minutes = (profile.wakeMinutes - profile.bedMinutes + 24 * 60) % (24 * 60)
         return minutes == 0 ? plan.sleepHours : (Double(minutes) / 15).rounded() / 4
     }
 
-    func logSleep(hours: Double, quality: SleepQuality?) {
-        let today = Self.dayKey(.now)
-        sleepLogs = Array(sleepLogs.filter { $0.day != today }.suffix(60)) + [SleepLog(day: today, hours: hours, quality: quality)]
-        sleepPromptedDay = today
+    /// `day` is the morning you woke up.
+    func logSleep(hours: Double, quality: SleepQuality?, for day: Date = .now) {
+        let key = Self.dayKey(day)
+        sleepLogs = Array(sleepLogs.filter { $0.day != key }.suffix(60)) + [SleepLog(day: key, hours: hours, quality: quality)]
+        if Calendar.current.isDateInToday(day) { sleepPromptedDay = key }
         refreshNudges()
     }
 

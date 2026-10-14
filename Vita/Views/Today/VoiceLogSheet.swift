@@ -11,9 +11,15 @@ struct VoiceLogSheet: View {
     @State private var results: [FoodAnalysis] = []
     var initialType: MealType?
     @State private var mealType: MealType = .snack
+    @State private var day: Date
     @State private var showPaywall = false
     @FocusState private var fieldFocused: Bool
     @State private var keyboardUp = false
+
+    init(initialType: MealType? = nil, day: Date = .now) {
+        self.initialType = initialType
+        _day = State(initialValue: day)
+    }
 
     var body: some View {
         NavigationStack {
@@ -51,6 +57,8 @@ struct VoiceLogSheet: View {
             Text(speech.isRecording ? "Listening…" : "What did you eat?")
                 .font(.system(size: 28, weight: .bold))
                 .padding(.top, 20)
+
+            DayPicker(day: $day).padding(.horizontal, 22)
 
             Spacer()
 
@@ -121,7 +129,7 @@ struct VoiceLogSheet: View {
                 // Keeps the field being edited clear of the keyboard's Done button.
                 Color.clear.frame(height: 60)
             } else {
-                Button(results.count > 1 ? "Save \(results.count) meals" : "Save", action: save)
+                Button(saveTitle, action: save)
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 22).padding(.bottom, 8)
             }
@@ -131,6 +139,13 @@ struct VoiceLogSheet: View {
                 .disabled(currentText.isEmpty)
                 .padding(.horizontal, 22).padding(.bottom, 8)
         }
+    }
+
+    private var saveTitle: String {
+        let what = results.count > 1 ? "Save \(results.count) meals" : "Save"
+        if Calendar.current.isDateInToday(day) { return what }
+        let when = Calendar.current.isDateInYesterday(day) ? "yesterday" : day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+        return "\(what) for \(when)"
     }
 
     private var currentText: String {
@@ -162,7 +177,8 @@ struct VoiceLogSheet: View {
     private func save() {
         guard !results.isEmpty else { return }
         for r in results {
-            state.addMeal(Meal(date: .now, type: r.type ?? mealType, title: r.title,
+            let type = r.type ?? mealType
+            state.addMeal(Meal(date: state.mealDate(type, on: day), type: type, title: r.title,
                                transcript: r.dish.isEmpty ? currentText : r.dish, items: r.items, healthScore: r.healthScore))
         }
         dismiss()

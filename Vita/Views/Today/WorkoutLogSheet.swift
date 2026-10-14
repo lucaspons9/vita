@@ -6,6 +6,9 @@ struct WorkoutLogSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var kind: WorkoutKind?
     @State private var minutes = 30
+    @State private var day: Date
+
+    init(day: Date = .now) { _day = State(initialValue: day) }
 
     private let durations = [15, 30, 45, 60, 90]
 
@@ -14,6 +17,8 @@ struct WorkoutLogSheet: View {
             Text("What did you do?")
                 .font(.system(size: 24, weight: .bold))
                 .padding(.top, 40)
+
+            DayPicker(day: $day)
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(WorkoutKind.allCases) { k in
@@ -53,7 +58,7 @@ struct WorkoutLogSheet: View {
 
             Button("Save") {
                 guard let kind else { return }
-                state.addWorkout(kind, minutes: minutes)
+                state.addWorkout(kind, minutes: minutes, on: day)
                 dismiss()
             }
             .buttonStyle(PrimaryButtonStyle())

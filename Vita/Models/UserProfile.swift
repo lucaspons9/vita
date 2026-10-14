@@ -123,7 +123,10 @@ extension Date {
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 
-    static func todayAt(minutes: Int) -> Date {
-        Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+    static func todayAt(minutes: Int) -> Date { Date.now.at(minutes: minutes) }
+
+    /// This date's day at the given minutes since midnight.
+    func at(minutes: Int) -> Date {
+        Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: self) ?? self
     }
 }
