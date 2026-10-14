@@ -218,6 +218,69 @@ final class AppState {
         }
     }
 
+    // MARK: Week
+
+    /// The seven days of this week, starting on the user's first weekday.
+    var weekDays: [Date] {
+        let cal = Calendar.current
+        guard let start = cal.dateInterval(of: .weekOfYear, for: .now)?.start else { return [] }
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    /// A day's Vita Score (today so far); nil for days that haven't happened yet.
+    func dayScore(_ day: Date) -> VitaScore? {
+        let cal = Calendar.current
+        if cal.isDateInToday(day) { return todayScore }
+        return cal.startOfDay(for: day) < cal.startOfDay(for: .now) ? score(for: day, progress: 1) : nil
+    }
+
+    /// This week so far: each part and the total averaged over the days that have a score.
+    var weekScore: VitaScore? { Self.average(weekDays.compactMap(dayScore)) }
+
+    /// Last week's average Vita Score, once at least 3 of its days have one.
+    var lastWeekScore: Int? {
+        let cal = Calendar.current
+        let scores = weekDays.compactMap { cal.date(byAdding: .day, value: -7, to: $0) }
+            .map { score(for: $0, progress: 1) }
+            .filter { $0.total > 0 }
+        guard scores.count >= 3 else { return nil }
+        return Self.average(scores)?.total
+    }
+
+    var weekScoreDelta: Int? {
+        guard let now = weekScore?.total, let before = lastWeekScore else { return nil }
+        return now - before
+    }
+
+    /// Days this week (today included) where calories landed within 10% of the target.
+    var daysOnCalorieTarget: Int {
+        let cal = Calendar.current
+        let goal = Double(max(plan.calories, 1))
+        return weekDays.filter { day in
+            guard cal.startOfDay(for: day) <= cal.startOfDay(for: .now) else { return false }
+            let kcal = meals.filter { cal.isDate($0.date, inSameDayAs: day) }.reduce(0) { $0 + $1.calories }
+            return kcal > 0 && abs(Double(kcal) / goal - 1) <= 0.1
+        }.count
+    }
+
+    /// Average of this week's known nights (the night before each morning, last night included).
+    var weekSleepAverage: Double? {
+        let cal = Calendar.current
+        let nights = sleepHistory.filter { night in night.value > 0 && weekDays.contains { cal.isDate($0, inSameDayAs: night.date) } }
+        guard !nights.isEmpty else { return nil }
+        return nights.reduce(0) { $0 + $1.value } / Double(nights.count)
+    }
+
+    private static func average(_ scores: [VitaScore]) -> VitaScore? {
+        let scored = scores.filter { $0.total > 0 }
+        guard !scored.isEmpty else { return nil }
+        func mean(_ values: [Int]) -> Int? {
+            values.isEmpty ? nil : Int((Double(values.reduce(0, +)) / Double(values.count)).rounded())
+        }
+        return VitaScore(sleep: mean(scored.compactMap(\.sleep)), activity: mean(scored.compactMap(\.activity)),
+                         food: mean(scored.compactMap(\.food)), total: mean(scored.map(\.total)) ?? 0)
+    }
+
     // MARK: Actions
 
     func addMeal(_ meal: Meal) {
