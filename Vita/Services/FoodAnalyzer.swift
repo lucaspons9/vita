@@ -244,7 +244,7 @@ enum LocalFoodEstimator {
     /// "i had pasta for " → "Pasta"
     static func tidy(_ s: String) -> String {
         let junk = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",.:;-"))
-        let leading = ["and ", "then ", "i had ", "i ate ", "had ", "for ", "y ", "luego ", "he comido ", "comí ", "para "]
+        let leading = ["and ", "then ", "i had ", "i ate ", "had ", "for ", "y ", "luego ", "he comido ", "comí ", "para ", "a ", "an ", "un ", "una "]
         let trailing = [" for", " and", " then", " para", " y", " de"]
         var t = s.trimmingCharacters(in: junk)
         var changed = true
