@@ -5,6 +5,8 @@ struct TodayView: View {
     @State private var showVoiceLog = false
     @State private var showFocus = false
     @State private var voiceType: MealType?
+    @State private var showSleepCheckIn = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -20,10 +22,14 @@ struct TodayView: View {
                                    unit: "of \(state.plan.steps.formatted())",
                                    progress: Double(state.stepsToday) / Double(max(state.plan.steps, 1)),
                                    color: Palette.steps, symbol: "figure.walk")
-                        MetricTile(title: "Sleep", value: state.lastNightSleep > 0 ? Coach.formatHours(state.lastNightSleep) : "—",
-                                   unit: "of \(Coach.formatHours(state.plan.sleepHours))",
-                                   progress: state.lastNightSleep / state.plan.sleepHours,
-                                   color: Palette.sleep, symbol: "moon.fill")
+                        Button { showSleepCheckIn = true } label: {
+                            MetricTile(title: "Sleep", value: state.lastNightSleep > 0 ? Coach.formatHours(state.lastNightSleep) : "—",
+                                       unit: "of \(Coach.formatHours(state.plan.sleepHours))",
+                                       progress: state.lastNightSleep / state.plan.sleepHours,
+                                       color: Palette.sleep, symbol: "moon.fill")
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityHint("Log last night's sleep")
                     }
                     MealsSection()
                     Color.clear.frame(height: 90)
@@ -38,6 +44,14 @@ struct TodayView: View {
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
             .onAppear { openRequestedVoiceLog() }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.medium]) }
+            .sheet(isPresented: $showSleepCheckIn, onDismiss: { state.markSleepPrompted() }) {
+                SleepCheckInSheet().presentationDetents([.medium])
+            }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                await state.refreshHealth()
+                if state.needsSleepCheckIn && !showVoiceLog && !showFocus { showSleepCheckIn = true }
+            }
         }
     }
 
