@@ -25,7 +25,9 @@ open Vita.xcodeproj
 Set your Team in Signing & Capabilities for both targets. HealthKit and the App Group `group.com.lucaspons.vita` need a paid developer account on device.
 
 ### Optional: AI food estimates
-Paste an OpenAI key in the app under **You → Food AI**, or for development create `Secrets.xcconfig` (git-ignored) with `OPENAI_API_KEY = sk-...` and set it as the project's base configuration.
+Food AI order: the user's own OpenAI key (You → Food AI, stored in the Keychain) → Vita's hosted AI (`supabase/functions/analyze-meal`, set `VITA_API_URL` in `project.yml`) → built-in food list. The hosted AI gives each device `FREE_LOGS` (default 50) free logs, then offers Vita Pro (`com.lucaspons.vita.pro.monthly`, €4.99/month, StoreKit config in `Configuration/Vita.storekit`) or the own-key option.
+
+Server: `supabase start && supabase functions serve analyze-meal --env-file supabase/functions/.env` locally; deploy with `supabase db push` and `supabase functions deploy analyze-meal`, secrets `OPENAI_API_KEY` (required), `APP_APPLE_ID` (for production receipts), `ALLOW_XCODE_PURCHASES=true` only on a dev project.
 
 ### Launch arguments
 - `-demo` — seeds 30 days of sample meals, steps and sleep (useful in the Simulator, which has no Health data)

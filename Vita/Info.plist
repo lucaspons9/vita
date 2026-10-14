@@ -26,7 +26,7 @@
 	<array>
 		<string>com.lucaspons.vita.refresh</string>
 	</array>
-	<key>OPENAI_API_KEY</key>
-	<string>$(OPENAI_API_KEY)</string>
+	<key>VITA_API_URL</key>
+	<string>$(VITA_API_URL)</string>
 </dict>
 </plist>

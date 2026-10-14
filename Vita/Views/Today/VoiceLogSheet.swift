@@ -11,6 +11,7 @@ struct VoiceLogSheet: View {
     @State private var result: FoodAnalysis?
     var initialType: MealType?
     @State private var mealType: MealType = .snack
+    @State private var showPaywall = false
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
@@ -36,6 +37,7 @@ struct VoiceLogSheet: View {
             .safeAreaInset(edge: .bottom) { bottomBar }
         }
         .onAppear { mealType = initialType ?? Self.guessType(state.effectiveProfile) }
+        .sheet(isPresented: $showPaywall) { PaywallSheet() }
         .onDisappear { speech.stop() }
     }
 
@@ -92,6 +94,12 @@ struct VoiceLogSheet: View {
             }
             Spacer()
 
+            if let left = state.freeAILogsLeft, left <= 10, !state.pro.isPro, !state.usesOwnKey {
+                Button(left == 0 ? "Free AI logs used up · Get Vita Pro" : "\(left) free AI logs left") { showPaywall = true }
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Palette.secondary)
+            }
+
             Button(typing ? "Use voice instead" : "Type instead") {
                 speech.stop()
                 withAnimation { typing.toggle() }
@@ -144,11 +152,12 @@ struct VoiceLogSheet: View {
         fieldFocused = false
         withAnimation { analyzing = true }
         Task {
-            let r = await FoodAnalyzer.analyze(text, apiKey: state.openAIKey)
+            let (r, offerPro) = await state.analyzeFood(text)
             withAnimation(.smooth) {
                 result = r
                 analyzing = false
             }
+            if offerPro { showPaywall = true }
         }
     }
 

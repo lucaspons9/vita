@@ -14,7 +14,12 @@ final class AppState {
     var focusSleep: Bool { didSet { persist(); refreshNudges() } }
     var notificationsOn: Bool { didSet { persist(); refreshNudges() } }
     var healthConnected: Bool { didSet { persist() } }
-    var openAIKey: String { didSet { persist() } }
+    /// User's own OpenAI key, kept in the Keychain.
+    var openAIKey: String { didSet { Keychain.set("openAIKey", openAIKey) } }
+    /// Free hosted AI logs left, as last reported by the server.
+    var freeAILogsLeft: Int? { didSet { persist() } }
+    var paywallShownDay: String { didSet { persist() } }
+    let pro = ProStore()
     var meals: [Meal] { didSet { persist() } }
     /// "yyyy-MM-dd|mealType" for meals the user chose to skip from a notification.
     var skippedMeals: [String] { didSet { persist() } }
@@ -34,7 +39,7 @@ final class AppState {
     init() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
@@ -47,8 +52,14 @@ final class AppState {
         focusSleep = d.bool(forKey: "focusSleep")
         notificationsOn = d.bool(forKey: "notificationsOn")
         healthConnected = d.bool(forKey: "healthConnected")
-        let bundledKey = (Bundle.main.object(forInfoDictionaryKey: "OPENAI_API_KEY") as? String) ?? ""
-        openAIKey = d.string(forKey: "openAIKey") ?? (bundledKey.hasPrefix("sk-") ? bundledKey : "")
+        if args.contains("-reset") { Keychain.set("openAIKey", nil) }
+        if let legacy = d.string(forKey: "openAIKey") {
+            Keychain.set("openAIKey", legacy)
+            d.removeObject(forKey: "openAIKey")
+        }
+        openAIKey = Keychain.get("openAIKey") ?? ""
+        freeAILogsLeft = d.object(forKey: "freeAILogsLeft") as? Int
+        paywallShownDay = d.string(forKey: "paywallShownDay") ?? ""
         if isDemo { seedDemo() }
     }
 
@@ -266,6 +277,26 @@ final class AppState {
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
+    // MARK: Food AI
+
+    var usesOwnKey: Bool { !openAIKey.isEmpty }
+
+    /// Analyzes a meal and returns whether to offer Vita Pro (free allowance just ran out, at most once a day).
+    func analyzeFood(_ text: String) async -> (FoodAnalysis, offerPro: Bool) {
+        let r = await FoodAnalyzer.analyze(text, apiKey: openAIKey, transaction: pro.activeTransaction)
+        if r.source == .vita || r.limitReached { freeAILogsLeft = r.isPro ? freeAILogsLeft : r.freeRemaining }
+        let today = Self.dayKey(.now)
+        let offer = r.limitReached && paywallShownDay != today
+        if offer { paywallShownDay = today }
+        return (r.analysis, offer)
+    }
+
+    func refreshAIStatus() async {
+        await pro.load()
+        guard !usesOwnKey, let s = await VitaAPI.status(transaction: pro.activeTransaction) else { return }
+        freeAILogsLeft = s.freeRemaining
+    }
+
     func completeOnboarding() {
         hasOnboarded = true
         refreshNudges()
@@ -300,7 +331,8 @@ final class AppState {
         defaults.set(focusSleep, forKey: "focusSleep")
         defaults.set(notificationsOn, forKey: "notificationsOn")
         defaults.set(healthConnected, forKey: "healthConnected")
-        defaults.set(openAIKey, forKey: "openAIKey")
+        defaults.set(freeAILogsLeft, forKey: "freeAILogsLeft")
+        defaults.set(paywallShownDay, forKey: "paywallShownDay")
         defaults.set(skippedMeals, forKey: "skippedMeals")
     }
 

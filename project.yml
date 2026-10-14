@@ -4,6 +4,8 @@ options:
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
+fileGroups:
+  - Configuration
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -21,6 +23,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lucaspons.vita
+        # Supabase edge function, e.g. https://<ref>.supabase.co/functions/v1/analyze-meal
+        VITA_API_URL: ""
         CODE_SIGN_ENTITLEMENTS: Vita/Vita.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
@@ -52,3 +56,4 @@ schemes:
         VitaWidget: all
     run:
       config: Debug
+      storeKitConfiguration: Configuration/Vita.storekit

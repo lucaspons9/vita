@@ -6,16 +6,39 @@ struct FoodAnalysis: Equatable {
     var healthScore: Int
 }
 
+struct FoodResult {
+    enum Source { case ownKey, vita, offline }
+    var analysis: FoodAnalysis
+    var source: Source
+    /// Free hosted logs left after this one (nil for Pro or when unknown).
+    var freeRemaining: Int?
+    var isPro = false
+    /// The hosted free allowance is used up; `analysis` is the offline estimate.
+    var limitReached = false
+}
+
 enum FoodAnalyzer {
     static let model = "gpt-4o-mini"
 
-    /// Uses OpenAI when a key is configured, otherwise a small on-device estimator.
-    static func analyze(_ text: String, apiKey: String) async -> FoodAnalysis {
+    /// Own OpenAI key first, then Vita's hosted AI (free allowance or Pro), else the on-device estimator.
+    static func analyze(_ text: String, apiKey: String, transaction: String?) async -> FoodResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !apiKey.isEmpty, let result = try? await openAI(trimmed, apiKey: apiKey), !result.items.isEmpty {
-            return result
+        if !apiKey.isEmpty {
+            if let result = try? await openAI(trimmed, apiKey: apiKey), !result.items.isEmpty {
+                return FoodResult(analysis: result, source: .ownKey)
+            }
+        } else if let hosted = await VitaAPI.analyze(trimmed, transaction: transaction) {
+            switch hosted {
+            case .ok(let analysis, let remaining, let pro) where !analysis.items.isEmpty:
+                return FoodResult(analysis: analysis, source: .vita, freeRemaining: remaining, isPro: pro)
+            case .limitReached(let pro):
+                return FoodResult(analysis: LocalFoodEstimator.estimate(trimmed), source: .offline,
+                                  freeRemaining: pro ? nil : 0, isPro: pro, limitReached: !pro)
+            default:
+                break
+            }
         }
-        return LocalFoodEstimator.estimate(trimmed)
+        return FoodResult(analysis: LocalFoodEstimator.estimate(trimmed), source: .offline)
     }
 
     private struct ChatResponse: Decodable {
@@ -26,7 +49,7 @@ enum FoodAnalyzer {
         let choices: [Choice]
     }
 
-    private struct Payload: Decodable {
+    struct Payload: Decodable {
         struct Item: Decodable {
             let name: String
             let calories: Double
@@ -65,8 +88,11 @@ enum FoodAnalyzer {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         let chat = try JSONDecoder().decode(ChatResponse.self, from: data)
         guard let content = chat.choices.first?.message.content.data(using: .utf8) else { throw URLError(.cannotParseResponse) }
-        let p = try JSONDecoder().decode(Payload.self, from: content)
-        return FoodAnalysis(
+        return make(try JSONDecoder().decode(Payload.self, from: content))
+    }
+
+    static func make(_ p: Payload) -> FoodAnalysis {
+        FoodAnalysis(
             title: p.title,
             items: p.items.map {
                 FoodItem(name: $0.name, calories: Int($0.calories.rounded()), protein: Int($0.protein.rounded()),

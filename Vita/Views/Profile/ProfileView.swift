@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileView: View {
     @Environment(AppState.self) private var state
     @State private var confirmReset = false
+    @State private var showPaywall = false
 
     var body: some View {
         @Bindable var state = state
@@ -72,13 +73,22 @@ struct ProfileView: View {
                 }
 
                 Section {
-                    SecureField("OpenAI API key (optional)", text: $state.openAIKey)
+                    if state.pro.isPro {
+                        LabeledContent("Vita Pro", value: "Active")
+                    } else if !state.usesOwnKey {
+                        if let left = state.freeAILogsLeft {
+                            LabeledContent("Free AI logs left", value: "\(left)")
+                        }
+                        Button("Get Vita Pro") { showPaywall = true }
+                    }
+                    SecureField("Your own OpenAI key (optional)", text: $state.openAIKey)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 } header: {
                     Text("Food AI")
                 } footer: {
-                    Text("With a key, meals are estimated by AI. Without one, Vita uses a built-in food list.")
+                    Text(state.usesOwnKey ? "Meals are estimated with your key, stored in the iPhone Keychain."
+                                          : "AI estimates meals from what you say. Without it, Vita uses a built-in food list.")
                 }
 
                 Section {
@@ -86,6 +96,8 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("You")
+            .sheet(isPresented: $showPaywall) { PaywallSheet() }
+            .task { await state.refreshAIStatus() }
             .onChange(of: state.profile) { _, _ in state.refreshNudges() }
             .confirmationDialog("Erase your data and redo onboarding?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Start over", role: .destructive) { state.resetAll() }
