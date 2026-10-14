@@ -1,0 +1,115 @@
+// Hosted food AI: keeps the OpenAI key off devices, gives each device a free allowance,
+// and gives Vita Pro subscribers (verified StoreKit 2 transaction) a daily fair-use cap.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { Environment, SignedDataVerifier } from "npm:@apple/app-store-server-library@1.6.0";
+import { Buffer } from "node:buffer";
+import { APPLE_ROOT_CA_G3 } from "./apple_root.ts";
+
+const env = (k: string, d = "") => Deno.env.get(k) ?? d;
+const FREE_LOGS = Number(env("FREE_LOGS", "50"));
+const PRO_DAILY_LOGS = Number(env("PRO_DAILY_LOGS", "60"));
+const PRO_PRODUCT_ID = env("PRO_PRODUCT_ID", "com.lucaspons.vita.pro.monthly");
+const BUNDLE_ID = env("APP_BUNDLE_ID", "com.lucaspons.vita");
+const APP_APPLE_ID = env("APP_APPLE_ID");
+const ALLOW_XCODE_PURCHASES = env("ALLOW_XCODE_PURCHASES") === "true";
+const OPENAI_BASE_URL = env("OPENAI_BASE_URL", "https://api.openai.com/v1");
+const MODEL = env("OPENAI_MODEL", "gpt-4o-mini");
+
+const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+
+const roots = [Buffer.from(APPLE_ROOT_CA_G3, "base64")];
+const verifiers: Partial<Record<Environment, SignedDataVerifier>> = {};
+function verifier(e: Environment): SignedDataVerifier | undefined {
+  if (e === Environment.PRODUCTION && !APP_APPLE_ID) return undefined;
+  if (e === Environment.XCODE && !ALLOW_XCODE_PURCHASES) return undefined;
+  if (![Environment.PRODUCTION, Environment.SANDBOX, Environment.XCODE].includes(e)) return undefined;
+  verifiers[e] ??= new SignedDataVerifier(roots, true, e, BUNDLE_ID, APP_APPLE_ID ? Number(APP_APPLE_ID) : undefined);
+  return verifiers[e];
+}
+
+/** True when the signed StoreKit 2 transaction is an active Vita Pro subscription for this app. */
+async function isPro(jws: unknown): Promise<boolean> {
+  if (typeof jws !== "string" || jws.split(".").length !== 3) return false;
+  try {
+    const claimed = JSON.parse(new TextDecoder().decode(base64urlDecode(jws.split(".")[1]))).environment as Environment;
+    const v = verifier(claimed);
+    if (!v) return false;
+    const tx = await v.verifyAndDecodeTransaction(jws);
+    return tx.productId === PRO_PRODUCT_ID && !tx.revocationDate && (tx.expiresDate ?? 0) > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function base64urlDecode(s: string): Uint8Array {
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=");
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+
+const SYSTEM_PROMPT =
+  "You are a nutrition assistant. The user describes what they ate, in any language. " +
+  "Estimate realistic portions and return ONLY JSON: " +
+  '{"title": short meal name in the user\'s language, "health_score": integer 1-10, ' +
+  '"items": [{"name": string, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}.';
+
+async function analyze(text: string): Promise<unknown> {
+  const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL,
+      response_format: { type: "json_object" },
+      temperature: 0.2,
+      max_tokens: 600,
+      messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: text }],
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`openai ${res.status}`);
+  const content = (await res.json()).choices?.[0]?.message?.content;
+  const parsed = JSON.parse(content);
+  if (!Array.isArray(parsed?.items) || typeof parsed?.title !== "string") throw new Error("bad ai payload");
+  return parsed;
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  let body: { action?: string; device_id?: string; text?: string; transaction?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad_request" }, 400);
+  }
+  const device = body.device_id ?? "";
+  if (!UUID.test(device)) return json({ error: "bad_device" }, 400);
+  const pro = await isPro(body.transaction);
+
+  if (body.action === "status") {
+    const { data, error } = await db.rpc("free_remaining", { p_device: device, p_free_limit: FREE_LOGS });
+    if (error) return json({ error: "server" }, 500);
+    return json({ pro, free_remaining: data });
+  }
+
+  const text = (body.text ?? "").trim();
+  if (!text || text.length > 500) return json({ error: "bad_text" }, 400);
+
+  const { data: remaining, error } = await db.rpc("consume_log", {
+    p_device: device, p_pro: pro, p_free_limit: FREE_LOGS, p_pro_daily: PRO_DAILY_LOGS,
+  });
+  if (error) return json({ error: "server" }, 500);
+  if (remaining < 0) return json({ error: pro ? "daily_limit" : "free_limit", pro, free_remaining: 0 }, 402);
+
+  try {
+    const analysis = await analyze(text);
+    return json({ analysis, pro, free_remaining: pro ? null : remaining });
+  } catch (e) {
+    console.error(e);
+    await db.rpc("refund_log", { p_device: device, p_pro: pro });
+    return json({ error: "ai_unavailable" }, 502);
+  }
+});
