@@ -46,7 +46,7 @@ struct TodayView: View {
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
             .onAppear { openRequestedVoiceLog(); openRequestedWorkoutLog() }
             .onChange(of: state.pendingWorkoutLog) { _, _ in openRequestedWorkoutLog() }
-            .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet().presentationDetents([.fraction(0.75), .large]).presentationDragIndicator(.visible) }
+            .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet().presentationDetents([.fraction(0.85), .large]).presentationDragIndicator(.visible).presentationBackground(.white) }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.medium]) }
             .sheet(isPresented: $showSleepCheckIn, onDismiss: { state.markSleepPrompted() }) {
                 SleepCheckInSheet().presentationDetents([.medium])
