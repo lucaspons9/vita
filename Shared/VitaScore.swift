@@ -17,6 +17,10 @@ struct VitaScore: Codable, Equatable {
         }
     }
 
+    /// Parts the day has data for.
+    var partCount: Int { Part.allCases.filter { value($0) != nil }.count }
+    var missingParts: [Part] { Part.allCases.filter { value($0) == nil } }
+
     /// The part pulling the score down the most, if one is clearly behind.
     var weakest: Part? {
         let parts = Part.allCases.compactMap { p in value(p).map { (p, $0) } }

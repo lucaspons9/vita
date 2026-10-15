@@ -4,121 +4,198 @@ final class InsightsTests: XCTestCase {
     private var cal: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "UTC")!
+        c.locale = Locale(identifier: "en_US")
         c.firstWeekday = 2
         return c
     }()
-    /// Wednesday 14 October 2026, midday.
-    private lazy var today = cal.date(from: DateComponents(year: 2026, month: 10, day: 14, hour: 12))!
-    private let goals = InsightGoals(sleepHours: 8, steps: 8000, calories: 2000, protein: 120, weeklyWorkoutMinutes: 150)
+    private let goals = InsightGoals(sleepHours: 8, steps: 8000, calories: 2000, weeklyWorkoutMinutes: 150)
 
-    private func day(_ offset: Int) -> Date { cal.date(byAdding: .day, value: -offset, to: cal.startOfDay(for: today))! }
-
-    private func summary(_ offset: Int, score: Int? = 70, sleep: Double = 0, workout: Int = 0, kcal: Int = 0,
-                         protein: Int = 0, meals: Int = 0, weakest: VitaScore.Part? = nil) -> DaySummary {
-        let s = score.map { total -> VitaScore in
-            switch weakest {
-            case .sleep: VitaScore(sleep: 40, activity: 90, food: 85, total: total)
-            case .activity: VitaScore(sleep: 90, activity: 30, food: 85, total: total)
-            case .food: VitaScore(sleep: 90, activity: 85, food: 30, total: total)
-            case nil: VitaScore(sleep: 95, activity: 90, food: 85, total: total)
-            }
-        }
-        return DaySummary(date: day(offset), score: s, sleepHours: sleep, steps: 3000, workoutMinutes: workout,
-                          calories: kcal, protein: protein, mealCount: meals)
+    private func date(_ month: Int, _ day: Int, year: Int = 2026, hour: Int = 0) -> Date {
+        cal.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
     }
 
-    func testWeekComparisonSleepSentence() {
-        let days = (0..<7).map { summary($0, sleep: 6 + 50 / 60) } + (7..<14).map { summary($0, sleep: 7 + 10 / 60) }
-        let sleep = Insights.weekComparison(days, goals: goals, today: today, calendar: cal).first { $0.metric == .sleep }!
-        XCTAssertEqual(sleep.value, "6h 50m avg")
-        XCTAssertEqual(sleep.sentence, "20 min less than last week")
-        XCTAssertEqual(sleep.up, false)
+    /// Wednesday 14 October 2026, midday.
+    private var today: Date { date(10, 14, hour: 12) }
+
+    private func full(_ total: Int) -> VitaScore { VitaScore(sleep: total, activity: total, food: total, total: total) }
+
+    private func days(_ month: Int, _ range: ClosedRange<Int>, score: VitaScore? = nil, sleep: Double = 0, steps: Int = 0,
+                      workout: Int = 0, kcal: Int = 0, meals: Int = 0) -> [DaySummary] {
+        range.map { DaySummary(date: date(month, $0), score: score ?? full(70), sleepHours: sleep, steps: steps,
+                               workoutMinutes: workout, calories: kcal, mealCount: meals) }
+    }
+
+    // MARK: Same span
+
+    func testMidMonthComparesSameDaySpan() {
+        let (current, previous) = Insights.periods(today: today, calendar: cal)
+        XCTAssertEqual(current.start, date(10, 1))
+        XCTAssertEqual(previous.start, date(9, 1))
+        // Today isn't finished, so Oct 1–13 vs Sep 1–13.
+        XCTAssertEqual(current.days, 13)
+        XCTAssertEqual(previous.days, 13)
+        XCTAssertEqual(current.label(calendar: cal), "Oct 1–13")
+        XCTAssertEqual(previous.label(calendar: cal), "Sep 1–13")
+    }
+
+    func testFirstOfMonthComparesWholeMonths() {
+        let (current, previous) = Insights.periods(today: date(11, 1, hour: 12), calendar: cal)
+        XCTAssertEqual(current.start, date(10, 1))
+        XCTAssertEqual(current.days, 31)
+        XCTAssertEqual(previous.start, date(9, 1))
+        XCTAssertEqual(previous.days, 30)
+        XCTAssertEqual(current.label(calendar: cal), "October")
+        XCTAssertEqual(previous.label(calendar: cal), "September")
+    }
+
+    func testSpanIsClampedToShorterPreviousMonth() {
+        let (current, previous) = Insights.periods(today: date(3, 31, hour: 12), calendar: cal)
+        XCTAssertEqual(current.days, 30)
+        XCTAssertEqual(previous.start, date(2, 1))
+        XCTAssertEqual(previous.days, 28)
+    }
+
+    func testLaterDaysOfLastMonthAreLeftOutOfTheComparison() {
+        let data = days(9, 1...13, steps: 6000) + days(9, 14...30, steps: 20000) + days(10, 1...13, steps: 7000)
+        let steps = Insights.monthReport(data, goals: goals, today: today, calendar: cal).metrics.first { $0.metric == .steps }!
+        XCTAssertEqual(steps.current, 7000)
+        XCTAssertEqual(steps.previous, 6000)
+        XCTAssertEqual(steps.change, 1000)
+        // The chart shows September in full.
+        XCTAssertEqual(steps.history[4].value!, (13 * 6000 + 17 * 20000) / 30, accuracy: 0.5)
+    }
+
+    func testTodayIsLeftOut() {
+        let data = days(9, 1...14, steps: 5000) + days(10, 1...13, steps: 5000) + days(10, 14...14, steps: 200)
+        let steps = Insights.monthReport(data, goals: goals, today: today, calendar: cal).metrics.first { $0.metric == .steps }!
+        XCTAssertEqual(steps.current, 5000)
+    }
+
+    // MARK: Missing months
+
+    func testMissingMonthsAreNilInHistory() {
+        let data = days(7, 1...31, steps: 5000) + days(10, 1...13, steps: 8000)
+        let report = Insights.monthReport(data, goals: goals, today: today, calendar: cal)
+        let steps = report.metrics.first { $0.metric == .steps }!
+        XCTAssertEqual(steps.history.map(\.month), [5, 6, 7, 8, 9, 10].map { date($0, 1) })
+        XCTAssertEqual(steps.history.map(\.value), [nil, nil, 5000, nil, nil, 8000])
+        // Nothing in September: no delta.
+        XCTAssertNil(steps.previous)
+        XCTAssertNil(steps.trend)
+        XCTAssertFalse(report.hasComparison)
+    }
+
+    func testNoPreviousMonthShowsWhenComparisonStarts() {
+        let report = Insights.monthReport(days(10, 1...13, steps: 8000), goals: goals, today: today, calendar: cal)
+        XCTAssertFalse(report.hasComparison)
+        // Nov 1 still compares October with an empty September; Nov 2 compares Nov 1 with Oct 1.
+        XCTAssertEqual(report.comparisonStarts, date(11, 2))
+    }
+
+    func testComparisonStartsFollowsFirstLoggedDay() {
+        let report = Insights.monthReport(days(10, 10...13, steps: 8000), goals: goals, today: today, calendar: cal)
+        // Nov 11 compares Nov 1–10 with Oct 1–10, the first span holding Oct 10.
+        XCTAssertEqual(report.comparisonStarts, date(11, 11))
+    }
+
+    func testComparisonStartsIsNilOnceComparing() {
+        let report = Insights.monthReport(days(9, 1...13, steps: 1) + days(10, 1...13, steps: 1), goals: goals,
+                                          today: today, calendar: cal)
+        XCTAssertTrue(report.hasComparison)
+        XCTAssertNil(report.comparisonStarts)
+    }
+
+    func testMetricsWithNoDataThisMonthAreHidden() {
+        let data = days(9, 1...13, sleep: 7, steps: 4000, kcal: 2000, meals: 3) + days(10, 1...13, steps: 5000)
+        let report = Insights.monthReport(data, goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(report.metrics.map(\.metric), [.steps])
+    }
+
+    func testNoDataAtAll() {
+        let report = Insights.monthReport([], goals: goals, today: today, calendar: cal)
+        XCTAssertNil(report.score)
+        XCTAssertTrue(report.metrics.isEmpty)
+        XCTAssertNil(report.comparisonStarts)
+    }
+
+    // MARK: Delta sign
+
+    func testDeltaUpDownSame() {
+        func steps(_ before: Int, _ now: Int) -> Insights.Progress {
+            let data = days(9, 1...13, steps: before) + days(10, 1...13, steps: now)
+            return Insights.monthReport(data, goals: goals, today: today, calendar: cal).metrics.first { $0.metric == .steps }!
+        }
+        XCTAssertEqual(steps(6000, 7000).trend, .up)
+        XCTAssertEqual(steps(6000, 7000).better, true)
+        XCTAssertEqual(steps(7000, 6000).trend, .down)
+        XCTAssertEqual(steps(7000, 6000).better, false)
+        XCTAssertEqual(steps(7000, 7050).trend, .same)
+        XCTAssertNil(steps(7000, 7050).better)
+    }
+
+    func testScoreDelta() {
+        let data = days(9, 1...13, score: full(72)) + days(10, 1...13, score: full(78))
+        let score = Insights.monthReport(data, goals: goals, today: today, calendar: cal).score!
+        XCTAssertEqual(score.current, 78)
+        XCTAssertEqual(score.change, 6)
+        XCTAssertEqual(score.trend, .up)
+        XCTAssertEqual(score.better, true)
+    }
+
+    func testMoreSleepPastTheGoalIsNotBetter() {
+        let data = days(9, 1...13, sleep: 8) + days(10, 1...13, sleep: 9.5)
+        let sleep = Insights.monthReport(data, goals: goals, today: today, calendar: cal).metrics.first { $0.metric == .sleep }!
+        XCTAssertEqual(sleep.trend, .up)
         XCTAssertEqual(sleep.better, false)
     }
 
-    func testWeekComparisonExcludesTodayFromScoreAndCalories() {
-        var days = (1..<7).map { summary($0, score: 80, kcal: 2000) } + (7..<14).map { summary($0, score: 70, kcal: 2400) }
-        days.append(summary(0, score: 10, kcal: 300))
-        let result = Insights.weekComparison(days, goals: goals, today: today, calendar: cal)
-        let score = result.first { $0.metric == .score }!
-        XCTAssertEqual(score.value, "80")
-        XCTAssertEqual(score.sentence, "10 points higher than last week")
-        XCTAssertEqual(score.better, true)
-        let kcal = result.first { $0.metric == .calories }!
-        XCTAssertEqual(kcal.sentence, "400 kcal less than last week")
-        XCTAssertEqual(kcal.better, true)
+    // MARK: Values
+
+    func testMoveIsWorkoutMinutesPerWeek() {
+        var data = days(10, 1...13)
+        data[0].workoutMinutes = 65
+        data[5].workoutMinutes = 65
+        let move = Insights.monthReport(data, goals: goals, today: today, calendar: cal).metrics.first { $0.metric == .move }!
+        XCTAssertEqual(move.current, 70, accuracy: 0.01)
     }
 
-    func testWeekComparisonWorkoutTotals() {
-        let days = [summary(1, workout: 45), summary(3, workout: 60), summary(9, workout: 30)]
-        let w = Insights.weekComparison(days, goals: goals, today: today, calendar: cal).first { $0.metric == .workouts }!
-        XCTAssertEqual(w.value, "1h 45m")
-        XCTAssertEqual(w.sentence, "1h 15m more than last week")
+    func testNoWorkoutsHidesMove() {
+        let report = Insights.monthReport(days(10, 1...13, steps: 5000), goals: goals, today: today, calendar: cal)
+        XCTAssertFalse(report.metrics.contains { $0.metric == .move })
     }
 
-    func testWeekComparisonWithoutHistory() {
-        let days = [summary(0, sleep: 7)]
-        let sleep = Insights.weekComparison(days, goals: goals, today: today, calendar: cal).first { $0.metric == .sleep }!
-        XCTAssertEqual(sleep.sentence, "Nothing to compare with yet")
-        XCTAssertNil(sleep.up)
+    func testFoodCountsDaysOnCalorieTarget() {
+        let data = days(10, 1...5, kcal: 2100, meals: 3) + days(10, 6...8, kcal: 2600, meals: 3)
+        let food = Insights.monthReport(data, goals: goals, today: today, calendar: cal).metrics.first { $0.metric == .food }!
+        XCTAssertEqual(food.current, 5)
+        // Charted as the share of days on target.
+        XCTAssertEqual(food.history.last?.value ?? 0, 5.0 / 8, accuracy: 0.001)
     }
 
-    func testFoodStreakSkipsUnloggedToday() {
-        let days = [summary(0, meals: 0), summary(1, meals: 2), summary(2, meals: 1), summary(3, meals: 0), summary(4, meals: 3)]
-        XCTAssertEqual(Insights.foodStreak(days, today: today, calendar: cal), 2)
+    // MARK: Partial days
+
+    func testStepsOnlyDayIsNotRated() {
+        let stepsOnly = VitaScore(sleep: nil, activity: 100, food: nil, total: 100)
+        XCTAssertEqual(stepsOnly.partCount, 1)
+        XCTAssertNil(DaySummary(date: today, score: stepsOnly, steps: 12000).ratedScore)
+        XCTAssertEqual(DaySummary(date: today, score: VitaScore(sleep: 60, activity: 100, food: nil, total: 80)).ratedScore, 80)
     }
 
-    func testFoodStreakIncludesToday() {
-        let days = (0..<5).map { summary($0, meals: 1) }
-        XCTAssertEqual(Insights.foodStreak(days, today: today, calendar: cal), 5)
+    func testStepsOnlyMonthHasNoScoreButShowsSteps() {
+        let stepsOnly = VitaScore(sleep: nil, activity: 100, food: nil, total: 100)
+        let report = Insights.monthReport(days(10, 1...13, score: stepsOnly, steps: 11000), goals: goals, today: today, calendar: cal)
+        XCTAssertNil(report.score)
+        XCTAssertEqual(report.metrics.map(\.metric), [.steps])
     }
 
-    func testWorkoutWeeksStreak() {
-        // Weeks start Monday: this week is 0–2 days ago, last week 3–9, the one before 10–16.
-        let days = [summary(1, workout: 30),
-                    summary(5, workout: 90), summary(7, workout: 60),
-                    summary(10, workout: 160),
-                    summary(20, workout: 20)]
-        let w = Insights.workoutWeeks(days, goal: 150, today: today, calendar: cal)
-        XCTAssertEqual(w.thisWeekMinutes, 30)
-        XCTAssertEqual(w.lastWeekMinutes, 150)
-        XCTAssertEqual(w.streak, 2)
+    func testMonthScoreIgnoresPartialDays() {
+        let stepsOnly = VitaScore(sleep: nil, activity: 100, food: nil, total: 100)
+        let data = days(10, 1...6, score: full(60)) + days(10, 7...13, score: stepsOnly)
+        XCTAssertEqual(Insights.monthReport(data, goals: goals, today: today, calendar: cal).score?.current, 60)
     }
 
-    func testBestAndWorstThisMonth() {
-        let days = [summary(1, score: 90), summary(2, score: 55, sleep: 5.5, weakest: .sleep), summary(3, score: 72),
-                    summary(0, score: 20), summary(20, score: 10)]
-        let bw = Insights.bestAndWorst(days, goals: goals, today: today, calendar: cal)!
-        XCTAssertEqual(bw.best.day.date, day(1))
-        XCTAssertEqual(bw.best.reason, "Sleep, activity and food all on track")
-        XCTAssertEqual(bw.worst.day.date, day(2))
-        XCTAssertEqual(bw.worst.reason, "Short sleep: 5h 30m")
-    }
-
-    func testBestAndWorstNeedsTwoDays() {
-        XCTAssertNil(Insights.bestAndWorst([summary(1, score: 90)], goals: goals, today: today, calendar: cal))
-    }
-
-    func testWorstReasonFood() {
-        let d = summary(1, score: 50, kcal: 2700, weakest: .food)
-        XCTAssertEqual(Insights.worstReason(d, goals: goals), "Food off plan: 2,700 kcal, 700 over")
-    }
-
-    func testTopFoods() {
-        func meal(_ offset: Int, _ names: [String]) -> Meal {
-            Meal(date: day(offset), type: .lunch, title: "", transcript: "",
-                 items: names.map { FoodItem(name: $0, calories: 100, protein: 5, carbs: 10, fat: 2) }, healthScore: 7)
-        }
-        let meals = [meal(1, ["Coffee", "Toast"]), meal(2, ["coffee", "Eggs"]), meal(3, ["Coffee ", "Eggs"]),
-                     meal(4, ["Toast"]), meal(40, ["Pizza", "Pizza", "Pizza"])]
-        let top = Insights.topFoods(meals, today: today, calendar: cal)
-        XCTAssertEqual(top.map(\.name), ["Coffee", "Toast", "Eggs"])
-        XCTAssertEqual(top.map(\.count), [3, 2, 2])
-    }
-
-    func testProteinDays() {
-        let days = [summary(0, protein: 200, meals: 1), summary(1, protein: 110, meals: 2),
-                    summary(2, protein: 60, meals: 2), summary(3, protein: 0, meals: 0)]
-        XCTAssertEqual(Insights.proteinDays(days, goal: 120, today: today, calendar: cal), .init(hit: 1, logged: 2))
+    func testMissingPartsBlockTheBalancedClaim() {
+        XCTAssertEqual(VitaScore(sleep: nil, activity: 100, food: nil, total: 100).missingParts, [.sleep, .food])
+        XCTAssertEqual(VitaScore(sleep: 90, activity: 95, food: 92, total: 92).missingParts, [])
     }
 }
