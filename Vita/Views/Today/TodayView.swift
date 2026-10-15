@@ -192,7 +192,9 @@ private struct WeekScoreCard: View {
 
     private func hint(_ week: VitaScore?) -> Text {
         guard let week else { return Text("Log a meal or last night's sleep to start your week.") }
-        guard let weakest = week.weakest else { return Text("Balanced week. Keep it up.") }
+        guard let weakest = week.weakest else {
+            return Text(week.missingParts.isEmpty ? "Balanced week. Keep it up." : "Log \(week.missingList) for a full score.")
+        }
         return Text(weakest.title).foregroundStyle(weakest.color).fontWeight(.semibold)
             + Text(" is holding your week back")
     }

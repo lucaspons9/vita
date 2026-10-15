@@ -178,9 +178,3 @@ enum ScoreBand {
         }
     }
 }
-
-extension Calendar {
-    func startOfMonth(for date: Date) -> Date {
-        self.date(from: dateComponents([.year, .month], from: date)) ?? startOfDay(for: date)
-    }
-}

@@ -94,19 +94,23 @@ final class AppState {
     var carbsToday: Int { todayMeals.reduce(0) { $0 + $1.carbs } }
     var fatToday: Int { todayMeals.reduce(0) { $0 + $1.fat } }
     var stepsToday: Int { Int(stepsHistory.last.map { Calendar.current.isDateInToday($0.date) ? $0.value : 0 } ?? 0) }
-    /// Last 30 nights: what you entered by hand, otherwise what Health measured.
+
+    /// How far back Health is read: enough for six months of month-over-month Stats.
+    static let historyDays = 190
+
+    /// Nightly sleep over `historyDays`: what you entered by hand, otherwise what Health measured.
     var sleepHistory: [DayStat] {
         let manual = Dictionary(sleepLogs.map { ($0.day, $0.hours) }, uniquingKeysWith: { $1 })
         let cal = Calendar.current
+        let measured = Dictionary(healthSleep.map { (cal.startOfDay(for: $0.date), $0.value) }, uniquingKeysWith: { $1 })
         let today = cal.startOfDay(for: .now)
-        return (0..<30).reversed().compactMap { offset in
+        return (0..<Self.historyDays).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            let measured = healthSleep.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
-            return DayStat(date: day, value: manual[Self.dayKey(day)] ?? measured)
+            return DayStat(date: day, value: manual[Self.dayKey(day)] ?? measured[day] ?? 0)
         }
     }
 
-    var lastNightSleep: Double { sleepHistory.last.map { Calendar.current.isDateInToday($0.date) ? $0.value : 0 } ?? 0 }
+    var lastNightSleep: Double { sleepHours(for: .now) }
 
     var doneMealsToday: Set<MealType> {
         let today = Self.dayKey(.now)
@@ -170,7 +174,7 @@ final class AppState {
     func score(for day: Date, progress: Double) -> VitaScore {
         let cal = Calendar.current
         let dayMeals = meals.filter { cal.isDate($0.date, inSameDayAs: day) }
-        let sleep = sleepHistory.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
+        let sleep = sleepHours(for: day)
         let steps = stepsHistory.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
         return score(meals: dayMeals, sleep: sleep, steps: Int(steps), workoutMinutes: workoutMinutes(on: day), progress: progress)
     }
@@ -191,11 +195,11 @@ final class AppState {
 
     var insightGoals: InsightGoals {
         let p = plan
-        return InsightGoals(sleepHours: p.sleepHours, steps: p.steps, calories: p.calories, protein: p.protein,
+        return InsightGoals(sleepHours: p.sleepHours, steps: p.steps, calories: p.calories,
                             weeklyWorkoutMinutes: p.weeklyActiveMinutes)
     }
 
-    /// One summary per day from the first recorded data (at most a year back) to today, oldest first.
+    /// One summary per day from the first recorded data (at most `historyDays` back) to today, oldest first.
     func daySummaries() -> [DaySummary] {
         let cal = Calendar.current
         let today = cal.startOfDay(for: .now)
@@ -204,7 +208,7 @@ final class AppState {
         let mealsByDay = Dictionary(grouping: meals) { cal.startOfDay(for: $0.date) }
         let minutesByDay = Dictionary(grouping: workouts) { cal.startOfDay(for: $0.date) }.mapValues { $0.reduce(0) { $0 + $1.minutes } }
         let firstData = (Array(sleep.keys) + Array(steps.keys) + Array(mealsByDay.keys) + Array(minutesByDay.keys)).min() ?? today
-        let start = max(firstData, cal.date(byAdding: .day, value: -365, to: today) ?? firstData)
+        let start = max(firstData, cal.date(byAdding: .day, value: -(Self.historyDays - 1), to: today) ?? firstData)
         let progress = dayProgress
 
         var out: [DaySummary] = []
@@ -248,16 +252,6 @@ final class AppState {
                                 loggedTypes: doneMealsToday,
                                 steps: stepsToday, lastNightSleep: lastNightSleep,
                                 daysWithoutWorkout: daysWithoutWorkout, workedOutToday: workoutMinutes(on: .now) > 0))
-    }
-
-    func caloriesHistory(days: Int) -> [DayStat] {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: .now)
-        return (0..<days).reversed().compactMap { offset in
-            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            let total = meals.filter { cal.isDate($0.date, inSameDayAs: day) }.reduce(0) { $0 + $1.calories }
-            return DayStat(date: day, value: Double(total))
-        }
     }
 
     // MARK: Week
@@ -371,9 +365,9 @@ final class AppState {
 
     func refreshHealth() async {
         if !isDemo, healthConnected {
-            async let steps = health.dailySteps(days: 30)
-            async let sleep = health.dailySleep(days: 30)
-            async let workouts = health.workouts(days: 30)
+            async let steps = health.dailySteps(days: Self.historyDays)
+            async let sleep = health.dailySleep(days: Self.historyDays)
+            async let workouts = health.workouts(days: Self.historyDays)
             stepsHistory = await steps
             healthSleep = await sleep
             healthWorkouts = await workouts
@@ -460,15 +454,6 @@ final class AppState {
         return cal.dateComponents([.day], from: cal.startOfDay(for: last), to: cal.startOfDay(for: .now)).day ?? 0
     }
 
-    func workoutHistory(days: Int) -> [DayStat] {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: .now)
-        return (0..<days).reversed().compactMap { offset in
-            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            return DayStat(date: day, value: Double(workoutMinutes(on: day)))
-        }
-    }
-
     /// Today's workouts end now; past days get an early-evening start.
     func addWorkout(_ kind: WorkoutKind, minutes: Int, on day: Date = .now) {
         let kcal = Int((kind.met * profile.weightKg * Double(minutes) / 60).rounded())
@@ -508,7 +493,8 @@ final class AppState {
 
     /// Sleep for the night ending on the morning of `day` (0 when unknown).
     func sleepHours(for day: Date) -> Double {
-        sleepHistory.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value ?? 0
+        if let log = sleepLog(for: day) { return log.hours }
+        return healthSleep.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value ?? 0
     }
 
     /// Last night's sleep if known, else the usual bed → wake time.
@@ -524,7 +510,7 @@ final class AppState {
     /// `day` is the morning you woke up.
     func logSleep(hours: Double, quality: SleepQuality?, for day: Date = .now) {
         let key = Self.dayKey(day)
-        sleepLogs = Array(sleepLogs.filter { $0.day != key }.suffix(60)) + [SleepLog(day: key, hours: hours, quality: quality)]
+        sleepLogs = Array(sleepLogs.filter { $0.day != key }.suffix(Self.historyDays)) + [SleepLog(day: key, hours: hours, quality: quality)]
         if Calendar.current.isDateInToday(day) { sleepPromptedDay = key }
         entriesLogged += 1
         refreshNudges()
@@ -671,7 +657,7 @@ final class AppState {
         }
         // Last workout 3 days ago, so the "no workout in 3 days" nudge shows.
         workoutLogs = []
-        activitySince = cal.date(byAdding: .day, value: -30, to: today) ?? today
+        activitySince = cal.date(byAdding: .day, value: -(Self.historyDays - 1), to: today) ?? today
         let kinds: [WorkoutKind] = [.gym, .run, .racket, .cycling, .walk]
         healthWorkouts = [28, 26, 24, 21, 19, 17, 14, 12, 10, 7, 5, 3].enumerated().compactMap { n, offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
@@ -680,6 +666,52 @@ final class AppState {
             return Workout(date: day.addingTimeInterval(18.5 * 3600), kind: kind, minutes: minutes,
                            calories: Int(kind.met * profile.weightKg * Double(minutes) / 60), fromHealth: true)
         }
+        seedOlderDemoHistory(today: today)
+        // `-demo -stepsOnly`: a phone that only has steps, nothing logged.
+        if ProcessInfo.processInfo.arguments.contains("-stepsOnly") {
+            meals = []
+            sleepLogs = []
+            workoutLogs = []
+            healthSleep = []
+            healthWorkouts = []
+        }
+    }
+
+    /// Months before the last 30 days, a little worse the further back, so Stats shows month-over-month progress.
+    /// Uses its own generator so the last 30 days (and Home) look the same as before.
+    private func seedOlderDemoHistory(today: Date) {
+        let cal = Calendar.current
+        var rng = SeededGenerator(seed: 7)
+        let kinds: [WorkoutKind] = [.gym, .run, .racket, .cycling, .walk]
+        var steps: [DayStat] = [], sleep: [DayStat] = [], olderMeals: [Meal] = [], workouts: [Workout] = []
+        for offset in (30..<Self.historyDays).reversed() {
+            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { continue }
+            // 0 just before the last 30 days, 1 six months back.
+            let past = Double(offset - 30) / Double(Self.historyDays - 30)
+            let rough = offset % 9 == 0
+            steps.append(DayStat(date: day, value: (Double.random(in: rough ? 1800...3500 : 4200...10800, using: &rng) * (0.85 - 0.3 * past)).rounded()))
+            sleep.append(DayStat(date: day, value: Double.random(in: rough ? 4.6...5.6 : 5.7...8.1, using: &rng) - 0.35 - 0.6 * past))
+            if Double.random(in: 0...1, using: &rng) < 0.2 + 0.3 * past { continue }
+            let drift = 1 + Double.random(in: -0.15...0.22, using: &rng) * (1.3 + 1.8 * past)
+            for (type, minutes) in [(MealType.breakfast, profile.breakfastMinutes), (.lunch, profile.lunchMinutes), (.dinner, profile.dinnerMinutes)] {
+                let kcal = Int(Double(plan.calories) * type.share * drift * Double.random(in: 0.95...1.05, using: &rng))
+                let options = Self.demoDishes[type] ?? [type.title]
+                let name = options[Int.random(in: 0..<options.count, using: &rng)]
+                olderMeals.append(Meal(date: day.addingTimeInterval(Double(minutes * 60)), type: type, title: name, transcript: "",
+                                       items: [FoodItem(name: name, calories: kcal, protein: kcal / 19, carbs: kcal / 9, fat: kcal / 30)],
+                                       healthScore: 7))
+            }
+            if Double.random(in: 0...1, using: &rng) < 0.3 - 0.2 * past {
+                let minutes = [30, 45, 60][Int.random(in: 0..<3, using: &rng)]
+                let kind = kinds[Int.random(in: 0..<kinds.count, using: &rng)]
+                workouts.append(Workout(date: day.addingTimeInterval(18.5 * 3600), kind: kind, minutes: minutes,
+                                        calories: Int(kind.met * profile.weightKg * Double(minutes) / 60), fromHealth: true))
+            }
+        }
+        meals = olderMeals + meals
+        stepsHistory = steps + stepsHistory
+        healthSleep = sleep + healthSleep
+        healthWorkouts = workouts + healthWorkouts
     }
 }
 

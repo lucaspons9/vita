@@ -26,8 +26,16 @@ extension VitaScore.Part {
 
 extension VitaScore {
     var hint: String {
-        guard let weakest else { return total > 0 ? "Balanced day. Keep it up." : "Log a meal to get started." }
-        return "\(weakest.title) is holding you back"
+        if let weakest { return "\(weakest.title) is holding you back" }
+        guard total > 0 else { return "Log a meal to get started." }
+        // Only call it balanced when all three parts have data.
+        return missingParts.isEmpty ? "Balanced day. Keep it up." : "Log \(missingList) for a full score"
+    }
+
+    /// "sleep and food"
+    var missingList: String {
+        let names = missingParts.map { $0.title.lowercased() }
+        return names.count > 1 ? names.dropLast().joined(separator: ", ") + " and " + names.last! : names.joined()
     }
 }
 
