@@ -116,6 +116,15 @@ struct MainView: View {
             }
     }
 
+    /// iOS 27 only sets a tab apart from the others with `.prominent`; iOS 26 does it with `.search`.
+    @available(iOS 18, *)
+    private var addRole: TabRole {
+        #if compiler(>=6.4) // Xcode 27
+        if #available(iOS 27, *) { return .prominent }
+        #endif
+        return .search
+    }
+
     @ViewBuilder private var tabs: some View {
         if #available(iOS 26, *) {
             TabView(selection: selection) {
@@ -124,7 +133,7 @@ struct MainView: View {
                 Tab("You", systemImage: "person.fill", value: MainTab.you) { ProfileView() }
                 // The separate round glass slot on the right of the tab bar, used as "+".
                 // A plain symbol so the system draws it sharp, in its own glass circle.
-                Tab("Add", systemImage: "plus", value: MainTab.add, role: .search) { Palette.background }
+                Tab("Add", systemImage: "plus", value: MainTab.add, role: addRole) { Palette.background }
             }
         } else {
             TabView(selection: selection) {

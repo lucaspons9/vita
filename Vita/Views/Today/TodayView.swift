@@ -63,8 +63,6 @@ struct TodayView: View {
                                 onVoice: { voiceType = nil; showVoiceLog = true },
                                 onDishes: { showFoodLog = true },
                                 onWorkout: { showWorkoutLog = true })
-
-                        Color.clear.frame(height: 70)
                     }
                     .padding(.horizontal, 20)
                     .foregroundStyle(Palette.ink)
@@ -138,8 +136,9 @@ struct TodayView: View {
                     .foregroundStyle(Palette.secondary)
                 Text("This week").font(.system(size: 34, weight: .bold))
                 if state.focusSleep {
-                    Text("Busy week · lighter goals, more sleep")
+                    Text("Lighter goals, more sleep")
                         .font(.system(size: 13, weight: .medium))
+                        .lineLimit(1)
                         .foregroundStyle(Palette.sleep)
                 }
             }
