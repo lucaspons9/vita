@@ -57,7 +57,7 @@ struct TodayView: View {
                             }
                             .accessibilityLabel("Everything logged that day")
                         }
-                        .padding(.top, 8)
+                        .padding(.top, 4)
 
                         DayCard(day: selected,
                                 onVoice: { voiceType = nil; showVoiceLog = true },
@@ -369,8 +369,8 @@ private struct DayCard: View {
     private var isToday: Bool { Calendar.current.isDateInToday(day) }
 
     var body: some View {
-        Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 14) {
+        Card(padding: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 sleep
                 Divider().overlay(Palette.stroke)
                 move
@@ -415,7 +415,7 @@ private struct DayCard: View {
                         .minimumScaleFactor(0.8)
                         .padding(.horizontal, 10)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 40)
+                        .frame(height: 36)
                         .foregroundStyle(done ? .white : Palette.steps)
                         .background(Capsule().fill(done ? Palette.steps : Palette.steps.opacity(0.12)))
                     }
@@ -437,7 +437,7 @@ private struct DayCard: View {
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 40)
+                    .frame(height: 36)
                     .foregroundStyle(.white)
                     .background(Capsule().fill(Palette.food))
             }
@@ -450,7 +450,7 @@ private struct DayCard: View {
     /// The value and its detail, with the actions full width underneath.
     private func row<Trailing: View>(_ p: Pillar, value: String, detail: String,
                                      @ViewBuilder trailing: () -> Trailing) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: p.symbol)
                     .font(.system(size: 13, weight: .semibold))
@@ -480,7 +480,7 @@ private struct DayCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity)
-                .frame(height: 40)
+                .frame(height: 36)
                 .foregroundStyle(color)
                 .background(Capsule().fill(color.opacity(0.12)))
         }
