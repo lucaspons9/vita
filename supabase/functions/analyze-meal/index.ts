@@ -8,7 +8,7 @@ import { APPLE_ROOT_CA_G3 } from "./apple_root.ts";
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const PRO_DAILY_LOGS = Number(env("PRO_DAILY_LOGS", "60"));
-const FREE_DISH_DAILY = Number(env("FREE_DISH_DAILY", "10"));
+const FREE_DISH_DAILY = Number(env("FREE_DISH_DAILY", "30"));
 const DISH_MAX_CHARS = 60;
 const PRO_PRODUCT_ID = env("PRO_PRODUCT_ID", "com.lucaspons.vita.pro.monthly");
 const BUNDLE_ID = env("APP_BUNDLE_ID", "com.lucaspons.vita");
