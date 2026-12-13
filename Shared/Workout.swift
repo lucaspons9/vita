@@ -84,6 +84,16 @@ struct ActivityPreset: Codable, Identifiable, Equatable, Hashable {
         return "\(kind.title) \(minutes) min"
     }
 
+    /// Fits a small button: the own name if short, else "Run 7 km" or just "Gym".
+    var shortTitle: String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty && trimmed.count <= 12 { return trimmed }
+        if let km = distanceKm, km > 0 {
+            return "\(kind.title) \(km.formatted(.number.precision(.fractionLength(0...1)))) km"
+        }
+        return kind.title
+    }
+
     /// Whether a distance makes sense for this kind of activity.
     static func hasDistance(_ kind: WorkoutKind) -> Bool {
         [.run, .walk, .cycling, .swim, .hike].contains(kind)

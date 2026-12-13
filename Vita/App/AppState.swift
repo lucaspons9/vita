@@ -329,22 +329,25 @@ final class AppState {
                           uniquingKeysWith: { $1 })
     }
 
-    /// Nudges last night by `minutes`, starting from what's known (or the usual night).
-    func adjustLastNight(by minutes: Int) {
-        let current = lastNightSleep > 0 ? lastNightSleep : usualSleepHours
+    /// Nudges the night that ended on the morning of `day` by `minutes`, starting from what's known (or the usual night).
+    func adjustSleep(on day: Date = .now, by minutes: Int) {
+        let known = sleepHours(for: day)
+        let current = known > 0 ? known : usualSleepHours
         let hours = min(max(((current * 60 + Double(minutes)) / 15).rounded() * 15 / 60, 0), 14)
-        logSleep(hours: hours, quality: sleepLog(for: .now)?.quality)
+        logSleep(hours: hours, quality: sleepLog(for: day)?.quality, for: day)
     }
 
-    /// Logs a usual activity for today, or undoes it if it's already logged.
-    func togglePreset(_ preset: ActivityPreset) {
+    /// Logs a usual activity on `day`, or undoes it if it's already logged that day.
+    func togglePreset(_ preset: ActivityPreset, on day: Date = .now) {
         let cal = Calendar.current
-        if let i = workoutLogs.lastIndex(where: { $0.presetID == preset.id && cal.isDateInToday($0.date) }) {
+        if let i = workoutLogs.lastIndex(where: { $0.presetID == preset.id && cal.isDate($0.date, inSameDayAs: day) }) {
             workoutLogs.remove(at: i)
-            refreshNudges()
         } else {
-            logPreset(preset)
+            let end = cal.isDateInToday(day) ? Date.now : day.at(minutes: 18 * 60 + preset.minutes)
+            workoutLogs = Array(workoutLogs.suffix(500)) + [preset.workout(at: end, weightKg: profile.weightKg)]
+            entriesLogged += 1
         }
+        refreshNudges()
     }
 
     // MARK: Actions
