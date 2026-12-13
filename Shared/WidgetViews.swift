@@ -9,6 +9,17 @@ func formatHM(minutes: Int) -> String {
     return minutes % 60 == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(minutes % 60)m"
 }
 
+/// Tiny label above a row of widget buttons, saying what they do.
+private struct Caption: View {
+    var text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(Palette.secondary)
+            .padding(.bottom, 4)
+    }
+}
+
 /// Small pill button used on the interactive widgets.
 private struct Pill: View {
     var text: String
@@ -58,6 +69,7 @@ struct SleepWidgetView: View {
                     .font(.system(size: 11)).foregroundStyle(Palette.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 6)
+                Caption(text: "Adjust last night")
                 HStack(spacing: 6) {
                     Button(intent: AdjustSleepIntent(minutes: -30)) { Pill(text: "−30 min", color: Palette.sleep) }
                         .buttonStyle(.plain)
@@ -175,6 +187,7 @@ struct ActivityWidgetView: View {
                     .font(.system(size: 11)).foregroundStyle(Palette.secondary)
                     .lineLimit(2)
             } else {
+                Caption(text: "Done today? Tap to log")
                 HStack(spacing: 8) {
                     ForEach(presets.prefix(2)) { preset in
                         let isDone = done.contains(preset.id)
@@ -297,13 +310,14 @@ struct DishesWidgetView: View {
                 Text("\(snapshot.calories.formatted()) / \(snapshot.calorieGoal.formatted()) kcal")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(Palette.secondary)
-                Link(destination: URL(string: "vita://dishes")!) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Palette.food)
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(Palette.food.opacity(0.12)))
+                Link(destination: URL(string: "vita://log-food")!) {
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Palette.food))
                 }
+                .accessibilityLabel("Dictate what you ate")
             }
             if columns.allSatisfy({ $0.dishes.isEmpty }) {
                 Spacer()
@@ -343,7 +357,7 @@ private struct DishButton: View {
     var body: some View {
         Button(intent: ToggleDishIntent(dishID: dish.id.uuidString, meal: meal.rawValue)) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(dish.name)
+                Text(dish.widgetName)
                     .font(.system(size: 11.5, weight: .semibold))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)

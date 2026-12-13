@@ -94,7 +94,8 @@ struct DishesView: View {
                     Section(meal.title) {
                         ForEach(list) { dish in
                             Button { editing = dish } label: {
-                                LabeledContent(dish.name, value: "\(dish.calories) kcal")
+                                LabeledContent(dish.widgetName == dish.name ? dish.name : "\(dish.name) (\(dish.widgetName))",
+                                               value: "\(dish.calories) kcal")
                                     .foregroundStyle(Palette.ink)
                             }
                         }
@@ -137,9 +138,19 @@ struct DishEditor: View {
             Form {
                 Section {
                     TextField("e.g. Ham and cheese sandwich", text: $dish.name, axis: .vertical)
+                        .onChange(of: dish.name) { _, new in
+                            if new.count > Dish.nameLimit { dish.name = String(new.prefix(Dish.nameLimit)) }
+                        }
+                    TextField("Short name for the widget (optional)", text: Binding(
+                        get: { dish.shortName ?? "" },
+                        set: { dish.shortName = $0.isEmpty ? nil : String($0.prefix(Dish.shortNameLimit)) }))
                     Picker("Usually for", selection: $dish.meal) {
                         ForEach(MealType.allCases) { Text($0.title).tag($0) }
                     }
+                } footer: {
+                    Text(dish.name.count > Dish.shortNameLimit && (dish.shortName ?? "").isEmpty
+                         ? "Long names are cut on the widget. A short name like \"Sandwich\" fits better."
+                         : "Up to \(Dish.nameLimit) characters; short names up to \(Dish.shortNameLimit).")
                 }
                 Section {
                     if estimating {
@@ -165,6 +176,8 @@ struct DishEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         dish.name = dish.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        dish.shortName = dish.shortName?.trimmingCharacters(in: .whitespaces)
+                        if dish.shortName?.isEmpty == true { dish.shortName = nil }
                         onSave(dish)
                         dismiss()
                     }
