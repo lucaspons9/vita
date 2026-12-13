@@ -172,6 +172,7 @@ struct ActionEntry: TimelineEntry {
     let sleepHours: Double
     let sleepEdited: Bool
     let presets: [ActivityPreset]
+    let foodPercent: Int
 
     static func current(preview: Bool = false) -> ActionEntry {
         let snapshot = preview ? .placeholder : (WidgetSnapshot.load() ?? .placeholder)
@@ -179,7 +180,8 @@ struct ActionEntry: TimelineEntry {
         let presets = preview
             ? [ActivityPreset(kind: .run, minutes: 40, distanceKm: 7), ActivityPreset(kind: .gym, minutes: 30)]
             : SharedStore.activityPresets
-        return ActionEntry(date: .now, snapshot: snapshot, sleepHours: shown.hours, sleepEdited: shown.edited, presets: presets)
+        return ActionEntry(date: .now, snapshot: snapshot, sleepHours: shown.hours, sleepEdited: shown.edited, presets: presets,
+                           foodPercent: preview ? 10 : SharedStore.foodPercent())
     }
 }
 
@@ -219,11 +221,24 @@ struct ActivityWidget: Widget {
     }
 }
 
+struct FoodWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetKind.food, provider: ActionProvider()) { entry in
+            FoodWidgetView(snapshot: entry.snapshot, percent: entry.foodPercent)
+                .containerBackground(.white, for: .widget)
+        }
+        .configurationDisplayName("Food")
+        .description("Today counts as your usual day. Nudge it −10% or +10%, or say what you ate.")
+        .supportedFamilies([.systemMedium])
+    }
+}
+
 @main
 struct VitaWidgetBundle: WidgetBundle {
     var body: some Widget {
         SleepWidget()
         ActivityWidget()
+        FoodWidget()
         VitaScoreWidget()
         VitaWidget()
     }

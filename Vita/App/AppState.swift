@@ -20,7 +20,14 @@ final class AppState {
     var freeAILogsLeft: Int? { didSet { persist() } }
     var paywallShownDay: String { didSet { persist() } }
     let pro = ProStore()
-    var meals: [Meal] { didSet { persist() } }
+    /// Meals the user actually logged.
+    var loggedMeals: [Meal] { didSet { persist() } }
+    /// Logged meals plus the usual-day meals assumed for slots with nothing logged. Use this for totals.
+    var meals: [Meal] { loggedMeals + assumedMeals }
+    /// The usual day of food (breakfast, lunch, dinner, snack), shared with the Food widget.
+    var usualDay: UsualDay? { didSet { SharedStore.usualDay = usualDay; updateWidget() } }
+    /// −/+ percentages on the usual day by day key; also changed from the Food widget.
+    var foodAdjustments: [String: Int] = [:]
     /// "yyyy-MM-dd|mealType" for meals the user chose to skip from a notification.
     var skippedMeals: [String] { didSet { persist() } }
     var sleepLogs: [SleepLog] { didSet { persist() } }
@@ -58,14 +65,14 @@ final class AppState {
     init() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "sleepDraft", "checkInMinutes", "notificationsV2"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "sleepDraft", "usualDay", "foodAdjustments", "checkInMinutes", "notificationsV2"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
         isDemo = args.contains("-demo")
         let d = AppGroup.defaults
         profile = d.data(forKey: "profile").flatMap { try? JSONDecoder().decode(UserProfile.self, from: $0) } ?? UserProfile()
-        meals = d.data(forKey: "meals").flatMap { try? JSONDecoder().decode([Meal].self, from: $0) } ?? []
+        loggedMeals = d.data(forKey: "meals").flatMap { try? JSONDecoder().decode([Meal].self, from: $0) } ?? []
         skippedMeals = d.stringArray(forKey: "skippedMeals") ?? []
         sleepLogs = d.data(forKey: "sleepLogs").flatMap { try? JSONDecoder().decode([SleepLog].self, from: $0) } ?? []
         sleepPromptedDay = d.string(forKey: "sleepPromptedDay") ?? ""
@@ -74,6 +81,8 @@ final class AppState {
         activitySince = d.object(forKey: "activitySince") as? Date ?? .now
         healthWorkoutsAsked = d.bool(forKey: "healthWorkoutsAsked")
         activityPresets = SharedStore.activityPresets
+        usualDay = SharedStore.usualDay
+        foodAdjustments = SharedStore.foodAdjustments
         checkInMinutes = d.object(forKey: "checkInMinutes") as? Int ?? 21 * 60
         // Notifications are now opt-in and once a day: switch off whatever an older version had on.
         if !d.bool(forKey: "notificationsV2") {
@@ -158,7 +167,7 @@ final class AppState {
         guard let since = cal.date(byAdding: .day, value: -14, to: .now) else { return [:] }
         var out: [MealType: Int] = [:]
         for type in [MealType.breakfast, .lunch, .dinner] {
-            let times = meals
+            let times = loggedMeals
                 .filter { $0.type == type && $0.date >= since && !cal.isDateInToday($0.date) }
                 .map(\.date.minutesSinceMidnight)
                 .sorted()
@@ -190,6 +199,69 @@ final class AppState {
             .map { "\($0.0.title.lowercased()) ~\($0.2.clockString)" }
         guard !changes.isEmpty else { return nil }
         return "Reminders follow when you actually eat: \(changes.joined(separator: ", "))."
+    }
+
+    // MARK: Usual day of food
+
+    /// Usual-day meals assumed for each day since it was set, for slots with no logged meal.
+    /// Today, a slot is assumed only once its usual time has passed.
+    private var assumedMeals: [Meal] {
+        guard let usual = usualDay, usual.isSet else { return [] }
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        let since = max(cal.startOfDay(for: usual.since), cal.date(byAdding: .day, value: -60, to: today) ?? today)
+        let loggedTypes = Dictionary(grouping: loggedMeals.filter { $0.date >= since }) { cal.startOfDay(for: $0.date) }
+            .mapValues { Set($0.map(\.type)) }
+        var out: [Meal] = []
+        var day = since
+        while day <= today {
+            let factor = Double(100 + (foodAdjustments[SharedStore.dayKey(day)] ?? 0)) / 100
+            for um in usual.meals where um.isSet {
+                guard let type = MealType(rawValue: um.type), loggedTypes[day]?.contains(type) != true else { continue }
+                let minutes = usualMinutes(type)
+                if day == today && Date.now.minutesSinceMidnight < minutes { continue }
+                func scaled(_ x: Int) -> Int { Int((Double(x) * factor).rounded()) }
+                out.append(Meal(id: Self.stableID(day: day, type: type), date: day.at(minutes: minutes), type: type,
+                                title: um.text, transcript: Meal.usualMarker,
+                                items: [FoodItem(name: um.text, calories: scaled(um.calories), protein: scaled(um.protein),
+                                                 carbs: scaled(um.carbs), fat: scaled(um.fat))],
+                                healthScore: um.healthScore))
+            }
+            guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return out
+    }
+
+    private func usualMinutes(_ type: MealType) -> Int {
+        switch type {
+        case .breakfast: effectiveProfile.breakfastMinutes
+        case .lunch: effectiveProfile.lunchMinutes
+        case .dinner: effectiveProfile.dinnerMinutes
+        case .snack: 16 * 60 + 30
+        }
+    }
+
+    /// Same id for the same assumed meal on every recompute, so lists don't flicker.
+    private static func stableID(day: Date, type: MealType) -> UUID {
+        let n = Int(day.timeIntervalSince1970 / 86400) * 10 + (MealType.allCases.firstIndex(of: type) ?? 0)
+        return UUID(uuidString: String(format: "00000000-0000-4000-8000-%012llx", Int64(n))) ?? UUID()
+    }
+
+    /// Today's assumed usual meals before the −/+ percentage (the widget scales them itself).
+    var usualCaloriesToday: Int {
+        let factor = Double(100 + foodPercentToday) / 100
+        let assumed = assumedMeals.filter { Calendar.current.isDateInToday($0.date) }.reduce(0) { $0 + $1.calories }
+        return Int((Double(assumed) / factor).rounded())
+    }
+
+    var foodPercentToday: Int { foodAdjustments[SharedStore.dayKey(.now)] ?? 0 }
+
+    func adjustFoodToday(by step: Int?) {
+        SharedStore.adjustFood(by: step)
+        foodAdjustments = SharedStore.foodAdjustments
+        entriesLogged += 1
+        refreshNudges()
     }
 
     // MARK: Vita Score
@@ -361,7 +433,7 @@ final class AppState {
     // MARK: Actions
 
     func addMeal(_ meal: Meal) {
-        meals.append(meal)
+        loggedMeals.append(meal)
         entriesLogged += 1
         if healthConnected && !isDemo {
             Task { await health.saveMeal(calories: meal.calories, date: meal.date) }
@@ -390,7 +462,7 @@ final class AppState {
     }
 
     func deleteMeal(_ meal: Meal) {
-        meals.removeAll { $0.id == meal.id }
+        loggedMeals.removeAll { $0.id == meal.id }
         refreshNudges()
     }
 
@@ -444,6 +516,9 @@ final class AppState {
         if sleep != sleepLogs { sleepLogs = sleep }
         if workouts != workoutLogs { workoutLogs = workouts }
         if presets != activityPresets { activityPresets = presets }
+        let usual = SharedStore.usualDay, adjustments = SharedStore.foodAdjustments
+        if usual != usualDay { usualDay = usual }
+        if adjustments != foodAdjustments { foodAdjustments = adjustments }
     }
 
     // MARK: Background
@@ -615,7 +690,8 @@ final class AppState {
     }
 
     func resetAll() {
-        meals = []
+        loggedMeals = []
+        usualDay = nil
         skippedMeals = []
         sleepLogs = []
         sleepPromptedDay = ""
@@ -641,7 +717,11 @@ final class AppState {
                               weekWorkoutMinutes: weekActiveMinutes, weekWorkoutGoal: plan.weeklyActiveMinutes,
                               weightKg: profile.weightKg,
                               lastActivity: lastToday.map { $0.note ?? $0.kind.title },
-                              lastActivityAt: lastToday.map { $0.date.addingTimeInterval(Double($0.minutes * 60)) })
+                              lastActivityAt: lastToday.map { $0.date.addingTimeInterval(Double($0.minutes * 60)) },
+                              loggedCalories: loggedMeals.filter { cal.isDateInToday($0.date) }.reduce(0) { $0 + $1.calories },
+                              usualCaloriesToday: usualCaloriesToday,
+                              usualDaySet: usualDay?.isSet == true,
+                              foodWeek: caloriesHistory(days: 7).map { Int($0.value) })
     }
 
     func updateWidget() {
@@ -654,7 +734,7 @@ final class AppState {
     private func persist() {
         let enc = JSONEncoder()
         defaults.set(try? enc.encode(profile), forKey: "profile")
-        defaults.set(try? enc.encode(meals), forKey: "meals")
+        defaults.set(try? enc.encode(loggedMeals), forKey: "meals")
         defaults.set(hasOnboarded, forKey: "hasOnboarded")
         defaults.set(focusSleep, forKey: "focusSleep")
         defaults.set(notificationsOn, forKey: "notificationsOn")
@@ -717,7 +797,13 @@ final class AppState {
                                           FoodItem(name: "Salad", calories: 150, protein: 4, carbs: 12, fat: 10)],
                                   healthScore: 8))
         }
-        meals = demoMeals
+        loggedMeals = demoMeals
+        usualDay = UsualDay(meals: [
+            UsualMeal(type: "breakfast", text: "Greek yogurt with berries and a coffee", calories: 380, protein: 24, carbs: 40, fat: 10, healthScore: 9),
+            UsualMeal(type: "lunch", text: "Chicken, rice and salad", calories: 720, protein: 52, carbs: 75, fat: 18, healthScore: 8),
+            UsualMeal(type: "dinner", text: "Salmon with potatoes and vegetables", calories: 680, protein: 42, carbs: 55, fat: 28, healthScore: 8),
+            UsualMeal(type: "snack", text: "An apple and a handful of nuts", calories: 260, protein: 7, carbs: 25, fat: 15, healthScore: 8),
+        ], since: cal.startOfDay(for: .now))
 
         let dayFraction = min(max(Double(now - profile.wakeMinutes) / Double(16 * 60), 0.05), 1)
         // Today runs behind on steps so the move nudge can be seen in the afternoon.

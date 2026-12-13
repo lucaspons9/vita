@@ -221,3 +221,95 @@ private struct Bar: View {
         .padding(.vertical, 3)
     }
 }
+
+// MARK: Food
+
+/// Medium widget: today's food as your usual day, −10% / +10%, and the mic for detail.
+struct FoodWidgetView: View {
+    var snapshot: WidgetSnapshot
+    var percent: Int
+
+    private var calories: Int { snapshot.caloriesToday(percent: percent) }
+
+    private var status: String {
+        guard snapshot.usualDaySet else { return "Set your usual day in Vita → You" }
+        let usual = percent == 0 ? "Usual day" : "Usual day \(percent > 0 ? "+" : "−")\(abs(percent))%"
+        return snapshot.loggedCalories > 0 ? "\(usual) + logged meals" : usual
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Label("Food today", systemImage: "fork.knife")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.food)
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text(calories.formatted())
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .contentTransition(.numericText())
+                        Text("kcal").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.secondary)
+                    }
+                    .padding(.top, 2)
+                    Text(status)
+                        .font(.system(size: 11, weight: percent == 0 ? .regular : .semibold))
+                        .foregroundStyle(percent == 0 ? Palette.secondary : Palette.food)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                FoodWeekBars(days: week, goal: snapshot.calorieGoal)
+                    .frame(maxWidth: .infinity)
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Link(destination: URL(string: "vita://log-food")!) {
+                    Pill(text: "Log", symbol: "mic.fill", filled: true, color: Palette.food)
+                }
+                if snapshot.usualDaySet {
+                    Button(intent: AdjustFoodIntent(percent: -10)) { Pill(text: "−10%", color: Palette.food) }
+                        .buttonStyle(.plain)
+                    Button(intent: AdjustFoodIntent(percent: 10)) { Pill(text: "+10%", color: Palette.food) }
+                        .buttonStyle(.plain)
+                    if percent != 0 {
+                        Button(intent: AdjustFoodIntent(percent: 0)) { Pill(text: "Usual", color: Palette.secondary) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .foregroundStyle(Palette.ink)
+    }
+
+    private var week: [Int] {
+        var w = snapshot.foodWeek.isEmpty ? [calories] : snapshot.foodWeek
+        w[w.count - 1] = calories
+        return w
+    }
+}
+
+/// Seven bars of daily calories; within 10% of the goal is full colour.
+private struct FoodWeekBars: View {
+    var days: [Int]
+    var goal: Int
+    private let height: CGFloat = 52
+
+    var body: some View {
+        let top = Double(max(days.max() ?? 0, goal)) * 1.1
+        HStack(alignment: .bottom, spacing: 5) {
+            ForEach(Array(days.enumerated()), id: \.offset) { i, kcal in
+                let onTarget = goal > 0 && abs(Double(kcal) / Double(goal) - 1) <= 0.1
+                Capsule()
+                    .fill(Palette.food.opacity(i == days.count - 1 ? 1 : (onTarget ? 0.55 : 0.25)))
+                    .frame(height: max(CGFloat(Double(kcal) / max(top, 1)) * height, 4))
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: height, alignment: .bottom)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Palette.secondary.opacity(0.5))
+                .frame(height: 1)
+                .offset(y: -CGFloat(Double(goal) / max(top, 1)) * height)
+        }
+    }
+}

@@ -45,6 +45,10 @@ struct Meal: Codable, Identifiable, Equatable {
     var protein: Int { items.reduce(0) { $0 + $1.protein } }
     var carbs: Int { items.reduce(0) { $0 + $1.carbs } }
     var fat: Int { items.reduce(0) { $0 + $1.fat } }
+
+    /// Transcript of meals assumed from the usual day rather than logged.
+    static let usualMarker = "usual-day"
+    var isAssumed: Bool { transcript == Self.usualMarker }
 }
 
 struct DayStat: Identifiable, Equatable {

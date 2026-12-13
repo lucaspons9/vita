@@ -41,6 +41,15 @@ final class ScreenshotTests: XCTestCase {
         shot("onboarding")
     }
 
+    func testWidgets() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-widgetGallery"]
+        app.launch()
+        shot("widgets")
+        app.swipeUp()
+        shot("widgets-2")
+    }
+
     func testMainScreens() {
         app = XCUIApplication()
         app.launchArguments = ["-demo"]
@@ -68,6 +77,8 @@ final class ScreenshotTests: XCTestCase {
 
         tab("You")
         shot("you")
+        app.swipeUp()
+        shot("you-2")
 
         tab("Add")
         shot("add")

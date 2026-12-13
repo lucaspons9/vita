@@ -68,6 +68,15 @@ struct ProfileView: View {
                 }
 
                 Section {
+                    NavigationLink { UsualDayEditor() } label: {
+                        LabeledContent("Usual day of food",
+                                       value: state.usualDay?.isSet == true ? "\(state.usualDay!.calories.formatted()) kcal" : "Not set")
+                    }
+                } footer: {
+                    Text("Days count as your usual day unless you log meals. Nudge a day −10% or +10% from the Food widget.")
+                }
+
+                Section {
                     ForEach(state.activityPresets) { preset in
                         Button { editing = preset } label: {
                             Label(preset.title, systemImage: preset.kind.symbol)
@@ -207,5 +216,76 @@ struct PresetEditor: View {
                 }
             }
         }
+    }
+}
+
+/// Breakfast, lunch, dinner and a snack as you usually have them; each is estimated once by the food AI.
+struct UsualDayEditor: View {
+    @Environment(AppState.self) private var state
+    @State private var day = UsualDay.empty
+    @State private var estimating: String?
+
+    var body: some View {
+        Form {
+            ForEach($day.meals) { $meal in
+                Section(MealType(rawValue: meal.type)?.title ?? meal.type.capitalized) {
+                    TextField(placeholder(meal.type), text: $meal.text, axis: .vertical)
+                    if estimating == meal.type {
+                        ProgressView()
+                    } else if meal.isSet {
+                        Text("\(meal.calories) kcal · \(meal.protein) g protein · \(meal.carbs) g carbs · \(meal.fat) g fat")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if !meal.text.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Button(meal.isSet ? "Estimate again" : "Estimate calories") { Task { await estimate(meal.type) } }
+                    }
+                }
+            }
+            Section {
+                LabeledContent("Usual day", value: "\(day.calories.formatted()) kcal")
+                LabeledContent("Your plan", value: "\(state.plan.calories.formatted()) kcal")
+            } footer: {
+                Text("Leave a meal empty if you usually skip it.")
+            }
+        }
+        .navigationTitle("Usual day of food")
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    var saved = day
+                    // Keep counting from when it was first set; a first usual day starts today.
+                    saved.since = state.usualDay?.since ?? Calendar.current.startOfDay(for: .now)
+                    state.usualDay = saved
+                }
+                .disabled(!day.isSet || estimating != nil || day == state.usualDay)
+            }
+        }
+        .onAppear { if let usual = state.usualDay { day = usual } }
+    }
+
+    private func placeholder(_ type: String) -> String {
+        switch type {
+        case "breakfast": "e.g. Yogurt with berries and a coffee"
+        case "lunch": "e.g. Chicken, rice and salad"
+        case "dinner": "e.g. Salmon with potatoes"
+        default: "e.g. An apple and some nuts"
+        }
+    }
+
+    private func estimate(_ type: String) async {
+        guard let i = day.meals.firstIndex(where: { $0.type == type }) else { return }
+        let text = day.meals[i].text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        estimating = type
+        let (results, _) = await state.analyzeFood(text)
+        let items = results.flatMap(\.items)
+        day.meals[i].calories = items.reduce(0) { $0 + $1.calories }
+        day.meals[i].protein = items.reduce(0) { $0 + $1.protein }
+        day.meals[i].carbs = items.reduce(0) { $0 + $1.carbs }
+        day.meals[i].fat = items.reduce(0) { $0 + $1.fat }
+        if !results.isEmpty {
+            day.meals[i].healthScore = results.reduce(0) { $0 + $1.healthScore } / results.count
+        }
+        estimating = nil
     }
 }

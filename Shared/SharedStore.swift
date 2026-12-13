@@ -4,6 +4,7 @@ import WidgetKit
 enum WidgetKind {
     static let sleep = "VitaSleepWidget"
     static let activity = "VitaActivityWidget"
+    static let food = "VitaFoodWidget"
 }
 
 /// Data the app and the widgets both read and write, kept in the App Group.
@@ -37,6 +38,30 @@ enum SharedStore {
     static var activityPresets: [ActivityPreset] {
         get { decode("activityPresets") ?? [] }
         set { encode(newValue, "activityPresets") }
+    }
+
+    static var usualDay: UsualDay? {
+        get { decode("usualDay") }
+        set { encode(newValue, "usualDay") }
+    }
+
+    /// −/+ percentage on the usual day, by day key ("2026-12-13": 10).
+    static var foodAdjustments: [String: Int] {
+        get { decode("foodAdjustments") ?? [:] }
+        set { encode(newValue, "foodAdjustments") }
+    }
+
+    static func foodPercent(on day: Date = .now) -> Int { foodAdjustments[dayKey(day)] ?? 0 }
+
+    /// Today's percentage ± `step`, kept between −50% and +50%; nil resets to the usual day.
+    static func adjustFood(by step: Int?, now: Date = .now) {
+        var all = foodAdjustments
+        let key = dayKey(now)
+        let next = step.map { min(max((all[key] ?? 0) + $0, -50), 50) } ?? 0
+        all[key] = next == 0 ? nil : next
+        // Keep about two months.
+        if all.count > 70 { all = all.filter { $0.key >= dayKey(now.addingTimeInterval(-60 * 86400)) } }
+        foodAdjustments = all
     }
 
     // MARK: Sleep widget

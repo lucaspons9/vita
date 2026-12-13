@@ -45,3 +45,21 @@ struct LogActivityIntent: AppIntent {
         return .result()
     }
 }
+
+/// −10% / +10% on today's usual day of food, or back to the usual day.
+struct AdjustFoodIntent: AppIntent {
+    static var title: LocalizedStringResource = "Adjust today's food"
+    static var isDiscoverable = false
+
+    /// 0 resets to the usual day.
+    @Parameter(title: "Percent") var percent: Int
+
+    init() {}
+    init(percent: Int) { self.percent = percent }
+
+    func perform() async throws -> some IntentResult {
+        SharedStore.adjustFood(by: percent == 0 ? nil : percent)
+        SharedStore.reloadWidgets()
+        return .result()
+    }
+}

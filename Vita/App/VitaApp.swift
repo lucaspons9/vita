@@ -9,7 +9,9 @@ struct VitaApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if state.hasOnboarded {
+                if ProcessInfo.processInfo.arguments.contains("-widgetGallery") {
+                    WidgetGalleryView()
+                } else if state.hasOnboarded {
                     MainView()
                         .transition(.opacity)
                 } else {
@@ -20,11 +22,16 @@ struct VitaApp: App {
             .animation(.smooth, value: state.hasOnboarded)
             .environment(state)
             .preferredColorScheme(.light)
+            // vita://log-food from the Food widget's mic button.
+            .onOpenURL { url in
+                if url.host == "log-food" { state.openVoiceLog(nil) }
+            }
             .tint(Palette.ink)
             .onChange(of: scenePhase) { _, phase in
                 guard state.hasOnboarded else { return }
                 switch phase {
                 case .active:
+                    state.reloadShared()
                     Task {
                         await state.refreshHealth()
                         state.refreshNudges()
