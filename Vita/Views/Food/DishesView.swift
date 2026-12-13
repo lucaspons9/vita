@@ -27,6 +27,7 @@ struct DishPickerView: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
     var day: Date = .now
+    @State private var showVoice = false
 
     var body: some View {
         NavigationStack {
@@ -35,6 +36,7 @@ struct DishPickerView: View {
                     Section {
                         Text("Add the dishes you eat most. Then logging them is one tap, here or from the My dishes widget.")
                             .foregroundStyle(Palette.secondary)
+                        Button("Add dishes by voice", systemImage: "mic.fill") { showVoice = true }
                         NavigationLink("Add your first dish") { DishesView() }
                     }
                 }
@@ -67,6 +69,7 @@ struct DishPickerView: View {
             }
             .navigationTitle(Calendar.current.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day().month()))
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showVoice) { VoiceDishesSheet() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }
@@ -85,6 +88,7 @@ struct DishPickerView: View {
 struct DishesView: View {
     @Environment(AppState.self) private var state
     @State private var editing: Dish?
+    @State private var showVoice = false
 
     var body: some View {
         List {
@@ -111,12 +115,14 @@ struct DishesView: View {
                 }
             }
             Section {
+                Button("Add dishes by voice", systemImage: "mic.fill") { showVoice = true }
                 Button("Add a dish", systemImage: "plus") { editing = Dish(name: "", meal: .breakfast) }
             } footer: {
                 Text("Pick which meals and dishes the My dishes widget shows by long-pressing it and choosing Edit Widget.")
             }
         }
         .navigationTitle("My dishes")
+        .sheet(isPresented: $showVoice) { VoiceDishesSheet() }
         .sheet(item: $editing) { dish in
             DishEditor(dish: dish) { saved in
                 if let i = state.dishes.firstIndex(where: { $0.id == saved.id }) {
