@@ -81,6 +81,14 @@ final class ScreenshotTests: XCTestCase {
         shot("you")
         app.swipeUp()
         shot("you-2")
+        let dishes = app.buttons["My dishes"].firstMatch
+        if dishes.waitForExistence(timeout: 3) {
+            dishes.tap()
+            shot("my-dishes")
+            app.swipeUp()
+            shot("my-dishes-2")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
 
         tab("Add")
         shot("add")
