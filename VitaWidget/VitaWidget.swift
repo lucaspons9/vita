@@ -94,7 +94,7 @@ struct VitaWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "VitaWidget", provider: VitaProvider()) { entry in
             VitaWidgetView(entry: entry)
-                .containerBackground(.white, for: .widget)
+                .vitaWidgetStyle()
         }
         .configurationDisplayName("Today")
         .description("Food, steps and sleep at a glance, plus what to do next.")
@@ -157,7 +157,7 @@ struct VitaScoreWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "VitaScoreWidget", provider: VitaProvider()) { entry in
             VitaScoreWidgetView(entry: entry)
-                .containerBackground(.white, for: .widget)
+                .vitaWidgetStyle()
         }
         .configurationDisplayName("Vita Score")
         .description("One number for your day: sleep, activity and food.")
@@ -202,7 +202,7 @@ struct SleepWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.sleep, provider: ActionProvider()) { entry in
             SleepWidgetView(snapshot: entry.snapshot)
-                .containerBackground(.white, for: .widget)
+                .vitaWidgetStyle()
         }
         .configurationDisplayName("Sleep")
         .description("Last night and your week. −30 / +30 min changes last night right away.")
@@ -214,7 +214,7 @@ struct ActivityWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.activity, provider: ActionProvider()) { entry in
             ActivityWidgetView(snapshot: entry.snapshot, presets: entry.presets, done: entry.presetsDone)
-                .containerBackground(.white, for: .widget)
+                .vitaWidgetStyle()
         }
         .configurationDisplayName("Activity")
         .description("Steps today, workouts this week, and your usual activities in one tap.")
@@ -226,7 +226,7 @@ struct FoodWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.food, provider: ActionProvider()) { entry in
             FoodWidgetView(snapshot: entry.snapshot)
-                .containerBackground(.white, for: .widget)
+                .vitaWidgetStyle()
         }
         .configurationDisplayName("Food")
         .description("Today's calories and your week. Dictate what you ate.")
@@ -329,7 +329,7 @@ struct DishesWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: WidgetKind.dishes, intent: DishesConfiguration.self, provider: DishesProvider()) { entry in
             DishesWidgetView(snapshot: entry.snapshot, columns: entry.columns, done: entry.done)
-                .containerBackground(.white, for: .widget)
+                .vitaWidgetStyle()
         }
         .configurationDisplayName("My dishes")
         .description("Your usual dishes by meal. Tap to log, tap again to remove. Edit the widget to pick meals and dishes.")

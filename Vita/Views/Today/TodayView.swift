@@ -87,7 +87,7 @@ struct TodayView: View {
                     .animation(.smooth(duration: 0.25), value: selected)
                 }
             }
-            .background(Color.white)
+            .background(Palette.background)
             .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType, day: selected) }
@@ -272,7 +272,7 @@ private struct WeekCard: View {
                                     .foregroundStyle(Palette.secondary)
                                 Text("\(cal.component(.day, from: day))")
                                     .font(.system(size: 14, weight: isToday || isSelected ? .bold : .semibold, design: .rounded))
-                                    .foregroundStyle(isSelected ? .white : isFuture ? Palette.secondary.opacity(0.6) : Palette.ink)
+                                    .foregroundStyle(isSelected ? Palette.onInk : isFuture ? Palette.secondary.opacity(0.6) : Palette.ink)
                                     .frame(width: 32, height: 32)
                                     .background(Circle().fill(isSelected ? Palette.ink : .clear))
                                     .overlay(Circle().stroke(isToday && !isSelected ? Palette.ink : Palette.stroke,

@@ -27,7 +27,7 @@ struct MonthCalendarView: View {
                                         removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 22).fill(.white))
+        .background(RoundedRectangle(cornerRadius: 22).fill(Palette.surface))
         .overlay(RoundedRectangle(cornerRadius: 22).stroke(Palette.stroke, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .contentShape(Rectangle())
@@ -117,7 +117,7 @@ private struct NavButton: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Palette.ink)
                 .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 8).fill(.white))
+                .background(RoundedRectangle(cornerRadius: 8).fill(Palette.surface))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Palette.stroke, lineWidth: 1))
                 .opacity(enabled ? 1 : 0.4)
         }
@@ -148,7 +148,7 @@ private struct DayCell: View {
                     MarkDot(mark: marks?.food, color: Palette.food, size: 5, inverted: isSelected)
                 }
             }
-            .foregroundStyle(isSelected ? .white : (tappable ? Palette.ink : Palette.secondary.opacity(0.55)))
+            .foregroundStyle(isSelected ? Palette.onInk : (tappable ? Palette.ink : Palette.secondary.opacity(0.55)))
             .frame(maxWidth: .infinity)
             .frame(height: 42)
             .padding(.top, 5)
@@ -180,7 +180,7 @@ struct MarkDot: View {
     var inverted = false
 
     var body: some View {
-        let tint = inverted ? Color.white : color
+        let tint = inverted ? Palette.onInk : color
         Group {
             switch mark {
             case .met: Circle().fill(tint)

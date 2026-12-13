@@ -52,6 +52,46 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// The same screens with You → Appearance on Dark (`-appearance dark` doesn't change the saved setting).
+    func testDarkMode() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-appearance", "dark"]
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        shot("dark-home")
+        app.swipeUp()
+        shot("dark-home-2")
+        tab("Trends")
+        shot("dark-trends")
+        tab("You")
+        shot("dark-you")
+        app.swipeUp()
+        shot("dark-you-2")
+        tab("Add")
+        shot("dark-add")
+        let food = app.buttons["Food"].firstMatch
+        if food.waitForExistence(timeout: 3) {
+            food.tap()
+            shot("dark-food-log")
+        }
+    }
+
+    func testDarkWidgets() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-widgetGallery", "-appearance", "dark"]
+        app.launch()
+        shot("dark-widgets")
+        app.swipeUp()
+        shot("dark-widgets-2")
+    }
+
+    func testDarkOnboarding() {
+        app = XCUIApplication()
+        app.launchArguments = ["-reset", "-appearance", "dark"]
+        app.launch()
+        shot("dark-onboarding")
+    }
+
     func testMainScreens() {
         app = XCUIApplication()
         app.launchArguments = ["-demo"]

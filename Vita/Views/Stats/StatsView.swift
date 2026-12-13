@@ -37,7 +37,7 @@ struct StatsView: View {
                 .padding(.horizontal, 20)
                 .foregroundStyle(Palette.ink)
             }
-            .background(Color.white)
+            .background(Palette.background)
             .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield() }
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -255,7 +255,7 @@ private struct TrendCard: View {
                 PointMark(x: .value("Period", p.label), y: .value(area.title, p.value))
                     .symbol {
                         Circle()
-                            .fill(p.isCurrent ? Color.white : area.color)
+                            .fill(p.isCurrent ? Palette.surface : area.color)
                             .overlay(Circle().stroke(area.color, lineWidth: 2))
                             .frame(width: p.isCurrent ? 11 : 7, height: p.isCurrent ? 11 : 7)
                     }
@@ -369,7 +369,7 @@ private struct AreaHistoryView: View {
             }
             .padding(.horizontal, 20)
         }
-        .background(Color.white)
+        .background(Palette.background)
         .navigationTitle(area.title)
         .navigationBarTitleDisplayMode(.large)
         .toolbar(.visible, for: .navigationBar)

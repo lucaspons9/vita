@@ -19,7 +19,7 @@ struct OnboardingFlow: View {
 
     var body: some View {
         ZStack {
-            Color.white.ignoresSafeArea()
+            Palette.background.ignoresSafeArea()
             Group {
                 switch step {
                 case .welcome: WelcomeStep { go(+1) }
@@ -121,6 +121,6 @@ struct OnboardingScaffold<Content: View>: View {
             .padding(.bottom, 8)
         }
         .padding(.horizontal, 22)
-        .background(Color.white)
+        .background(Palette.background)
     }
 }

@@ -91,7 +91,7 @@ struct VoiceLogSheet: View {
                             .frame(width: 104, height: 104)
                         Image(systemName: speech.isRecording ? "stop.fill" : "mic.fill")
                             .font(.system(size: 36, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(speech.isRecording ? Color.white : Palette.onInk)
                     }
                     .animation(.easeOut(duration: 0.12), value: speech.level)
                     .animation(.smooth, value: speech.isRecording)

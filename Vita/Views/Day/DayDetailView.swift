@@ -89,7 +89,7 @@ struct DayDetailView: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .background(Color.white)
+            .background(Palette.background)
             .foregroundStyle(Palette.ink)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -103,7 +103,7 @@ struct DayDetailView: View {
             .sensoryFeedback(.warning, trigger: deletions)
             .sensoryFeedback(.impact(weight: .light), trigger: closing) { _, new in new }
         }
-        .presentationBackground(.white)
+        .presentationBackground(Palette.background)
     }
 
     private func delete(_ action: () -> Void) {

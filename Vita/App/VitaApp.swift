@@ -5,6 +5,7 @@ struct VitaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var state = AppState.shared
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Appearance.key, store: AppGroup.defaults) private var appearance = Appearance.system
 
     var body: some Scene {
         WindowGroup {
@@ -21,7 +22,12 @@ struct VitaApp: App {
             }
             .animation(.smooth, value: state.hasOnboarded)
             .environment(state)
-            .preferredColorScheme(.light)
+            // Set on the windows rather than with preferredColorScheme, which doesn't reliably go back to System.
+            .onAppear { applyAppearance() }
+            .onChange(of: appearance) { _, _ in
+                applyAppearance()
+                SharedStore.reloadWidgets()
+            }
             // vita://log-food from the Food widget's mic button.
             .onOpenURL { url in
                 if url.host == "log-food" { state.openVoiceLog(nil) }
@@ -32,6 +38,7 @@ struct VitaApp: App {
                 guard state.hasOnboarded else { return }
                 switch phase {
                 case .active:
+                    applyAppearance()
                     state.reloadShared()
                     Task {
                         await state.refreshHealth()
@@ -46,6 +53,13 @@ struct VitaApp: App {
         }
         .backgroundTask(.appRefresh(AppState.refreshTaskID)) {
             await AppState.shared.backgroundRefresh()
+        }
+    }
+
+    private func applyAppearance() {
+        let style = (Appearance.launchOverride ?? appearance).uiStyle
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.overrideUserInterfaceStyle = style }
         }
     }
 }
@@ -106,7 +120,7 @@ struct MainView: View {
                 Tab("Trends", systemImage: "chart.xyaxis.line", value: MainTab.stats) { StatsView() }
                 Tab("You", systemImage: "person.fill", value: MainTab.you) { ProfileView() }
                 // The separate round slot on the right of the glass tab bar, used as "+".
-                Tab(value: MainTab.add, role: .search) { Color.white } label: {
+                Tab(value: MainTab.add, role: .search) { Palette.background } label: {
                     Label { Text("Add") } icon: { Image(uiImage: .addTabIcon) }
                 }
             }
@@ -121,7 +135,7 @@ struct MainView: View {
                 ProfileView()
                     .tabItem { Label("You", systemImage: "person.fill") }
                     .tag(MainTab.you)
-                Color.white
+                Palette.background
                     .tabItem { Label { Text("Add") } icon: { Image(uiImage: .addTabIcon) } }
                     .tag(MainTab.add)
                     .accessibilityLabel("Add food, workout or sleep")
@@ -131,19 +145,30 @@ struct MainView: View {
 }
 
 private extension UIImage {
-    /// Solid ink circle with a white "+", drawn as-is in the tab bar.
+    /// Solid ink circle with a contrasting "+", drawn as-is in the tab bar, with a light and a dark version.
     static let addTabIcon: UIImage = {
+        let asset = UIImageAsset()
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            asset.register(addIcon(circle: Palette.inkUI.resolvedColor(with: traits),
+                                   plus: Palette.onInkUI.resolvedColor(with: traits)),
+                           with: traits)
+        }
+        return asset.image(with: .current).withRenderingMode(.alwaysOriginal)
+    }()
+
+    private static func addIcon(circle: UIColor, plus plusColor: UIColor) -> UIImage {
         let size = CGSize(width: 34, height: 34)
         let image = UIGraphicsImageRenderer(size: size).image { _ in
-            UIColor(Palette.ink).setFill()
+            circle.setFill()
             UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
             let plus = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .bold))?
-                .withTintColor(.white, renderingMode: .alwaysOriginal)
+                .withTintColor(plusColor, renderingMode: .alwaysOriginal)
             if let plus {
                 plus.draw(in: CGRect(x: (size.width - plus.size.width) / 2, y: (size.height - plus.size.height) / 2,
                                      width: plus.size.width, height: plus.size.height))
             }
         }
         return image.withRenderingMode(.alwaysOriginal)
-    }()
+    }
 }

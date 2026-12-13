@@ -17,7 +17,7 @@ struct FoodLogSheet: View {
                 DishPickerView(day: day)
             }
         }
-        .background(Color.white)
+        .background(Palette.background)
         .onAppear { mode = state.dishes.isEmpty ? 0 : 1 }
     }
 }

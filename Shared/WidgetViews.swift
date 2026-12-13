@@ -367,7 +367,7 @@ private struct DishButton: View {
                 }
                 .opacity(done ? 1 : 0.75)
             }
-            .foregroundStyle(done ? .white : Palette.ink)
+            .foregroundStyle(done ? Color.white : Palette.ink)
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)

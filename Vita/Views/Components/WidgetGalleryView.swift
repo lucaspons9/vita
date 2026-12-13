@@ -39,7 +39,7 @@ struct WidgetGalleryView: View {
         content()
             .padding(16)
             .frame(width: 364, height: height)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white))
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Palette.surface))
             .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
     }
 }

@@ -56,7 +56,7 @@ struct DayPicker: View {
             .padding(.horizontal, 8)
             .frame(maxWidth: title == nil ? 52 : .infinity)
             .frame(height: 38)
-            .foregroundStyle(selected ? .white : Palette.ink)
+            .foregroundStyle(selected ? Palette.onInk : Palette.ink)
             .background(Capsule().fill(selected ? Palette.ink : Palette.card))
         }
         .buttonStyle(PressableStyle())

@@ -394,16 +394,16 @@ struct HealthIllustration: View {
                     .font(.system(size: 44))
                     .foregroundStyle(LinearGradient(colors: [.pink, .red], startPoint: .top, endPoint: .bottom))
                     .frame(width: 92, height: 92)
-                    .background(RoundedRectangle(cornerRadius: 22).fill(.white).shadow(color: .black.opacity(0.06), radius: 10, y: 4))
+                    .background(RoundedRectangle(cornerRadius: 22).fill(Palette.surface).shadow(color: .black.opacity(0.06), radius: 10, y: 4))
                 Image(systemName: "leaf.fill")
                     .font(.system(size: 40))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Palette.onInk)
                     .frame(width: 92, height: 92)
                     .background(RoundedRectangle(cornerRadius: 22).fill(Palette.ink))
             }
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 28))
-                .foregroundStyle(Palette.ink, .white)
+                .foregroundStyle(Palette.ink, Palette.onInk)
                 .scaleEffect(appear ? 1 : 0.3)
                 .opacity(appear ? 1 : 0)
             chip("Steps").offset(x: -90, y: -110)
@@ -417,7 +417,7 @@ struct HealthIllustration: View {
         Text(text)
             .font(.system(size: 15, weight: .medium))
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Capsule().fill(.white).shadow(color: .black.opacity(0.06), radius: 6, y: 2))
+            .background(Capsule().fill(Palette.surface).shadow(color: .black.opacity(0.06), radius: 6, y: 2))
     }
 }
 

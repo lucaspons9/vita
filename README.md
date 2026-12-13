@@ -11,6 +11,7 @@ A minimalist, proactive health companion for iOS: tell it what you ate by voice,
 - **Background updates**: Apple Health background delivery (steps hourly, sleep immediately) and iOS background refresh re-plan reminders and refresh widgets without opening the app
 - **Busy period**: earlier bedtime, lower step goal, no calorie cut
 - **Stats**: a "Focus this week" card naming the one thing to work on (sleep, walking and food first, workouts once those are on track), then Sleep (average, nights on goal, sleep debt), Walking (steps a day, days on goal, best day), Workouts (this week vs your weekly goal, streak), Food (calories on fully logged days, protein days, logging streak), how sleep shapes your next day, best/worst day, and week / month Trends charts
+- **Dark mode**: You → Display → Appearance (System, the default, Light or Dark). The widgets follow the same setting
 - **Widgets**: Vita Score (small, medium, lock-screen circular) and Today (small, medium, lock screen circular/rectangular/inline)
 
 ## Build
@@ -32,4 +33,5 @@ Server: `supabase start && supabase functions serve analyze-meal --env-file supa
 ### Launch arguments
 - `-demo` — seeds 30 days of sample meals, steps and sleep (useful in the Simulator, which has no Health data)
 - `-reset` — wipes stored data and shows onboarding again
+- `-appearance dark` / `light` — forces an appearance for this launch without changing the saved setting (screenshots)
 - `-nudgeTest` — sends a meal and a steps reminder within ~10 s to check notification actions

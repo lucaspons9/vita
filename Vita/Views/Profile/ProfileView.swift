@@ -5,6 +5,7 @@ struct ProfileView: View {
     @State private var confirmReset = false
     @State private var showPaywall = false
     @State private var editing: ActivityPreset?
+    @AppStorage(Appearance.key, store: AppGroup.defaults) private var appearance = Appearance.system
 
     var body: some View {
         @Bindable var state = state
@@ -107,6 +108,16 @@ struct ProfileView: View {
                     Text("Notifications")
                 } footer: {
                     Text("At most one a day: a short summary of your day, so you can fix anything that's off.")
+                }
+
+                Section {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(Appearance.allCases) { Text($0.title).tag($0) }
+                    }
+                } header: {
+                    Text("Display")
+                } footer: {
+                    Text("System follows your iPhone's Light or Dark setting. Widgets follow this too.")
                 }
 
                 Section {

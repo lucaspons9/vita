@@ -49,7 +49,7 @@ struct WorkoutLogSheet: View {
                             .font(.system(size: 14, weight: .semibold))
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)
-                            .foregroundStyle(minutes == d ? .white : Palette.ink)
+                            .foregroundStyle(minutes == d ? Palette.onInk : Palette.ink)
                             .background(Capsule().fill(minutes == d ? Palette.ink : Palette.card))
                     }
                     .buttonStyle(PressableStyle())

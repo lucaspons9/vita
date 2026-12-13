@@ -8,10 +8,10 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Palette.onInk)
             .frame(maxWidth: .infinity)
             .frame(height: 58)
-            .background(Capsule().fill(isEnabled ? Palette.ink : Color(white: 0.72)))
+            .background(Capsule().fill(isEnabled ? Palette.ink : Palette.disabled))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)
             .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in pressed }
@@ -70,14 +70,14 @@ struct OptionCard: View {
                     Circle().stroke(selected ? Palette.ink : Palette.stroke, lineWidth: 1.5)
                     if selected {
                         Circle().fill(Palette.ink)
-                        Circle().fill(.white).frame(width: 8, height: 8)
+                        Circle().fill(Palette.onInk).frame(width: 8, height: 8)
                     }
                 }
                 .frame(width: 24, height: 24)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, subtitle == nil ? 14 : 16)
-            .background(RoundedRectangle(cornerRadius: 18).fill(.white))
+            .background(RoundedRectangle(cornerRadius: 18).fill(Palette.surface))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(selected ? Palette.ink : Palette.stroke, lineWidth: selected ? 1.5 : 1))
         }
         .buttonStyle(PressableStyle())
@@ -93,7 +93,7 @@ struct Card<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 22).fill(.white))
+            .background(RoundedRectangle(cornerRadius: 22).fill(Palette.surface))
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(Palette.stroke, lineWidth: 1))
     }
 }
@@ -116,7 +116,7 @@ struct SegmentedToggle<T: Hashable>: View {
                         .frame(height: 36)
                         .background {
                             if selection == value {
-                                Capsule().fill(.white)
+                                Capsule().fill(Palette.segment)
                                     .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
                                     .matchedGeometryEffect(id: "seg", in: ns)
                             }
@@ -229,6 +229,6 @@ struct MetricTile: View {
 struct StatusBarShield: View {
     var body: some View {
         Color.clear.frame(height: 0)
-            .background(Color.white.opacity(0.96), ignoresSafeAreaEdges: .top)
+            .background(Palette.background.opacity(0.96), ignoresSafeAreaEdges: .top)
     }
 }

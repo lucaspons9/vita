@@ -43,7 +43,7 @@ struct AddMenuButton: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Palette.onInk)
                 .frame(width: 66, height: 66)
                 .background(Circle().fill(Palette.ink))
                 .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
@@ -103,16 +103,16 @@ struct AddChooserSheet: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(260)])
         .presentationDragIndicator(.visible)
-        .presentationBackground(.white)
+        .presentationBackground(Palette.background)
     }
 }
 
 extension View {
     func workoutSheetStyle() -> some View {
-        presentationDetents([.fraction(0.9), .large]).presentationDragIndicator(.visible).presentationBackground(.white)
+        presentationDetents([.fraction(0.9), .large]).presentationDragIndicator(.visible).presentationBackground(Palette.background)
     }
 
     func sleepSheetStyle() -> some View {
-        presentationDetents([.fraction(0.6)]).presentationBackground(.white)
+        presentationDetents([.fraction(0.6)]).presentationBackground(Palette.background)
     }
 }

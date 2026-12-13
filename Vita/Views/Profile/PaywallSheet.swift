@@ -30,7 +30,7 @@ struct PaywallSheet: View {
                     Button {
                         Task { if await state.pro.purchase() { await state.refreshAIStatus(); dismiss() } }
                     } label: {
-                        if state.pro.purchasing { ProgressView().tint(.white) } else { Text("Subscribe") }
+                        if state.pro.purchasing { ProgressView().tint(Palette.onInk) } else { Text("Subscribe") }
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(state.pro.product == nil || state.pro.purchasing)
@@ -53,7 +53,7 @@ struct PaywallSheet: View {
                     if showKey {
                         SecureField("sk-...", text: $key)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .padding(12).background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+                            .padding(12).background(RoundedRectangle(cornerRadius: 12).fill(Palette.surface))
                         Button("Save key") { state.openAIKey = key.trimmingCharacters(in: .whitespaces); dismiss() }
                             .font(.system(size: 15, weight: .semibold))
                             .disabled(!key.hasPrefix("sk-"))

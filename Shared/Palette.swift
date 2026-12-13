@@ -1,17 +1,115 @@
 import SwiftUI
+import UIKit
+import WidgetKit
 
+/// Vita's colours. Each one has a light and a dark value and follows the colour scheme it's drawn in
+/// (the system's, or the one picked in You → Appearance), in the app and in the widgets.
 enum Palette {
-    static let ink = Color(red: 0.11, green: 0.11, blue: 0.14)
-    static let secondary = Color(red: 0.54, green: 0.54, blue: 0.58)
-    static let card = Color(red: 0.97, green: 0.97, blue: 0.99)
-    static let stroke = Color(red: 0.90, green: 0.90, blue: 0.93)
-    static let track = Color(red: 0.92, green: 0.92, blue: 0.94)
-    static let food = Color(red: 1.00, green: 0.55, blue: 0.26)
-    static let steps = Color(red: 0.20, green: 0.78, blue: 0.45)
-    static let sleep = Color(red: 0.42, green: 0.40, blue: 0.95)
-    static let protein = Color(red: 0.93, green: 0.38, blue: 0.42)
-    static let carbs = Color(red: 0.95, green: 0.68, blue: 0.25)
-    static let fat = Color(red: 0.35, green: 0.56, blue: 0.95)
+    // Neutrals
+    /// Screen background.
+    static let background = dynamic(light: .white, dark: .black)
+    /// Cards, tiles and widgets.
+    static let surface = dynamic(light: .white, dark: gray(0.11))
+    static let inkUI = dynamicUI(light: rgb(0.11, 0.11, 0.14), dark: gray(0.96))
+    static let ink = Color(inkUI)
+    /// Text and icons drawn on an `ink` fill.
+    static let onInkUI = dynamicUI(light: .white, dark: gray(0.07))
+    static let onInk = Color(onInkUI)
+    static let secondary = dynamic(light: rgb(0.54, 0.54, 0.58), dark: rgb(0.60, 0.60, 0.64))
+    /// Soft fill for chips and icon circles.
+    static let card = dynamic(light: rgb(0.97, 0.97, 0.99), dark: gray(0.17))
+    static let stroke = dynamic(light: rgb(0.90, 0.90, 0.93), dark: gray(0.20))
+    static let track = dynamic(light: rgb(0.92, 0.92, 0.94), dark: gray(0.22))
+    /// Selected segment of a segmented control.
+    static let segment = dynamic(light: .white, dark: gray(0.36))
+    static let disabled = dynamic(light: gray(0.72), dark: gray(0.32))
+
+    // Accents (a touch lighter in dark mode, so they keep their contrast on black)
+    static let food = dynamic(light: rgb(1.00, 0.55, 0.26), dark: rgb(1.00, 0.60, 0.32))
+    static let steps = dynamic(light: rgb(0.20, 0.78, 0.45), dark: rgb(0.25, 0.82, 0.50))
+    static let sleep = dynamic(light: rgb(0.42, 0.40, 0.95), dark: rgb(0.53, 0.51, 1.00))
+    static let protein = dynamic(light: rgb(0.93, 0.38, 0.42), dark: rgb(0.96, 0.45, 0.49))
+    static let carbs = dynamic(light: rgb(0.95, 0.68, 0.25), dark: rgb(0.97, 0.72, 0.32))
+    static let fat = dynamic(light: rgb(0.35, 0.56, 0.95), dark: rgb(0.45, 0.64, 1.00))
+
+    private static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor {
+        UIColor(red: r, green: g, blue: b, alpha: 1)
+    }
+
+    private static func gray(_ w: CGFloat) -> UIColor { UIColor(white: w, alpha: 1) }
+
+    private static func dynamicUI(light: UIColor, dark: UIColor) -> UIColor {
+        UIColor { $0.userInterfaceStyle == .dark ? dark : light }
+    }
+
+    private static func dynamic(light: UIColor, dark: UIColor) -> Color {
+        Color(dynamicUI(light: light, dark: dark))
+    }
+}
+
+/// Light, dark, or whatever the iPhone is set to (the default). Stored in the App Group so the widgets follow it too.
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    static let key = "appearance"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
+    var uiStyle: UIUserInterfaceStyle {
+        switch self {
+        case .system: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
+    /// `-appearance dark` (or `light`) at launch overrides the saved choice without changing it (screenshots).
+    static var launchOverride: Appearance? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-appearance"), i + 1 < args.count else { return nil }
+        return Appearance(rawValue: args[i + 1])
+    }
+
+    static var saved: Appearance {
+        AppGroup.defaults.string(forKey: key).flatMap(Appearance.init) ?? .system
+    }
+}
+
+extension View {
+    /// Widget background and colour scheme, following You → Appearance.
+    func vitaWidgetStyle() -> some View {
+        modifier(WidgetAppearance(appearance: Appearance.saved))
+    }
+}
+
+private struct WidgetAppearance: ViewModifier {
+    var appearance: Appearance
+    @Environment(\.colorScheme) private var system
+
+    func body(content: Content) -> some View {
+        let scheme = appearance.colorScheme ?? system
+        content
+            .environment(\.colorScheme, scheme)
+            .containerBackground(for: .widget) {
+                Palette.surface.environment(\.colorScheme, scheme)
+            }
+    }
 }
 
 struct RingView: View {
