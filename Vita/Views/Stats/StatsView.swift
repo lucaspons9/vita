@@ -5,6 +5,8 @@ import SwiftUI
 struct StatsView: View {
     @Environment(AppState.self) private var state
     @State private var unit: Insights.PeriodUnit = .week
+    @State private var calendarSelection: Date?
+    @State private var detailDay: Date?
 
     var body: some View {
         let days = state.daySummaries()
@@ -20,6 +22,17 @@ struct StatsView: View {
 
                     if hasData {
                         SegmentedToggle(options: [(Insights.PeriodUnit.week, "Weeks"), (.month, "Months")], selection: $unit)
+                        if unit == .month {
+                            // The month at a glance: tap a day to see everything logged on it.
+                            let marks = state.dayMarks(days)
+                            MonthCalendarView(selection: $calendarSelection,
+                                              marksFor: { marks[Calendar.vita.startOfDay(for: $0)] },
+                                              earliest: days.first?.date ?? now,
+                                              onSelectDay: { detailDay = $0 })
+                            if let bw = Insights.bestAndWorst(days, goals: goals, today: now) {
+                                BestWorstCard(best: bw.best, worst: bw.worst, marks: marks) { detailDay = $0 }
+                            }
+                        }
                         ForEach(TrendArea.allCases) { area in
                             NavigationLink { AreaHistoryView(area: area) } label: {
                                 TrendCard(area: area, periods: periods, unit: unit, goals: goals)
@@ -40,6 +53,7 @@ struct StatsView: View {
             .background(Palette.background)
             .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield() }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: Binding(get: { detailDay.map(HistoryDay.init) }, set: { detailDay = $0?.date })) { DayDetailView(day: $0.date) }
         }
     }
 }

@@ -194,6 +194,50 @@ struct MarkDot: View {
     }
 }
 
+/// This month's best and worst day, with their three marks. Tap one to open that day.
+struct BestWorstCard: View {
+    var best: Insights.DayHighlight
+    var worst: Insights.DayHighlight
+    var marks: [Date: Insights.DayMarks]
+    var onTap: (Date) -> Void
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                row(label: "Best day", best)
+                Divider().overlay(Palette.stroke)
+                row(label: "Worst day", worst)
+            }
+        }
+    }
+
+    private func row(label: String, _ h: Insights.DayHighlight) -> some View {
+        let m = marks[Calendar.vita.startOfDay(for: h.day.date)]
+        return Button { onTap(h.day.date) } label: {
+            HStack(spacing: 12) {
+                VStack(spacing: 4) {
+                    MarkDot(mark: m?.sleep, color: Palette.sleep, size: 8)
+                    MarkDot(mark: m?.move, color: Palette.steps, size: 8)
+                    MarkDot(mark: m?.food, color: Palette.food, size: 8)
+                }
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Palette.card))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(label) · \(h.day.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text(h.reason).font(.system(size: 13)).foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.secondary)
+            }
+            .foregroundStyle(Palette.ink)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
+
 extension Insights.Mark {
     var spoken: String {
         switch self {

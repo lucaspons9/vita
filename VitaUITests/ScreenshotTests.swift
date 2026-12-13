@@ -59,10 +59,14 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
         shot("dark-home")
-        app.swipeUp()
-        shot("dark-home-2")
         tab("Trends")
         shot("dark-trends")
+        let months = app.buttons["Months"].firstMatch
+        if months.waitForExistence(timeout: 3) {
+            months.tap()
+            shot("dark-trends-months")
+            app.buttons["Weeks"].firstMatch.tap()
+        }
         tab("You")
         shot("dark-you")
         app.swipeUp()
@@ -115,10 +119,6 @@ final class ScreenshotTests: XCTestCase {
             if normal.waitForExistence(timeout: 3) { normal.tap() } else { app.swipeDown() }
             sleep(1)
         }
-        app.swipeUp()
-        shot("home-2")
-        app.swipeUp()
-        shot("home-3")
 
         tab("Trends")
         shot("trends-weeks")
@@ -131,6 +131,9 @@ final class ScreenshotTests: XCTestCase {
         if months.waitForExistence(timeout: 3) {
             months.tap()
             shot("trends-months")
+            app.swipeUp()
+            shot("trends-months-2")
+            app.swipeDown(); app.swipeDown()
             app.buttons["Weeks"].firstMatch.tap()
         }
         let sleepTrend = app.buttons["trend-sleep"]
