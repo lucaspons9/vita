@@ -68,7 +68,14 @@ struct PaywallSheet: View {
                 Button("Not now") { dismiss() }
             }
             .font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.secondary)
-            Text("Renews monthly until cancelled in Settings.").font(.system(size: 12)).foregroundStyle(Palette.secondary)
+            HStack(spacing: 4) {
+                Text("Renews monthly until cancelled in Settings.")
+                Link("Terms", destination: Links.terms).underline()
+                Text("·")
+                Link("Privacy", destination: Links.privacy).underline()
+            }
+            .font(.system(size: 12)).foregroundStyle(Palette.secondary)
+            .lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 22).padding(.bottom, 8)

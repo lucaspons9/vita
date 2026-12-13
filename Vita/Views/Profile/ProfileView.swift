@@ -148,6 +148,8 @@ struct ProfileView: View {
                     } else {
                         Button("Connect Apple Health") { Task { await state.connectHealth() } }
                     }
+                    Link("Privacy policy", destination: Links.privacy)
+                    Link("Terms of use", destination: Links.terms)
                     Button("Start over", role: .destructive) { confirmReset = true }
                 } header: {
                     Text("Data")
