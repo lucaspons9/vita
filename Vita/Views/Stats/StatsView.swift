@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// Trends: each area week by week (or month by month), against your goal and your usual.
+/// Stats: each area week by week (or month by month), against your goal and your usual.
 struct StatsView: View {
     @Environment(AppState.self) private var state
     @State private var unit: Insights.PeriodUnit = .week
@@ -16,7 +16,7 @@ struct StatsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Trends").font(.system(size: 34, weight: .bold)).padding(.top, 12)
+                    Text("Stats").font(.system(size: 34, weight: .bold)).padding(.top, 12)
 
                     if hasData {
                         SegmentedToggle(options: [(Insights.PeriodUnit.week, "Weeks"), (.month, "Months")], selection: $unit)
