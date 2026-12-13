@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["main", "claude/**"]
-    paths-ignore: ["screenshots/**", "**.md"]
+    paths-ignore: ["screenshots/**", "store-screenshots/**", "docs/**", "**.md"]
 
 permissions:
   contents: write
