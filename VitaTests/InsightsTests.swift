@@ -187,4 +187,35 @@ final class InsightsTests: XCTestCase {
         XCTAssertEqual(w.workoutMinutes, 30)
         XCTAssertEqual(w.sleepAverage ?? 0, 7, accuracy: 0.01)
     }
+
+    func testWeeklyPeriods() {
+        // Today is Wednesday 14 Oct: this week is Mon 12 – today, last week Mon 5 – Sun 11.
+        let days = [summary(9, sleep: 8, workout: 60, kcal: 2000, meals: 3, steps: 9000),   // Mon 5
+                    summary(4, sleep: 6, workout: 30, kcal: 2600, meals: 3, steps: 4000),   // Sat 10
+                    summary(2, sleep: 7, kcal: 1950, meals: 2, steps: 8000),                // Mon 12
+                    summary(0, sleep: 8, workout: 45, kcal: 500, meals: 1, steps: 1000)]    // today
+        let p = Insights.periods(days, unit: .week, count: 2, goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(p.count, 2)
+        XCTAssertEqual(p[0].start, day(9))
+        XCTAssertFalse(p[0].isCurrent)
+        XCTAssertEqual(p[0].sleepAverage ?? 0, 7, accuracy: 0.01)
+        XCTAssertEqual(p[0].nightsOnGoal, 1)
+        XCTAssertEqual(p[0].workoutMinutesPerWeek, 90)
+        XCTAssertEqual(p[0].foodDays, 2)
+        XCTAssertEqual(p[0].foodDaysOnTarget, 1)
+        XCTAssertTrue(p[1].isCurrent)
+        // Today's steps and food don't count yet; last night does.
+        XCTAssertEqual(p[1].stepsAverage ?? 0, 8000, accuracy: 0.1)
+        XCTAssertEqual(p[1].nights, 2)
+        XCTAssertEqual(p[1].foodDays, 1)
+        XCTAssertEqual(p[1].workoutMinutes, 45)
+        XCTAssertEqual(Insights.usual(p, { $0.sleepAverage }) ?? 0, 7, accuracy: 0.01)
+    }
+
+    func testMonthlyWorkoutsScaleToAWeek() {
+        let days = [summary(20, workout: 310)] // 24 September
+        let p = Insights.periods(days, unit: .month, count: 2, goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(p[0].workoutMinutes, 310)
+        XCTAssertEqual(p[0].workoutMinutesPerWeek, 72) // 310 / 30 days * 7
+    }
 }

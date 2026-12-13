@@ -259,7 +259,7 @@ private struct WeekCard: View {
 
                 // Same columns as the lanes below, so each date sits right over its day.
                 HStack(spacing: 8) {
-                    Color.clear.frame(width: 40, height: 1)
+                    Color.clear.frame(width: 18, height: 1)
                     HStack(spacing: 4) {
                     ForEach(Array(days.enumerated()), id: \.element) { index, day in
                         let isToday = cal.isDate(day, inSameDayAs: today)
@@ -317,10 +317,10 @@ private struct WeekCard: View {
         let cal = Calendar.vita
         let t = p.tally(tally)
         return HStack(spacing: 8) {
-            Text(p.title)
-                .font(.system(size: 12, weight: .bold))
+            Image(systemName: p.symbol)
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(p.color)
-                .frame(width: 40, alignment: .leading)
+                .frame(width: 18)
             HStack(spacing: 4) {
                 ForEach(days, id: \.self) { day in
                     let future = cal.startOfDay(for: day) > today

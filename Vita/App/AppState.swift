@@ -114,15 +114,19 @@ final class AppState {
     var carbsToday: Int { todayMeals.reduce(0) { $0 + $1.carbs } }
     var fatToday: Int { todayMeals.reduce(0) { $0 + $1.fat } }
     var stepsToday: Int { Int(stepsHistory.last.map { Calendar.current.isDateInToday($0.date) ? $0.value : 0 } ?? 0) }
-    /// Last 30 nights: what you entered by hand, otherwise what Health measured, otherwise your usual night.
+    /// Days of history kept for Trends (about six months).
+    static let historyDays = 182
+
+    /// Recent nights: what you entered by hand, otherwise what Health measured, otherwise your usual night.
     var sleepHistory: [DayStat] {
         let manual = Dictionary(sleepLogs.map { ($0.day, $0.hours) }, uniquingKeysWith: { $1 })
         let cal = Calendar.current
         let today = cal.startOfDay(for: .now)
         let usual = usualSleepHours
-        return (0..<30).reversed().compactMap { offset in
+        let measuredByDay = Dictionary(healthSleep.map { (cal.startOfDay(for: $0.date), $0.value) }, uniquingKeysWith: { $1 })
+        return (0..<Self.historyDays).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            let measured = healthSleep.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
+            let measured = measuredByDay[day] ?? 0
             let value = manual[Self.dayKey(day)] ?? (measured > 0 ? measured : (assumesSleep(on: day) ? usual : 0))
             return DayStat(date: day, value: value)
         }
@@ -398,9 +402,9 @@ final class AppState {
 
     func refreshHealth() async {
         if !isDemo, healthConnected {
-            async let steps = health.dailySteps(days: 30)
-            async let sleep = health.dailySleep(days: 30)
-            async let workouts = health.workouts(days: 30)
+            async let steps = health.dailySteps(days: Self.historyDays)
+            async let sleep = health.dailySleep(days: Self.historyDays)
+            async let workouts = health.workouts(days: Self.historyDays)
             stepsHistory = await steps
             healthSleep = await sleep
             healthWorkouts = await workouts
@@ -678,6 +682,8 @@ final class AppState {
 
     private static let demoRoughDays: Set<Int> = [4, 11, 18, 23]
 
+    private static let demoDays = 120
+
     private func seedDemo() {
         hasOnboarded = true
         sleepLogs = []
@@ -686,7 +692,7 @@ final class AppState {
         let today = cal.startOfDay(for: .now)
         var rng = SeededGenerator(seed: 42)
         var demoMeals: [Meal] = []
-        for offset in (1..<30).reversed() {
+        for offset in (1..<Self.demoDays).reversed() {
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { continue }
             for (type, minutes) in [(MealType.breakfast, profile.breakfastMinutes), (.lunch, profile.lunchMinutes), (.dinner, profile.dinnerMinutes)] {
                 let overate = offset == 11 && type == .dinner ? 2.2 : 1
@@ -736,15 +742,18 @@ final class AppState {
 
         let dayFraction = min(max(Double(now - profile.wakeMinutes) / Double(16 * 60), 0.05), 1)
         // Today runs behind on steps so the move nudge can be seen in the afternoon.
-        stepsHistory = (0..<30).reversed().compactMap { offset in
+        stepsHistory = (0..<Self.demoDays).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            // A few rough days so the calendar and best/worst insights have something to show.
-            let full = Self.demoRoughDays.contains(offset) ? Double.random(in: 1800...3200, using: &rng) : Double.random(in: 4500...11500, using: &rng)
+            // A few rough days so the calendar and best/worst insights have something to show,
+            // and a slow wave over the weeks so Trends has a shape.
+            let wave = 1 + 0.18 * sin(Double(offset) / 9)
+            let full = Self.demoRoughDays.contains(offset) ? Double.random(in: 1800...3200, using: &rng) : Double.random(in: 4500...11500, using: &rng) * wave
             return DayStat(date: day, value: offset == 0 ? (full * dayFraction * 0.3).rounded() : full.rounded())
         }
-        healthSleep = (0..<30).reversed().compactMap { offset in
+        healthSleep = (0..<Self.demoDays).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            let hours = Self.demoRoughDays.contains(offset) ? Double.random(in: 4.6...5.4, using: &rng) : Double.random(in: 5.8...8.4, using: &rng)
+            let wave = 0.5 * sin(Double(offset) / 11)
+            let hours = Self.demoRoughDays.contains(offset) ? Double.random(in: 4.6...5.4, using: &rng) : Double.random(in: 5.8...8.4, using: &rng) + wave
             return DayStat(date: day, value: offset == 0 ? 6.3 : hours)
         }
         workoutLogs = []
@@ -752,9 +761,10 @@ final class AppState {
                            ActivityPreset(kind: .gym, minutes: 30, name: "Gym · 3–4 exercises")]
         // Gym done today, logged from the widget.
         if let gym = activityPresets.last { workoutLogs = [gym.workout(weightKg: profile.weightKg)] }
-        activitySince = cal.date(byAdding: .day, value: -30, to: today) ?? today
+        activitySince = cal.date(byAdding: .day, value: -Self.demoDays, to: today) ?? today
         let kinds: [WorkoutKind] = [.gym, .run, .racket, .cycling, .walk]
-        healthWorkouts = [28, 26, 24, 21, 19, 17, 14, 12, 10, 7, 5, 3].enumerated().compactMap { n, offset in
+        let older = Array(stride(from: 31, to: Self.demoDays, by: 3)).filter { $0 % 4 != 0 }
+        healthWorkouts = ([28, 26, 24, 21, 19, 17, 14, 12, 10, 7, 5, 3] + older).enumerated().compactMap { n, offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
             let minutes = [30, 45, 60][n % 3]
             let kind = kinds[n % kinds.count]

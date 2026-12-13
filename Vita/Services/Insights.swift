@@ -87,7 +87,7 @@ enum Insights {
                      calendar cal: Calendar = .vita) -> WeekTally {
         guard let interval = cal.dateInterval(of: .weekOfYear, for: date) else { return WeekTally() }
         let end = cal.startOfDay(for: today)
-        let week = days.filter { interval.contains($0.date) && cal.startOfDay(for: $0.date) <= end }
+        let week = days.filter { $0.date >= interval.start && $0.date < interval.end && cal.startOfDay(for: $0.date) <= end }
         var out = WeekTally()
         func count(_ mark: Mark, into t: inout Tally) {
             if mark == .met { t.met += 1 }
@@ -103,6 +103,73 @@ enum Insights {
         let nights = week.map(\.sleepHours).filter { $0 > 0 }
         out.sleepAverage = nights.isEmpty ? nil : nights.reduce(0, +) / Double(nights.count)
         return out
+    }
+
+    // MARK: Periods (Trends)
+
+    enum PeriodUnit: Hashable { case week, month }
+
+    /// One week (Monday–Sunday) or one calendar month, up to today.
+    struct Period: Equatable {
+        var start: Date
+        var isCurrent: Bool
+        /// Nights with sleep recorded, and their average.
+        var sleepAverage: Double?
+        var nights = 0
+        var nightsOnGoal = 0
+        /// Finished days with steps, and their average.
+        var stepsAverage: Double?
+        var walkDays = 0
+        var walkDaysOnGoal = 0
+        /// Workout minutes per week (a month is scaled to a 7-day week).
+        var workoutMinutesPerWeek = 0
+        var workoutMinutes = 0
+        /// Finished days with at least two meals, and their average calories.
+        var caloriesAverage: Double?
+        var foodDays = 0
+        var foodDaysOnTarget = 0
+    }
+
+    /// The last `count` weeks or months, oldest first; the current one is included and marked.
+    static func periods(_ days: [DaySummary], unit: PeriodUnit, count: Int, goals: InsightGoals, today: Date,
+                        calendar cal: Calendar = .vita) -> [Period] {
+        let component: Calendar.Component = unit == .week ? .weekOfYear : .month
+        let todayStart = cal.startOfDay(for: today)
+        guard let current = cal.dateInterval(of: component, for: today) else { return [] }
+        return (0..<count).reversed().compactMap { back -> Period? in
+            guard let start = cal.date(byAdding: component, value: -back, to: current.start),
+                  let interval = cal.dateInterval(of: component, for: start) else { return nil }
+            let inPeriod = days.filter { $0.date >= interval.start && $0.date < interval.end && cal.startOfDay(for: $0.date) <= todayStart }
+            let finished = inPeriod.filter { cal.startOfDay(for: $0.date) < todayStart }
+            var p = Period(start: interval.start, isCurrent: back == 0)
+
+            let nights = inPeriod.map(\.sleepHours).filter { $0 > 0 }
+            p.nights = nights.count
+            p.nightsOnGoal = nights.filter { $0 >= goals.sleepHours - 0.25 }.count
+            p.sleepAverage = nights.isEmpty ? nil : nights.reduce(0, +) / Double(nights.count)
+
+            let walks = finished.map(\.steps).filter { $0 > 0 }
+            p.walkDays = walks.count
+            p.walkDaysOnGoal = walks.filter { Double($0) >= Double(goals.steps) * 0.95 }.count
+            p.stepsAverage = walks.isEmpty ? nil : Double(walks.reduce(0, +)) / Double(walks.count)
+
+            p.workoutMinutes = inPeriod.reduce(0) { $0 + $1.workoutMinutes }
+            let length = unit == .week ? 7.0 : Double(cal.range(of: .day, in: .month, for: interval.start)?.count ?? 30)
+            p.workoutMinutesPerWeek = unit == .week ? p.workoutMinutes : Int((Double(p.workoutMinutes) / length * 7).rounded())
+
+            let eaten = finished.filter { $0.mealCount >= 2 }
+            p.foodDays = eaten.count
+            let goal = Double(goals.calories)
+            p.foodDaysOnTarget = eaten.filter { goal > 0 && abs(Double($0.calories) - goal) <= goal * 0.1 }.count
+            p.caloriesAverage = eaten.isEmpty ? nil : Double(eaten.reduce(0) { $0 + $1.calories }) / Double(eaten.count)
+            return p
+        }
+    }
+
+    /// Mean of the earlier periods that have a value: "your usual".
+    static func usual(_ periods: [Period], _ value: (Period) -> Double?) -> Double? {
+        let past = periods.filter { !$0.isCurrent }.compactMap(value)
+        return past.isEmpty ? nil : past.reduce(0, +) / Double(past.count)
     }
 
     // MARK: Windows
@@ -317,7 +384,7 @@ enum Insights {
     static func workoutWeeks(_ days: [DaySummary], goal: Int, today: Date, since: Date? = nil, calendar cal: Calendar = .vita) -> WorkoutWeeks {
         func minutes(inWeekOf date: Date) -> Int? {
             guard let week = cal.dateInterval(of: .weekOfYear, for: date) else { return nil }
-            return days.filter { week.contains($0.date) }.reduce(0) { $0 + $1.workoutMinutes }
+            return days.filter { $0.date >= week.start && $0.date < week.end }.reduce(0) { $0 + $1.workoutMinutes }
         }
         let thisWeek = minutes(inWeekOf: today) ?? 0
         let lastWeekDate = cal.date(byAdding: .weekOfYear, value: -1, to: today) ?? today

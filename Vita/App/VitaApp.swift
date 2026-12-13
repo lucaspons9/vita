@@ -103,7 +103,7 @@ struct MainView: View {
         if #available(iOS 26, *) {
             TabView(selection: selection) {
                 Tab("Home", systemImage: "house.fill", value: MainTab.home) { TodayView() }
-                Tab("Stats", systemImage: "chart.bar.fill", value: MainTab.stats) { StatsView() }
+                Tab("Trends", systemImage: "chart.xyaxis.line", value: MainTab.stats) { StatsView() }
                 Tab("You", systemImage: "person.fill", value: MainTab.you) { ProfileView() }
                 // The separate round slot on the right of the glass tab bar, used as "+".
                 Tab(value: MainTab.add, role: .search) { Color.white } label: {
@@ -116,7 +116,7 @@ struct MainView: View {
                     .tabItem { Label("Home", systemImage: "house.fill") }
                     .tag(MainTab.home)
                 StatsView()
-                    .tabItem { Label("Stats", systemImage: "chart.bar.fill") }
+                    .tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }
                     .tag(MainTab.stats)
                 ProfileView()
                     .tabItem { Label("You", systemImage: "person.fill") }

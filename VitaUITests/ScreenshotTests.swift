@@ -69,21 +69,23 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp()
         shot("home-3")
 
-        tab("Stats")
-        shot("stats-1")
-        for i in 2...4 {
-            app.swipeUp()
-            shot("stats-\(i)")
+        tab("Trends")
+        shot("trends-weeks")
+        app.swipeUp()
+        shot("trends-weeks-2")
+        app.swipeUp()
+        shot("trends-weeks-3")
+        app.swipeDown(); app.swipeDown()
+        let months = app.buttons["Months"].firstMatch
+        if months.waitForExistence(timeout: 3) {
+            months.tap()
+            shot("trends-months")
+            app.buttons["Weeks"].firstMatch.tap()
         }
-
-        let trends = app.buttons["trendsRow"]
-        if trends.waitForExistence(timeout: 3) {
-            trends.tap()
-            shot("trends-week")
-            app.swipeUp()
-            shot("trends-week-2")
-            app.swipeUp()
-            shot("trends-week-3")
+        let sleep = app.buttons["trend-sleep"]
+        if sleep.waitForExistence(timeout: 3) {
+            sleep.tap()
+            shot("trends-sleep-history")
             app.navigationBars.buttons.firstMatch.tap()
         }
 
