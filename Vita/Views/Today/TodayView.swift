@@ -377,9 +377,6 @@ private struct LaneSegment: View {
         }
         .frame(height: 10)
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .bottom) {
-            if selected { Capsule().fill(Palette.ink).frame(width: 10, height: 2).offset(y: 6) }
-        }
     }
 }
 
@@ -426,7 +423,7 @@ private struct DayCard: View {
         let steps = Int(state.stepsHistory.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value ?? 0)
         let minutes = state.workoutMinutes(on: day)
         return row(.move, value: "\(steps.formatted()) steps",
-                   detail: "of \(state.plan.steps.formatted())" + (minutes > 0 ? " · \(minutes) min workout" : "")) {
+                   detail: "of \(state.plan.steps.formatted())" + (minutes > 0 ? " · \(minutes) min" : "")) {
             if presets.isEmpty {
                 pill("Log workout", color: Palette.steps, action: onWorkout)
             } else {
