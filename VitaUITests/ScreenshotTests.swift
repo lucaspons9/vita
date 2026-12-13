@@ -59,7 +59,7 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
         shot("dark-home")
-        tab("Trends")
+        tab("Stats")
         shot("dark-trends")
         let months = app.buttons["Months"].firstMatch
         if months.waitForExistence(timeout: 3) {
@@ -120,7 +120,7 @@ final class ScreenshotTests: XCTestCase {
             sleep(1)
         }
 
-        tab("Trends")
+        tab("Stats")
         shot("trends-weeks")
         app.swipeUp()
         shot("trends-weeks-2")
