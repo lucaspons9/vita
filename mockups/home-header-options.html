@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home header options</title>
+<style>
+:root{--page:#f1f1f4;--bg:#fff;--sf:#fff;--ink:#1c1c24;--on:#fff;--sec:#8a8a94;--card:#f7f7fc;--st:#e6e6ed;--tr:#ebebf0;--food:#ff8c42;--steps:#33c773;--sleep:#6b66f2}
+.dark{--page:#1b1b1e;--bg:#000;--sf:#1c1c1c;--ink:#f5f5f5;--on:#121212;--sec:#9999a3;--card:#2b2b2b;--st:#333;--tr:#383838;--food:#ff9952;--steps:#40d180;--sleep:#8782ff}
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;padding:28px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}button:disabled{cursor:default}
+button:focus-visible{outline:2px solid var(--sleep);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}
+h1{font-size:24px}.top button{background:var(--sf);border:1px solid var(--st);border-radius:99px;padding:9px 16px;font-weight:600;font-size:14px;white-space:nowrap}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:36px 24px}
+section{max-width:390px;width:100%;justify-self:center}
+h2{font-size:19px;margin-bottom:4px}.note{font-size:14px;line-height:1.4;color:var(--sec);min-height:60px;margin-bottom:12px}
+.cap{font-size:13px;font-weight:600;color:var(--sec);margin:16px 0 8px}
+.ph{background:var(--bg);border:1px solid var(--st);border-radius:38px;height:575px;overflow:hidden;padding:0 18px}
+.sb{display:flex;justify-content:space-between;font-size:15px;font-weight:600;padding:17px 14px 14px}
+.sb i{width:24px;height:12px;border-radius:4px;background:var(--ink);align-self:center}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hd{padding:8px 0 14px;min-height:82px}.eye{font-size:15px;font-weight:500;color:var(--sec);margin-bottom:1px}
+.ttl{font-size:33px;font-weight:700;letter-spacing:-.6px;line-height:1.2;white-space:nowrap}
+.busy{display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;padding:9px 13px;border-radius:99px;background:var(--card);white-space:nowrap}
+.ic{width:38px;height:38px;border-radius:50%;background:var(--card);display:grid;place-items:center;flex:none}
+.on{background:var(--sleep);color:#fff}.ic:disabled,.ar:disabled{opacity:.3}
+.bt{display:flex;gap:8px}.cd{border:1px solid var(--st);background:var(--sf);border-radius:24px;padding:14px}
+.ar{width:30px;height:30px;display:grid;place-items:center}.rg{font-size:15px;font-weight:600}
+.wk{display:grid;grid-template-columns:18px repeat(7,1fr);gap:9px 4px;align-items:center}
+.d{text-align:center;font-size:11px;font-weight:600;color:var(--sec)}
+.d b{display:grid;place-items:center;width:32px;height:32px;margin:5px auto 2px;border:1px solid var(--st);border-radius:50%;font:600 14px ui-rounded,-apple-system,sans-serif;color:var(--ink)}
+.d.s b{background:var(--ink);color:var(--on);border-color:var(--ink)}.d.t:not(.s) b{border:1.5px solid var(--ink)}
+.sg{height:10px;border-radius:5px;background:currentColor}.sg.m{opacity:.22}.sg.p{background:none;border:1.5px dashed currentColor}
+.tl{display:flex;gap:14px;font-size:12.5px;font-weight:600;margin-top:13px;white-space:nowrap}
+.dy{margin:18px 0 12px;min-height:30px}.dy strong{font-size:20px}.lk{color:var(--sleep);font-size:14px;font-weight:600;white-space:nowrap}
+.gap{height:14px}.v{display:flex;gap:10px;align-items:center}.v b{font:700 17px ui-rounded,-apple-system,sans-serif}.v small{display:block;font-size:12.5px;color:var(--sec);margin-top:2px}
+.pl{display:flex;gap:8px;margin-top:9px}.pl span{flex:1;text-align:center;font-size:14px;font-weight:600;line-height:36px;border-radius:18px}
+.sep{border-top:1px solid var(--st);margin:12px 0}.lt{font-size:13px;font-weight:500;color:var(--sleep)}
+.bar{padding:4px 0 12px}.mid{text-align:center}.mid strong{font-size:17px;display:block;white-space:nowrap}.mid span{font-size:12.5px;color:var(--sec);font-weight:500}
+svg{display:block}
+@media(max-width:430px){body{padding:20px 8px}.ph{padding:0 12px}.cd{padding:12px}.d b{width:30px;height:30px}.wk{grid-template-columns:16px repeat(7,minmax(0,1fr))}}
+</style></head><body>
+<div class="top"><h1>Home header options</h1><button id="mode">Dark mode</button></div><main id="m"></main>
+<script>
+const svg=(p,s=16,w=2.2)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I={moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.500 10.500z"/>',l:'<path d="M15 5l-7 7 7 7"/>',r:'<path d="M9 5l7 7-7 7"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+walk:'<circle cx="13" cy="4" r="1.500"/><path d="M12 9l-1 6 4 3 1 4M11 15l-3 7M12 9l-4 2-1 3M12 9l3 3 3 1"/>',food:'<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-3 7-3 10h3"/>'};
+const T=new Date(2026,11,13),F=(d,o)=>d.toLocaleDateString('en-US',o);
+const O=[['now','Today’s app','The title and date are fixed: go back a week and it still says “This week”.'],
+['a','A. Title follows','Same layout. The title and date change with the week and day you pick. Busy week hides on past weeks.'],
+['b','B. Title is the navigator','The arrows and date range move up beside the title, so the card loses its top row and everything sits higher.'],
+['c','C. Day first','The title is the day you’re looking at. The separate “Today” heading below the card goes away.'],
+['d','D. Compact bar','A small centred bar with the arrows around it. Takes the least space and can stay pinned while scrolling.']];
+const W=[['mgmmmmm','ggmgggg','ggmgggp',135,'7h'],['ggmgmgg','gmggmgm','mgggmgg',120,'7h 24m'],['mmgmggm','ggggmmg','ggmmggg',165,'6h 50m'],['gmmgggm','mggmggg','gmgggmg',90,'7h 10m']];
+const day=(w,i)=>new Date(2026,11,7+7*w+i);
+function html(k,s){
+ const d=day(s.w,s.i),now=s.w==0,today=now&&s.i==6,a=day(s.w,0),b=day(s.w,6),x=W[-s.w];
+ const rg=F(a,{month:'short',day:'numeric'})+' – '+(a.getMonth()==b.getMonth()?b.getDate():F(b,{month:'short',day:'numeric'}));
+ const wt=now?'This week':s.w==-1?'Last week':-s.w+' weeks ago',full=F(d,{weekday:'long',month:'short',day:'numeric'});
+ const btn=(act,ic,lab,c='ic',dis)=>`<button class="${c}" data-a="${act}" aria-label="${lab}" ${dis?'disabled':''}>${svg(I[ic])}</button>`;
+ const L=c=>btn('prev','l','Previous week',c,s.w==-3),R=c=>btn('next','r','Next week',c,now);
+ const pill=`<button class="busy ${s.b?'on':''}" data-a="busy">${svg(I.moon,15)}Busy week</button>`,moon=btn('busy','moon','Busy week','ic '+(s.b?'on':''));
+ const lt=s.b&&now?'<div class="lt">Lighter goals, more sleep</div>':'',back='<button class="lk" data-a="today">Back to today</button>',list=btn('none','list','Everything logged that day');
+ const big=(e,t,r)=>`<div class="row hd"><div><div class="eye">${e}</div><div class="ttl">${t}</div>${lt}</div><div class="bt">${r}</div></div>`;
+ let h={now:()=>big('Sunday, Dec 13','This week',pill),a:()=>big(full,wt,now?pill:''),b:()=>big(rg,wt,(now?moon:'')+L('ic')+R('ic')),
+  c:()=>big(today?full:F(d,{month:'long',day:'numeric'}),today?'Today':F(d,{weekday:'long'}),(now?moon:'')+list),
+  d:()=>`<div class="row bar">${now?moon:'<span style="width:38px"></span>'}<div class="row">${L('ar')}<div class="mid" style="min-width:118px"><strong>${wt}</strong><span>${rg}</span></div>${R('ar')}</div>${list}</div>`}[k]();
+ const nav=k=='b'||k=='d'?'':`<div class="row" style="margin-bottom:10px">${L('ar')}<span class="rg">${rg}</span>${R('ar')}</div>`;
+ const lane=(n,c,ic)=>`<span style="color:var(--${c})">${svg(I[ic],15,2.6)}</span>`+[...x[n]].map(q=>`<div class="sg ${q}" style="color:var(--${c})"></div>`).join('');
+ const card=`<div class="cd">${nav}<div class="wk"><span></span>${[...'MTWTFSS'].map((l,i)=>`<button class="d ${i==s.i?'s':''} ${now&&i==6?'t':''}" data-a="d${i}">${l}<b>${day(s.w,i).getDate()}</b></button>`).join('')}${lane(0,'sleep','moon')}${lane(1,'steps','walk')}${lane(2,'food','food')}</div><div class="tl"><span>Workouts ${x[3]} of ${s.b?90:150} min</span><span>Sleep avg ${x[4]}</span></div></div>`;
+ const dr=k=='c'?(today?'<div class="gap"></div>':`<div class="row dy" style="margin:10px 0"><span></span>${back}</div>`):`<div class="row dy"><strong>${today?'Today':full}</strong><div class="row">${today?'':back}${k=='d'?'':list.replace('class="ic"','class="ic" style="width:30px;height:30px"')}</div></div>`;
+ const g=x[0][s.i]=='g',m=x[1][s.i]=='g';
+ const v=(c,ic,t,u,p)=>`<div class="v"><div class="ic" style="width:32px;height:32px;color:var(--${c});background:color-mix(in srgb,var(--${c}) 13%,transparent)">${svg(I[ic])}</div><div><b>${t}</b><small>${u}</small></div></div><div class="pl">${p.map(q=>`<span style="color:var(--${c});background:color-mix(in srgb,var(--${c}) 13%,transparent)">${q}</span>`).join('')}</div>`;
+ return `<div class="sb"><span>9:41</span><i></i></div>${h}${card}${dr}<div class="cd">${v('sleep','moon',g?'8h 05m':'6h 18m',(today?'Last night':'Night before')+' · Apple Health',['−30 min','+30 min'])}<div class="sep"></div>${v('steps','walk',(m?'7,840':'4,310')+' steps','of 7,000',['Run 7 km','Gym'])}</div>`}
+O.forEach(([k,t,n])=>{const e=document.createElement('section');e.innerHTML=`<h2>${t}</h2><p class="note">${n}</p>`;
+ [['This week',0],['After tapping back a week',-1]].forEach(([c,w])=>{const p=document.createElement('div'),s={w,i:6,b:false};p.className='ph';const cap=document.createElement('div');cap.className='cap';cap.textContent=c;
+  const draw=()=>p.innerHTML=html(k,s);draw();
+  p.onclick=q=>{const a=q.target.closest('[data-a]')?.dataset.a;if(!a)return;if(a=='prev'){s.w=Math.max(-3,s.w-1);s.i=6}if(a=='next'){s.w=Math.min(0,s.w+1);s.i=6}if(a=='today'){s.w=0;s.i=6}if(a=='busy')s.b=!s.b;if(a[0]=='d')s.i=+a[1];draw()};e.append(cap,p)});m.append(e)});
+mode.onclick=()=>{mode.textContent=document.documentElement.classList.toggle('dark')?'Light mode':'Dark mode'};
+if(location.hash=='#dark')mode.click();
+</script></body></html>
