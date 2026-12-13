@@ -58,6 +58,12 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
         shot("home")
+        let thursday = app.buttons["day-3"]
+        if thursday.waitForExistence(timeout: 3) {
+            thursday.tap()
+            shot("home-day")
+            app.buttons["Back to today"].firstMatch.tap()
+        }
         app.swipeUp()
         shot("home-2")
         app.swipeUp()
