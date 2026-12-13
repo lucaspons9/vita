@@ -145,13 +145,15 @@ struct ProfileView: View {
                     } else {
                         Button("Connect Apple Health") { Task { await state.connectHealth() } }
                     }
+                    Toggle("AI estimates (OpenAI)", isOn: Binding(
+                        get: { state.aiConsent }, set: { state.aiConsent = $0 }))
                     Link("Privacy policy", destination: Links.privacy)
                     Link("Terms of use", destination: Links.terms)
                     Button("Start over", role: .destructive) { confirmReset = true }
                 } header: {
                     Text("Data")
                 } footer: {
-                    Text("Sleep, steps and workouts come from Apple Health. Start over erases everything on this iPhone.")
+                    Text("Sleep, steps and workouts come from Apple Health. AI estimates sends your food descriptions to OpenAI. Start over erases everything on this iPhone.")
                 }
             }
             .navigationTitle("You")

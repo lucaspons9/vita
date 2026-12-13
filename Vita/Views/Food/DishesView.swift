@@ -136,6 +136,7 @@ struct DishEditor: View {
     @State var dish: Dish
     var onSave: (Dish) -> Void
     @State private var estimating = false
+    @State private var askAI = false
 
     var body: some View {
         NavigationStack {
@@ -161,7 +162,7 @@ struct DishEditor: View {
                         HStack { ProgressView(); Text("Estimating…").foregroundStyle(.secondary) }
                     } else {
                         Button(dish.calories > 0 ? "Estimate again" : "Estimate calories and macros", systemImage: "sparkles") {
-                            Task { await estimate() }
+                            if state.aiConsent { Task { await estimate() } } else { askAI = true }
                         }
                         .disabled(dish.name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
@@ -173,6 +174,7 @@ struct DishEditor: View {
                     Text("Describe it the way you'd say it, with amounts if you know them: \"two slices of bread, ham, cheese\".")
                 }
             }
+            .aiConsentAlert(isPresented: $askAI, state: state) { Task { await estimate() } }
             .navigationTitle(dish.name.isEmpty ? "New dish" : "Dish")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

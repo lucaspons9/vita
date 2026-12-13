@@ -13,6 +13,7 @@ struct VoiceLogSheet: View {
     @State private var mealType: MealType = .snack
     @State private var day: Date
     @State private var showPaywall = false
+    @State private var askAI = false
     @FocusState private var fieldFocused: Bool
     @State private var keyboardUp = false
     @State private var micTaps = 0
@@ -56,6 +57,7 @@ struct VoiceLogSheet: View {
             fieldFocused = !pro
         }
         .sheet(isPresented: $showPaywall) { PaywallSheet() }
+        .aiConsentAlert(isPresented: $askAI, state: state) { estimate(currentText) }
         .onDisappear { speech.stop() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
@@ -177,6 +179,10 @@ struct VoiceLogSheet: View {
         guard !text.isEmpty else { return }
         speech.stop()
         fieldFocused = false
+        if state.pro.isPro, !state.aiConsent { askAI = true } else { estimate(text) }
+    }
+
+    private func estimate(_ text: String) {
         withAnimation { analyzing = true }
         Task {
             let (meals, offerPro) = await state.analyzeFood(text)

@@ -52,6 +52,9 @@ final class AppState {
     var healthSleep: [DayStat] = []
     var healthWorkouts: [Workout] = []
 
+    /// Permission to send food descriptions to Vita's server and OpenAI. Nothing is sent without it.
+    var aiConsent: Bool { didSet { AppGroup.defaults.set(aiConsent, forKey: "aiConsent") } }
+
     let health = HealthManager()
     let isDemo: Bool
 
@@ -60,7 +63,7 @@ final class AppState {
     init() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
@@ -84,6 +87,7 @@ final class AppState {
             d.set(true, forKey: "notificationsV2")
         }
         hasOnboarded = d.bool(forKey: "hasOnboarded")
+        aiConsent = d.bool(forKey: "aiConsent")
         focusSleep = d.bool(forKey: "focusSleep")
         notificationsOn = d.bool(forKey: "notificationsOn")
         healthConnected = d.bool(forKey: "healthConnected")
@@ -585,12 +589,15 @@ final class AppState {
 
     /// Calories and macros for a saved dish: AI for everyone (no Pro needed), built-in food list if unavailable.
     func estimateDish(_ name: String) async -> FoodAnalysis {
-        await FoodAnalyzer.estimateDish(name, transaction: pro.activeTransaction)
+        guard aiConsent else { return LocalFoodEstimator.estimate(name) }
+        return await FoodAnalyzer.estimateDish(name, transaction: pro.activeTransaction)
     }
 
     /// Analyzes a meal (AI for Vita Pro, built-in food list otherwise) and returns whether to offer
     /// Vita Pro: after a log without it, at most once a day.
     func analyzeFood(_ text: String) async -> ([FoodAnalysis], offerPro: Bool) {
+        // Pro without AI permission: built-in food list, and no paywall.
+        if pro.isPro, !aiConsent { return (LocalFoodEstimator.estimateMeals(text), false) }
         let r = await FoodAnalyzer.analyze(text, transaction: pro.activeTransaction)
         if r.needsPro, pro.isPro { await pro.refresh() }  // server says the subscription lapsed
         let today = Self.dayKey(.now)
@@ -615,6 +622,7 @@ final class AppState {
         focusSleep = false
         profile = UserProfile()
         hasOnboarded = false
+        aiConsent = false
     }
 
     var widgetSnapshot: WidgetSnapshot {

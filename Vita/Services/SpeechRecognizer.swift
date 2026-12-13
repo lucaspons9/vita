@@ -44,6 +44,8 @@ final class SpeechRecognizer {
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
             request.addsPunctuation = true
+            // Keep audio on the iPhone whenever this language supports it.
+            request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
             self.request = request
 
             let input = engine.inputNode

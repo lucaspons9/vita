@@ -1,0 +1,98 @@
+# Vita 1.0: App Store Connect fields
+
+## Version page
+
+**Promotional text**
+
+Tell Vita what you ate, and let it read your steps and sleep. It shows you what to do next, from your next meal to your bedtime.
+
+**Description**
+
+```
+Vita is a minimalist health companion that puts food, sleep and steps in one place and tells you what to do next.
+
+TODAY AT A GLANCE
+• A "Next up" card: what to eat, when to move, when to go to bed
+• Calories and macros against your own plan
+• Steps and sleep from Apple Health
+
+ONE SCORE FOR YOUR DAY
+The Vita Score (0 to 100) combines sleep, activity and food, and compares today with your week.
+
+REMINDERS THAT ADAPT
+Meal reminders disappear once you log the meal, the step nudge only arrives when you're behind, and wind-down comes earlier after a short night.
+
+SEE YOUR PROGRESS
+Sleep, walking, workouts and food stats, weekly and monthly trends, and one thing to focus on this week.
+
+BUSY PERIOD
+Exams or a heavy week? Vita puts sleep first: earlier bedtime, lower step goal, no calorie cut.
+
+ALSO
+• Home Screen and Lock Screen widgets
+• Save your usual dishes
+• Dark mode
+• No account, no ads
+
+APPLE HEALTH
+With your permission, Vita reads your steps, sleep and workouts, and can save the meals you log as dietary energy.
+
+VITA PRO (optional subscription)
+Log meals by voice and get AI estimates of calories and macros, several meals at once. Without Pro you can type meals and Vita matches them against its built-in food list.
+
+Vita Pro is a monthly auto-renewing subscription. Payment is charged to your Apple Account. It renews unless cancelled at least 24 hours before the end of the current period. Manage or cancel it in your App Store account settings.
+
+Vita gives general wellness suggestions and nutrition estimates. It is not medical advice.
+
+Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://itsvita.netlify.app/privacy
+```
+
+**Keywords**
+
+```
+calorie,counter,macro,tracker,meal,voice,log,diet,protein,health,coach,workout,walking,habit
+```
+
+**Support URL:** https://itsvita.netlify.app/ (currently redirects to the privacy page, which has a contact email)
+
+**Version:** 1.0
+
+**Copyright:** 2026 followed by the legal name of the account owner
+
+## App Review information
+
+Sign-in required: **No**. Add your own name, phone and email as contact.
+
+**Notes**
+
+```
+No account or login is needed. Complete the short onboarding to reach the app.
+Apple Health access is optional; it is used for steps, sleep, workouts and saving dietary energy.
+Vita Pro (com.lucaspons.vita.pro.monthly) unlocks voice logging and AI calorie estimates. To see the paywall, finish onboarding and try to log a meal by voice.
+Before any food text is sent to our server and OpenAI, the app asks for permission. It can be turned off in You.
+Without Pro, meals can be typed and are matched against a built-in food list.
+```
+
+## Other pages
+
+| Page | Field | Value |
+|---|---|---|
+| App Information | Subtitle | Calorie counter & daily coach |
+| App Information | Categories | Health & Fitness, then Food & Drink |
+| App Information | Content rights | No third-party content |
+| App Information | Age rating | "None/No" except health or wellness topics: Yes |
+| App Information | Regulated medical device | No |
+| App Privacy | Privacy Policy URL | https://itsvita.netlify.app/privacy |
+| App Privacy | Data collected | Other User Content, Device ID, Purchase History: each "App Functionality", not linked, no tracking |
+| Pricing and Availability | Price | Free |
+| Pricing and Availability | Countries | All except China mainland |
+
+## Subscription (Monetization → Subscriptions)
+
+- Group: Vita Pro
+- Product ID: `com.lucaspons.vita.pro.monthly`
+- Duration: 1 month, €4.99
+- Display name: Vita Pro. Description: Unlimited AI food logging
+- Review screenshot: the paywall
+- Add it to version 1.0 before submitting (first subscription goes in with the app)
