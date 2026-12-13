@@ -60,6 +60,18 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lucaspons.vita.tests
         GENERATE_INFOPLIST_FILE: YES
+  VitaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - VitaUITests
+    dependencies:
+      - target: Vita
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lucaspons.vita.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Vita
 schemes:
   Vita:
     build:
@@ -69,6 +81,7 @@ schemes:
     test:
       targets:
         - VitaTests
+        - VitaUITests
     run:
       config: Debug
       storeKitConfiguration: Configuration/Vita.storekit

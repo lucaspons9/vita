@@ -1,0 +1,75 @@
+import XCTest
+
+/// Walks through the app with demo data and saves a screenshot of each screen.
+/// On the Simulator, files go to `$SIMULATOR_HOST_HOME/vita-screenshots` on the Mac (CI collects them from there);
+/// they're also attached to the test result.
+final class ScreenshotTests: XCTestCase {
+    private var app: XCUIApplication!
+    private var count = 0
+
+    override func setUp() {
+        continueAfterFailure = true
+    }
+
+    private var folder: URL {
+        let home = ProcessInfo.processInfo.environment["SIMULATOR_HOST_HOME"] ?? NSTemporaryDirectory()
+        let url = URL(fileURLWithPath: home).appendingPathComponent("vita-screenshots")
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func shot(_ name: String) {
+        sleep(1) // let animations settle
+        count += 1
+        let png = XCUIScreen.main.screenshot().pngRepresentation
+        try? png.write(to: folder.appendingPathComponent(String(format: "%02d-%@.png", count, name)))
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func tab(_ label: String) {
+        let inBar = app.tabBars.buttons[label]
+        (inBar.exists ? inBar : app.buttons[label].firstMatch).tap()
+    }
+
+    func testOnboarding() {
+        app = XCUIApplication()
+        app.launchArguments = ["-reset"]
+        app.launch()
+        shot("onboarding")
+    }
+
+    func testMainScreens() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        shot("home")
+
+        tab("Stats")
+        shot("stats-1")
+        for i in 2...5 {
+            app.swipeUp()
+            shot("stats-\(i)")
+        }
+
+        let trends = app.buttons["trendsRow"]
+        if trends.waitForExistence(timeout: 3) {
+            trends.tap()
+            shot("trends-week")
+            app.swipeUp()
+            shot("trends-week-2")
+            app.swipeUp()
+            shot("trends-week-3")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+
+        tab("You")
+        shot("you")
+
+        tab("Add")
+        shot("add")
+    }
+}

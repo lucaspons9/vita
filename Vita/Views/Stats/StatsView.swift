@@ -45,6 +45,7 @@ struct StatsView: View {
                         }
                         NavigationLink { TrendsView() } label: { TrendsRow() }
                             .buttonStyle(PressableStyle())
+                            .accessibilityIdentifier("trendsRow")
                         Color.clear.frame(height: 90)
                     } else {
                         EmptyInsightsCard()
