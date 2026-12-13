@@ -10,7 +10,6 @@ struct StatsView: View {
         let days = state.daySummaries()
         let goals = state.insightGoals
         let today = Date.now
-        let byDay = Dictionary(days.map { (Calendar.current.startOfDay(for: $0.date), $0) }, uniquingKeysWith: { $1 })
         let hasData = days.contains { $0.score != nil }
 
         NavigationStack {
@@ -19,11 +18,6 @@ struct StatsView: View {
                     Text("Stats").font(.system(size: 34, weight: .bold)).padding(.top, 12)
 
                     if hasData, let focus = Insights.focus(days, goals: goals, today: today) { FocusCard(focus: focus) }
-
-                    MonthCalendarView(selection: $selectedDay,
-                                      scoreFor: { byDay[Calendar.current.startOfDay(for: $0)]?.score?.total },
-                                      earliest: days.first { $0.score != nil }?.date ?? today,
-                                      onSelectDay: { sheetDay = SelectedDay(date: $0) })
 
                     if hasData {
                         SleepCard(stats: Insights.sleep(days, goals: goals, today: today))
@@ -37,12 +31,6 @@ struct StatsView: View {
                                  top: Insights.topFoods(state.loggedMeals, today: today))
                         let patterns = Insights.sleepPatterns(days, goals: goals, today: today)
                         if !patterns.isEmpty { PatternsCard(lines: patterns) }
-                        if let bw = Insights.bestAndWorst(days, goals: goals, today: today) {
-                            BestWorstCard(best: bw.best, worst: bw.worst) { day in
-                                selectedDay = day
-                                sheetDay = SelectedDay(date: day)
-                            }
-                        }
                         NavigationLink { TrendsView() } label: { TrendsRow() }
                             .buttonStyle(PressableStyle())
                             .accessibilityIdentifier("trendsRow")
@@ -55,6 +43,7 @@ struct StatsView: View {
                 .foregroundStyle(Palette.ink)
             }
             .background(Color.white)
+            .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $sheetDay) { DayDetailView(day: $0.date) }
             .sensoryFeedback(.selection, trigger: sheetDay?.date) { _, new in new != nil }
@@ -297,46 +286,6 @@ private struct PatternsCard: View {
                 }
             }
         }
-    }
-}
-
-private struct BestWorstCard: View {
-    var best: Insights.DayHighlight
-    var worst: Insights.DayHighlight
-    var onTap: (Date) -> Void
-
-    var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 12) {
-                CardTitle(title: "This month")
-                row(label: "Best day", best)
-                Divider().overlay(Palette.stroke)
-                row(label: "Worst day", worst)
-            }
-        }
-    }
-
-    private func row(label: String, _ h: Insights.DayHighlight) -> some View {
-        let score = h.day.score?.total ?? 0
-        return Button { onTap(h.day.date) } label: {
-            HStack(spacing: 12) {
-                Text("\(score)")
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                    .foregroundStyle(ScoreBand.color(for: score))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(ScoreBand.color(for: score).opacity(0.12)))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(label) · \(h.day.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
-                        .font(.system(size: 15, weight: .semibold))
-                    Text(h.reason).font(.system(size: 13)).foregroundStyle(Palette.secondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.secondary)
-            }
-            .foregroundStyle(Palette.ink)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressableStyle())
     }
 }
 

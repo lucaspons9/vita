@@ -159,4 +159,32 @@ final class InsightsTests: XCTestCase {
         XCTAssertEqual(top.map(\.name), ["Coffee", "Toast", "Eggs"])
         XCTAssertEqual(top.map(\.count), [3, 2, 2])
     }
+
+    func testDayMarks() {
+        // Finished day: sleep 7h50 counts (within 15 min), steps short but a workout, food within 10%.
+        let good = Insights.marks(summary(1, sleep: 7.8, workout: 30, kcal: 2150, meals: 3), goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(good, .init(sleep: .met, move: .met, food: .met))
+        // Short night, few steps, one meal only: food has nothing to judge.
+        let bad = Insights.marks(summary(2, sleep: 6, kcal: 900, meals: 1), goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(bad, .init(sleep: .missed, move: .missed, food: .noData))
+        // Today stays open for move and food, unless food is already over.
+        let now = Insights.marks(summary(0, sleep: 8, kcal: 1200, meals: 2), goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(now, .init(sleep: .met, move: .pending, food: .pending))
+        let over = Insights.marks(summary(0, kcal: 2500, meals: 3, steps: 9000), goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(over, .init(sleep: .noData, move: .met, food: .missed))
+    }
+
+    func testWeekTallyStartsMonday() {
+        // Today is Wednesday: Monday (2 days ago) and Tuesday count, last Sunday doesn't.
+        let days = [summary(3, sleep: 8, workout: 60, kcal: 2000, meals: 3),
+                    summary(2, sleep: 8, kcal: 2000, meals: 3, steps: 9000),
+                    summary(1, sleep: 6, workout: 30, kcal: 3000, meals: 3),
+                    summary(0, sleep: 7, steps: 2000)]
+        let w = Insights.week(days, containing: today, goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(w.sleep, .init(met: 1, of: 3))
+        XCTAssertEqual(w.move, .init(met: 2, of: 2))
+        XCTAssertEqual(w.food, .init(met: 1, of: 2))
+        XCTAssertEqual(w.workoutMinutes, 30)
+        XCTAssertEqual(w.sleepAverage ?? 0, 7, accuracy: 0.01)
+    }
 }

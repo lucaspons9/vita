@@ -94,9 +94,13 @@ struct DishesView: View {
                     Section(meal.title) {
                         ForEach(list) { dish in
                             Button { editing = dish } label: {
-                                LabeledContent(dish.widgetName == dish.name ? dish.name : "\(dish.name) (\(dish.widgetName))",
-                                               value: "\(dish.calories) kcal")
-                                    .foregroundStyle(Palette.ink)
+                                LabeledContent {
+                                    Text("\(dish.calories) kcal")
+                                } label: {
+                                    Text(dish.name)
+                                    if dish.widgetName != dish.name { Text("On the widget: \(dish.widgetName)") }
+                                }
+                                .foregroundStyle(Palette.ink)
                             }
                         }
                         .onDelete { offsets in

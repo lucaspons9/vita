@@ -80,7 +80,8 @@ struct ProfileView: View {
                         }
                     }
                     .onDelete { state.activityPresets.remove(atOffsets: $0) }
-                    if state.activityPresets.count < 2 {
+                    .onMove { state.activityPresets.move(fromOffsets: $0, toOffset: $1) }
+                    if state.activityPresets.count < 8 {
                         Button("Add an activity", systemImage: "plus") {
                             editing = ActivityPreset(kind: state.activityPresets.isEmpty ? .run : .gym, minutes: 30)
                         }
@@ -88,7 +89,9 @@ struct ProfileView: View {
                 } header: {
                     Text("Your usual activities")
                 } footer: {
-                    Text("Log them in one tap from the Activity widget on your Home Screen.")
+                    Text(state.activityPresets.count > 2
+                         ? "The first two show on the Activity widget. Hold and drag to reorder."
+                         : "Log them in one tap from the Activity widget on your Home Screen.")
                 }
 
                 Section {
