@@ -128,13 +128,22 @@ struct TodayView: View {
         showVoiceLog = true
     }
 
+    private var weekTitle: String {
+        switch weekOffset {
+        case 0: "This week"
+        case -1: "Last week"
+        default: "\(-weekOffset) weeks ago"
+        }
+    }
+
     private var header: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month()))
+                Text(selected.formatted(.dateTime.weekday(.wide).day().month()))
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Palette.secondary)
-                Text("This week").font(.system(size: 34, weight: .bold))
+                Text(weekTitle).font(.system(size: 34, weight: .bold))
+                    .contentTransition(.opacity)
                 if state.focusSleep {
                     Text("Lighter goals, more sleep")
                         .font(.system(size: 13, weight: .medium))
