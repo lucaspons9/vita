@@ -58,10 +58,14 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
         shot("home")
+        app.swipeUp()
+        shot("home-2")
+        app.swipeUp()
+        shot("home-3")
 
         tab("Stats")
         shot("stats-1")
-        for i in 2...5 {
+        for i in 2...4 {
             app.swipeUp()
             shot("stats-\(i)")
         }
@@ -81,7 +85,7 @@ final class ScreenshotTests: XCTestCase {
         shot("you")
         app.swipeUp()
         shot("you-2")
-        let dishes = app.buttons["My dishes"].firstMatch
+        let dishes = app.staticTexts["My dishes"].firstMatch
         if dishes.waitForExistence(timeout: 3) {
             dishes.tap()
             shot("my-dishes")

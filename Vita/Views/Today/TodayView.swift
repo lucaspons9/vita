@@ -1,36 +1,55 @@
 import SwiftUI
 
+/// Home: this week (Monday to Sunday) day by day, today with quick actions, then the month.
 struct TodayView: View {
     @Environment(AppState.self) private var state
     @State private var showVoiceLog = false
     @State private var showFoodLog = false
-    @State private var showFocus = false
     @State private var voiceType: MealType?
-    @State private var showSleepCheckIn = false
     @State private var showWorkoutLog = false
     @State private var selectedDay: SelectedDay?
+    @State private var calendarSelection: Date?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        let days = state.daySummaries()
+        let goals = state.insightGoals
+        let now = Date.now
+        let cal = Calendar.vita
+        let marks = state.dayMarks(days)
+
         NavigationStack {
-            GeometryReader { geo in
-                let compact = geo.size.height < 640
-                VStack(alignment: .leading, spacing: 0) {
-                    header(compact: compact)
-                    gap(compact)
-                    WeekStrip(compact: compact) { selectedDay = SelectedDay(date: $0) }
-                    gap(compact)
-                    WeekScoreCard(compact: compact)
-                    gap(compact)
-                    WeekRows(compact: compact,
-                             onFood: { showFoodLog = true },
-                             onMove: { showWorkoutLog = true },
-                             onSleep: { showSleepCheckIn = true })
-                    Spacer(minLength: compact ? 8 : 14)
-                    CoachCard(suggestions: state.suggestions, compact: true, detailLines: compact ? 1 : 2)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+
+                    if cal.component(.weekday, from: now) == 2,
+                       let lastWeek = cal.date(byAdding: .day, value: -7, to: now) {
+                        LastWeekLine(tally: Insights.week(days, containing: lastWeek, goals: goals, today: now, calendar: cal),
+                                     workoutGoal: goals.weeklyWorkoutMinutes)
+                    }
+
+                    WeekCard(days: state.weekDays, marks: marks,
+                             tally: Insights.week(days, containing: now, goals: goals, today: now, calendar: cal),
+                             workoutGoal: goals.weeklyWorkoutMinutes) { selectedDay = SelectedDay(date: $0) }
+
+                    SectionTitle(text: "Today")
+                    TodayCard(onVoice: { voiceType = nil; showVoiceLog = true },
+                              onDishes: { showFoodLog = true },
+                              onWorkout: { showWorkoutLog = true })
+
+                    SectionTitle(text: "This month")
+                    MonthCalendarView(selection: $calendarSelection,
+                                      marksFor: { marks[cal.startOfDay(for: $0)] },
+                                      earliest: days.first?.date ?? now,
+                                      onSelectDay: { selectedDay = SelectedDay(date: $0) })
+                    if let bw = Insights.bestAndWorst(days, goals: goals, today: now) {
+                        BestWorstCard(best: bw.best, worst: bw.worst, marks: marks) { selectedDay = SelectedDay(date: $0) }
+                    }
+                    Color.clear.frame(height: 90)
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 16)
+                .foregroundStyle(Palette.ink)
             }
             .background(Color.white)
             .toolbar(.hidden, for: .navigationBar)
@@ -40,10 +59,6 @@ struct TodayView: View {
             .onAppear { openRequestedVoiceLog(); openRequestedWorkoutLog() }
             .onChange(of: state.pendingWorkoutLog) { _, _ in openRequestedWorkoutLog() }
             .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet().workoutSheetStyle() }
-            .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.medium]) }
-            .sheet(isPresented: $showSleepCheckIn, onDismiss: { state.markSleepPrompted() }) {
-                SleepCheckInSheet().sleepSheetStyle()
-            }
             .sheet(item: $selectedDay) { DayDetailView(day: $0.date) }
             .sensoryFeedback(.selection, trigger: selectedDay?.date) { _, new in new != nil }
             .task(id: scenePhase) {
@@ -53,11 +68,6 @@ struct TodayView: View {
                 await state.refreshHealth()
             }
         }
-    }
-
-    /// Space between blocks: grows a little on tall phones, never below what small ones can afford.
-    private func gap(_ compact: Bool) -> some View {
-        Spacer(minLength: compact ? 8 : 14).frame(maxHeight: compact ? 14 : 24)
     }
 
     private func openRequestedWorkoutLog() {
@@ -73,31 +83,19 @@ struct TodayView: View {
         showVoiceLog = true
     }
 
-    private func header(compact: Bool) -> some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month()))
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Palette.secondary)
-                Text("This week").font(.system(size: compact ? 28 : 34, weight: .bold))
-                if state.focusSleep {
-                    Text("Sleep first, goals softened")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Palette.sleep)
-                }
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month()))
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Palette.secondary)
+            Text("This week").font(.system(size: 34, weight: .bold))
+            if state.focusSleep {
+                Text("Busy period: sleep first, other goals softened")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Palette.sleep)
             }
-            Spacer()
-            Button { showFocus = true } label: {
-                Label(state.focusSleep ? "Busy" : "Focus", systemImage: state.focusSleep ? "moon.fill" : "scope")
-                    .font(.system(size: 14, weight: .semibold))
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .foregroundStyle(state.focusSleep ? .white : Palette.ink)
-                    .background(Capsule().fill(state.focusSleep ? Palette.sleep : Palette.card))
-            }
-            .buttonStyle(PressableStyle())
         }
-        .foregroundStyle(Palette.ink)
-        .padding(.top, compact ? 4 : 12)
+        .padding(.top, 12)
     }
 }
 
@@ -106,263 +104,357 @@ private struct SelectedDay: Identifiable {
     var id: Date { date }
 }
 
-private extension VitaScore {
-    /// Green when the day went well, amber when so-so, red when it didn't.
-    static func color(for total: Int) -> Color {
-        total >= 80 ? Palette.steps : total >= 60 ? Palette.carbs : Palette.protein
+private struct SectionTitle: View {
+    var text: String
+    var body: some View {
+        Text(text).font(.system(size: 20, weight: .bold)).padding(.top, 8)
     }
 }
 
-/// Mon–Sun (or the user's own first weekday); each ring is that day's Vita Score.
-private struct WeekStrip: View {
-    @Environment(AppState.self) private var state
-    var compact: Bool
-    var onSelectDay: (Date) -> Void
+private enum Pillar: CaseIterable {
+    case sleep, move, food
+
+    var symbol: String {
+        switch self {
+        case .sleep: "moon.fill"
+        case .move: "figure.walk"
+        case .food: "fork.knife"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .sleep: Palette.sleep
+        case .move: Palette.steps
+        case .food: Palette.food
+        }
+    }
+
+    func mark(_ m: Insights.DayMarks?) -> Insights.Mark? {
+        switch self {
+        case .sleep: m?.sleep
+        case .move: m?.move
+        case .food: m?.food
+        }
+    }
+
+    func tally(_ t: Insights.WeekTally) -> Insights.Tally {
+        switch self {
+        case .sleep: t.sleep
+        case .move: t.move
+        case .food: t.food
+        }
+    }
+}
+
+// MARK: Week
+
+/// Monday to Sunday, one column per day and one row of dots each for sleep, move and food.
+private struct WeekCard: View {
+    var days: [Date]
+    var marks: [Date: Insights.DayMarks]
+    var tally: Insights.WeekTally
+    var workoutGoal: Int
+    var onSelect: (Date) -> Void
+
+    private let headerHeight: CGFloat = 40
+    private let rowHeight: CGFloat = 24
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(state.weekDays, id: \.self) { day in
-                let isToday = Calendar.current.isDateInToday(day)
-                let score = state.dayScore(day)
-                let total = score?.total ?? 0
-                let color = total > 0 ? VitaScore.color(for: total) : Palette.secondary
-                Button { onSelectDay(day) } label: {
-                    VStack(spacing: compact ? 4 : 7) {
-                        Text(day.formatted(.dateTime.weekday(.narrow)))
-                            .font(.system(size: 12, weight: isToday ? .bold : .semibold))
-                            .foregroundStyle(isToday ? Palette.ink : Palette.secondary)
-                        ZStack {
-                            if total > 0 {
-                                RingView(progress: Double(total) / 100, color: color, lineWidth: 4)
-                                Text("\(total)")
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                                    .foregroundStyle(Palette.ink)
-                            } else {
-                                Circle().stroke(Palette.track, lineWidth: 4)
-                            }
+        let cal = Calendar.vita
+        let today = cal.startOfDay(for: .now)
+        Card(padding: 14) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: headerHeight)
+                        ForEach(Pillar.allCases, id: \.self) { p in
+                            Image(systemName: p.symbol)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(p.color)
+                                .frame(height: rowHeight)
                         }
-                        .frame(width: compact ? 32 : 38, height: compact ? 32 : 38)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, compact ? 5 : 8)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(isToday ? Palette.card : .clear))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(isToday ? Palette.stroke : .clear))
-                    .opacity(score == nil ? 0.45 : 1)
+                    .frame(width: 24)
+                    .padding(.vertical, 6)
+
+                    ForEach(days, id: \.self) { day in
+                        let isToday = cal.isDate(day, inSameDayAs: today)
+                        let isFuture = cal.startOfDay(for: day) > today
+                        let m = marks[cal.startOfDay(for: day)]
+                        Button { onSelect(day) } label: {
+                            VStack(spacing: 0) {
+                                VStack(spacing: 1) {
+                                    Text(day.formatted(.dateTime.weekday(.narrow)))
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(isToday ? Palette.ink : Palette.secondary)
+                                    Text("\(cal.component(.day, from: day))")
+                                        .font(.system(size: 15, weight: isToday ? .bold : .medium, design: .rounded))
+                                        .foregroundStyle(isFuture ? Palette.secondary.opacity(0.6) : Palette.ink)
+                                }
+                                .frame(height: headerHeight)
+                                ForEach(Pillar.allCases, id: \.self) { p in
+                                    MarkDot(mark: isFuture ? nil : p.mark(m) ?? .noData, color: p.color, size: 11)
+                                        .frame(height: rowHeight)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(isToday ? Palette.card : .clear))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableStyle())
+                        .disabled(isFuture)
+                        .accessibilityLabel(label(day, m, isFuture: isFuture))
+                    }
+
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Color.clear.frame(height: headerHeight)
+                        ForEach(Pillar.allCases, id: \.self) { p in
+                            let t = p.tally(tally)
+                            Text(t.of == 0 ? "–" : "\(t.met)/\(t.of)")
+                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Palette.secondary)
+                                .frame(height: rowHeight)
+                        }
+                    }
+                    .frame(width: 34, alignment: .trailing)
+                    .padding(.vertical, 6)
+                }
+
+                Divider().overlay(Palette.stroke)
+
+                HStack(spacing: 14) {
+                    stat(symbol: "dumbbell.fill", color: Palette.steps,
+                         text: "\(tally.workoutMinutes) of \(workoutGoal) min")
+                    if let avg = tally.sleepAverage {
+                        stat(symbol: "moon.fill", color: Palette.sleep, text: "avg \(Coach.formatHours(avg))")
+                    }
+                    Spacer(minLength: 0)
+                }
+
+                Legend()
+            }
+        }
+    }
+
+    private func stat(symbol: String, color: Color, text: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(color)
+            Text(text).font(.system(size: 13, weight: .semibold))
+        }
+    }
+
+    private func label(_ day: Date, _ m: Insights.DayMarks?, isFuture: Bool) -> String {
+        let date = day.formatted(.dateTime.weekday(.wide).day())
+        guard !isFuture, let m else { return date }
+        return "\(date). Sleep \(m.sleep.spoken), move \(m.move.spoken), food \(m.food.spoken)"
+    }
+}
+
+private struct Legend: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            item(.met, "Goal met")
+            item(.missed, "Missed")
+            item(.pending, "In progress")
+            item(.noData, "Not logged")
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(Palette.secondary)
+        .accessibilityHidden(true)
+    }
+
+    private func item(_ mark: Insights.Mark, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            MarkDot(mark: mark, color: Palette.ink.opacity(0.7), size: 8)
+            Text(text).lineLimit(1)
+        }
+    }
+}
+
+/// On Mondays, before the new week has anything in it.
+private struct LastWeekLine: View {
+    var tally: Insights.WeekTally
+    var workoutGoal: Int
+
+    var body: some View {
+        Text("Last week: sleep \(tally.sleep.met)/\(tally.sleep.of) · move \(tally.move.met)/\(tally.move.of) · food \(tally.food.met)/\(tally.food.of) · \(tally.workoutMinutes) of \(workoutGoal) workout min")
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(Palette.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: Today
+
+/// Last night, today's movement and food, with the same one-tap actions as the widgets.
+private struct TodayCard: View {
+    @Environment(AppState.self) private var state
+    var onVoice: () -> Void
+    var onDishes: () -> Void
+    var onWorkout: () -> Void
+
+    var body: some View {
+        Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 14) {
+                sleep
+                Divider().overlay(Palette.stroke)
+                move
+                Divider().overlay(Palette.stroke)
+                food
+            }
+        }
+    }
+
+    private var sleep: some View {
+        let known = state.lastNightSleep
+        let source: String = switch state.sleepSource(for: .now) {
+        case .saved: "Adjusted by you"
+        case .measured: "From Apple Health"
+        case .assumed: "Your usual night"
+        }
+        return row(.sleep, value: Coach.formatHours(known > 0 ? known : state.usualSleepHours),
+                   detail: "Last night · \(source)") {
+            HStack(spacing: 6) {
+                pill("−30 min", color: Palette.sleep) { state.adjustLastNight(by: -30) }
+                pill("+30 min", color: Palette.sleep) { state.adjustLastNight(by: 30) }
+            }
+        }
+    }
+
+    private var move: some View {
+        let presets = Array(state.activityPresets.prefix(2))
+        return VStack(alignment: .leading, spacing: 10) {
+            row(.move, value: "\(state.stepsToday.formatted()) steps", detail: "of \(state.plan.steps.formatted())") {
+                if presets.isEmpty {
+                    pill("Log workout", color: Palette.steps, action: onWorkout)
+                }
+            }
+            if !presets.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(presets) { preset in
+                        let done = state.presetDone(preset)
+                        Button { state.togglePreset(preset) } label: {
+                            Label(preset.title, systemImage: done ? "checkmark" : preset.kind.symbol)
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 9)
+                                .foregroundStyle(done ? .white : Palette.steps)
+                                .background(Capsule().fill(done ? Palette.steps : Palette.steps.opacity(0.12)))
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityValue(done ? "Done today" : "Not done")
+                    }
+                    Button(action: onWorkout) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Palette.steps)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(Palette.steps.opacity(0.12)))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel("Log another workout")
+                }
+            }
+        }
+    }
+
+    private var food: some View {
+        let meals = state.todayMeals.count
+        return row(.food, value: "\(state.caloriesToday.formatted()) kcal",
+                   detail: "of \(state.plan.calories.formatted())" + (meals > 0 ? " · \(meals) meal\(meals == 1 ? "" : "s")" : "")) {
+            HStack(spacing: 6) {
+                Button(action: onVoice) {
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Palette.food))
                 }
                 .buttonStyle(PressableStyle())
-                .disabled(score == nil)
-                .accessibilityLabel(day.formatted(.dateTime.weekday(.wide)) + (total > 0 ? ", score \(total)" : ""))
+                .accessibilityLabel("Dictate what you ate")
+                pill("My dishes", color: Palette.food, action: onDishes)
             }
         }
     }
-}
 
-private struct WeekScoreCard: View {
-    @Environment(AppState.self) private var state
-    var compact: Bool
-
-    var body: some View {
-        let week = state.weekScore
-        Card(padding: compact ? 12 : 18) {
-            HStack(spacing: 16) {
-                Group {
-                    if let week {
-                        ScoreDial(score: week.total, lineWidth: compact ? 7 : 10, fontSize: compact ? 22 : 32)
-                    } else {
-                        ZStack {
-                            Circle().stroke(Palette.track, lineWidth: compact ? 7 : 10)
-                            Text("–").font(.system(size: compact ? 22 : 32, weight: .bold, design: .rounded))
-                                .foregroundStyle(Palette.secondary)
-                        }
-                    }
-                }
-                .frame(width: compact ? 60 : 88, height: compact ? 60 : 88)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Week score").font(.system(size: 15, weight: .semibold))
-                        Spacer(minLength: 4)
-                        if let delta = state.weekScoreDelta { DeltaBadge(delta: delta, label: "vs last week") }
-                    }
-                    hint(week).font(.system(size: 15)).foregroundStyle(Palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+    private func row<Trailing: View>(_ p: Pillar, value: String, detail: String,
+                                     @ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: p.symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(p.color)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(p.color.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(value).font(.system(size: 17, weight: .bold, design: .rounded))
+                    .contentTransition(.numericText())
+                Text(detail).font(.system(size: 12.5)).foregroundStyle(Palette.secondary).lineLimit(1)
             }
-            .foregroundStyle(Palette.ink)
+            .layoutPriority(1)
+            Spacer(minLength: 6)
+            trailing()
         }
-        .animation(.smooth, value: week)
+        .animation(.smooth, value: value)
     }
 
-    private func hint(_ week: VitaScore?) -> Text {
-        guard let week else { return Text("Log a meal or last night's sleep to start your week.") }
-        guard let weakest = week.weakest else { return Text("Balanced week. Keep it up.") }
-        return Text(weakest.title).foregroundStyle(weakest.color).fontWeight(.semibold)
-            + Text(" is holding your week back")
-    }
-}
-
-/// Food, Move and Sleep for the week, one row each; tapping a row logs that thing.
-private struct WeekRows: View {
-    @Environment(AppState.self) private var state
-    var compact: Bool
-    var onFood: () -> Void
-    var onMove: () -> Void
-    var onSleep: () -> Void
-
-    var body: some View {
-        let rows = state.focusSleep ? [sleep, food, move] : [food, move, sleep]
-        VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                if index > 0 { Divider().overlay(Palette.stroke).padding(.leading, 64) }
-                row
-            }
-        }
-        .background(RoundedRectangle(cornerRadius: 22).fill(.white))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Palette.stroke, lineWidth: 1))
-    }
-
-    private var food: WeekRow {
-        let plan = state.plan
-        let left = plan.calories - state.caloriesToday
-        let days = state.daysOnCalorieTarget
-        return WeekRow(symbol: "flame.fill", color: Palette.food, title: "Food",
-                       value: "\(days)/7 days on target",
-                       detail: state.caloriesToday == 0 ? "\(plan.calories.formatted()) kcal to eat today"
-                           : left >= 0 ? "\(left.formatted()) kcal left today" : "\((-left).formatted()) kcal over today",
-                       progress: Double(days) / 7, compact: compact, action: onFood)
-    }
-
-    private var move: WeekRow {
-        let goal = state.plan.weeklyActiveMinutes
-        let done = state.weekActiveMinutes
-        return WeekRow(symbol: "figure.run", color: Palette.steps, title: "Move",
-                       value: "\(done) of \(goal) min",
-                       detail: state.healthConnected ? "\(state.stepsToday.formatted()) steps today"
-                           : "Workouts you log count toward your week",
-                       progress: Double(done) / Double(max(goal, 1)), compact: compact, action: onMove)
-    }
-
-    private var sleep: WeekRow {
-        let goal = state.plan.sleepHours
-        let average = state.weekSleepAverage
-        let last = state.lastNightSleep
-        return WeekRow(symbol: "moon.fill", color: Palette.sleep, title: "Sleep",
-                       value: average.map { "\(Coach.formatHours($0)) avg" } ?? "No nights yet",
-                       detail: (last > 0 ? "Last night \(Coach.formatHours(last))" : "Tap to log last night")
-                           + " · goal \(Coach.formatHours(goal))",
-                       progress: (average ?? 0) / goal, compact: compact, action: onSleep)
-    }
-}
-
-private struct WeekRow: View {
-    var symbol: String
-    var color: Color
-    var title: String
-    var value: String
-    var detail: String
-    var progress: Double
-    var compact: Bool
-    var action: () -> Void
-
-    var body: some View {
+    private func pill(_ text: String, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(color)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(color.opacity(0.12)))
-                VStack(alignment: .leading, spacing: compact ? 4 : 7) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(title).font(.system(size: 16, weight: .semibold))
-                        Spacer(minLength: 8)
-                        Text(value).font(.system(size: 15, weight: .semibold, design: .rounded))
-                            .contentTransition(.numericText())
-                    }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(color.opacity(0.15))
-                            Capsule().fill(color).frame(width: geo.size.width * min(max(progress, 0), 1))
-                        }
-                    }
-                    .frame(height: 5)
-                    Text(detail).font(.system(size: 13)).foregroundStyle(Palette.secondary).lineLimit(1)
-                }
-            }
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 16)
-            .padding(.vertical, compact ? 7 : 14)
-            .contentShape(Rectangle())
+            Text(text)
+                .font(.system(size: 13, weight: .semibold))
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 11)
+                .padding(.vertical, 8)
+                .foregroundStyle(color)
+                .background(Capsule().fill(color.opacity(0.12)))
         }
         .buttonStyle(PressableStyle())
     }
 }
 
-struct CoachCard: View {
-    var suggestions: [Suggestion]
-    /// Just the top suggestion, a little tighter.
-    var compact = false
-    var detailLines = 2
+// MARK: Month
+
+private struct BestWorstCard: View {
+    var best: Insights.DayHighlight
+    var worst: Insights.DayHighlight
+    var marks: [Date: Insights.DayMarks]
+    var onTap: (Date) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("NEXT UP")
-                .font(.system(size: 12, weight: .semibold))
-                .tracking(1)
-                .foregroundStyle(.white.opacity(0.6))
-                .padding(.bottom, compact ? 8 : 10)
-            if let first = suggestions.first {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: first.symbol)
-                        .font(.system(size: compact ? 15 : 17, weight: .semibold))
-                        .foregroundStyle(first.color)
-                        .frame(width: compact ? 34 : 40, height: compact ? 34 : 40)
-                        .background(Circle().fill(.white.opacity(0.1)))
-                    VStack(alignment: .leading, spacing: compact ? 2 : 4) {
-                        Text(first.title).font(.system(size: compact ? 17 : 20, weight: .bold)).lineLimit(compact ? 1 : nil)
-                        Text(first.detail).font(.system(size: compact ? 14 : 15)).foregroundStyle(.white.opacity(0.75))
-                            .lineLimit(compact ? detailLines : nil)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            ForEach(suggestions.dropFirst().prefix(compact ? 0 : 2)) { s in
-                Divider().overlay(.white.opacity(0.12)).padding(.vertical, 12)
-                HStack(spacing: 12) {
-                    Image(systemName: s.symbol)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(s.color)
-                        .frame(width: 40)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(s.title).font(.system(size: 15, weight: .semibold))
-                        Text(s.detail).font(.system(size: 13)).foregroundStyle(.white.opacity(0.65))
-                    }
-                }
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                row(label: "Best day", best)
+                Divider().overlay(Palette.stroke)
+                row(label: "Worst day", worst)
             }
         }
-        .foregroundStyle(.white)
-        .padding(compact ? 16 : 18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 24).fill(Palette.ink))
-        .animation(.smooth, value: suggestions)
     }
-}
 
-struct FocusSheet: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("How's your week?").font(.system(size: 28, weight: .bold)).padding(.top, 28)
-            OptionCard(symbol: "circle.hexagongrid", title: "Normal", subtitle: "Balanced goals for food, steps and sleep",
-                       selected: !state.focusSleep) { state.focusSleep = false; dismiss() }
-            OptionCard(symbol: "moon.fill", title: "Very busy", subtitle: "Can't train much — focus on sleep",
-                       selected: state.focusSleep) { state.focusSleep = true; dismiss() }
-            Text("In a busy period Vita moves your bedtime earlier, lowers your step goal and stops calorie-cutting so you keep your energy.")
-                .font(.system(size: 14)).foregroundStyle(Palette.secondary)
-            Spacer()
+    private func row(label: String, _ h: Insights.DayHighlight) -> some View {
+        let m = marks[Calendar.vita.startOfDay(for: h.day.date)]
+        return Button { onTap(h.day.date) } label: {
+            HStack(spacing: 12) {
+                VStack(spacing: 4) {
+                    ForEach(Pillar.allCases, id: \.self) { p in MarkDot(mark: p.mark(m), color: p.color, size: 8) }
+                }
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Palette.card))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(label) · \(h.day.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text(h.reason).font(.system(size: 13)).foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.secondary)
+            }
+            .foregroundStyle(Palette.ink)
+            .contentShape(Rectangle())
         }
-        .foregroundStyle(Palette.ink)
-        .padding(.horizontal, 22)
+        .buttonStyle(PressableStyle())
     }
 }

@@ -1,17 +1,17 @@
 import SwiftUI
 
-/// Month calendar in the style of shadcn/ui's Calendar, with a dot under each past day coloured by its Vita Score.
+/// Month calendar (Monday first) with three dots under each day: sleep, move and food.
 struct MonthCalendarView: View {
     @Binding var selection: Date?
-    var scoreFor: (Date) -> Int?
+    var marksFor: (Date) -> Insights.DayMarks?
     /// Earliest month you can go back to (defaults to the current month).
     var earliest: Date = .now
     var onSelectDay: (Date) -> Void = { _ in }
 
-    @State private var month = Calendar.current.startOfMonth(for: .now)
+    @State private var month = Calendar.vita.startOfMonth(for: .now)
     @State private var forward = true
 
-    private let cal = Calendar.current
+    private let cal = Calendar.vita
     private var firstMonth: Date { min(cal.startOfMonth(for: earliest), lastMonth) }
     private var lastMonth: Date { cal.startOfMonth(for: .now) }
     private var canGoBack: Bool { month > firstMonth }
@@ -89,7 +89,7 @@ struct MonthCalendarView: View {
                         isToday: cal.isDateInToday(day),
                         isFuture: day > cal.startOfDay(for: .now),
                         isSelected: selection.map { cal.isDate($0, inSameDayAs: day) } ?? false,
-                        score: day < cal.startOfDay(for: .now) && cal.isDate(day, equalTo: month, toGranularity: .month) ? scoreFor(day) : nil) {
+                        marks: day <= cal.startOfDay(for: .now) && cal.isDate(day, equalTo: month, toGranularity: .month) ? marksFor(day) : nil) {
                     selection = day
                     onSelectDay(day)
                 }
@@ -132,7 +132,7 @@ private struct DayCell: View {
     var isToday: Bool
     var isFuture: Bool
     var isSelected: Bool
-    var score: Int?
+    var marks: Insights.DayMarks?
     var action: () -> Void
 
     var body: some View {
@@ -142,9 +142,11 @@ private struct DayCell: View {
                 Text("\(Calendar.current.component(.day, from: day))")
                     .font(.system(size: 14, weight: isSelected || isToday ? .semibold : .regular))
                     .monospacedDigit()
-                Circle()
-                    .fill(score.map { isSelected ? Color.white : ScoreBand.color(for: $0) } ?? .clear)
-                    .frame(width: 5, height: 5)
+                HStack(spacing: 2) {
+                    MarkDot(mark: marks?.sleep, color: Palette.sleep, size: 5, inverted: isSelected)
+                    MarkDot(mark: marks?.move, color: Palette.steps, size: 5, inverted: isSelected)
+                    MarkDot(mark: marks?.food, color: Palette.food, size: 5, inverted: isSelected)
+                }
             }
             .foregroundStyle(isSelected ? .white : (tappable ? Palette.ink : Palette.secondary.opacity(0.55)))
             .frame(maxWidth: .infinity)
@@ -164,17 +166,41 @@ private struct DayCell: View {
 
     private var accessibilityText: String {
         let date = day.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        return score.map { "\(date), Vita Score \($0)" } ?? date
+        guard let marks else { return date }
+        return "\(date). Sleep \(marks.sleep.spoken), move \(marks.move.spoken), food \(marks.food.spoken)"
     }
 }
 
-/// Traffic-light colour for a Vita Score.
-enum ScoreBand {
-    static func color(for score: Int) -> Color {
-        switch score {
-        case 80...: Palette.steps
-        case 60..<80: Palette.carbs
-        default: Palette.protein
+/// One status dot: filled when the goal was met, faint when missed, outlined while today is open.
+struct MarkDot: View {
+    var mark: Insights.Mark?
+    var color: Color
+    var size: CGFloat = 8
+    /// On a dark background.
+    var inverted = false
+
+    var body: some View {
+        let tint = inverted ? Color.white : color
+        Group {
+            switch mark {
+            case .met: Circle().fill(tint)
+            case .missed: Circle().fill(tint.opacity(0.25))
+            case .pending: Circle().stroke(tint, lineWidth: max(size / 5, 1.2))
+            case .noData: Circle().stroke(Palette.secondary.opacity(0.3), lineWidth: max(size / 6, 1))
+            case nil: Color.clear
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+extension Insights.Mark {
+    var spoken: String {
+        switch self {
+        case .met: "goal met"
+        case .missed: "missed"
+        case .noData: "not logged"
+        case .pending: "in progress"
         }
     }
 }

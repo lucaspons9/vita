@@ -21,8 +21,90 @@ struct InsightGoals: Equatable {
     var weeklyWorkoutMinutes: Int
 }
 
+extension Calendar {
+    /// The app's calendar: weeks run Monday to Sunday, so the weekend closes the week.
+    static var vita: Calendar {
+        var cal = Calendar.current
+        cal.firstWeekday = 2
+        return cal
+    }
+}
+
 /// Plain-language insights over the user's history. Pure functions, so they're easy to test.
 enum Insights {
+    // MARK: Day marks
+
+    enum Mark: Equatable {
+        case met, missed
+        /// Nothing recorded.
+        case noData
+        /// Today, still open.
+        case pending
+    }
+
+    /// How a day went for sleep, movement and food, without a score.
+    struct DayMarks: Equatable {
+        var sleep: Mark
+        var move: Mark
+        var food: Mark
+    }
+
+    /// Sleep: within 15 min of the goal. Move: the step goal (95%) or any workout.
+    /// Food: within 10% of the calorie goal, on days with at least two meals; today stays open unless already over.
+    static func marks(_ d: DaySummary, goals: InsightGoals, today: Date, calendar cal: Calendar = .vita) -> DayMarks {
+        let isToday = cal.isDate(d.date, inSameDayAs: today)
+        let sleep: Mark = d.sleepHours <= 0 ? .noData : d.sleepHours >= goals.sleepHours - 0.25 ? .met : .missed
+        let moved = d.workoutMinutes > 0 || (goals.steps > 0 && Double(d.steps) >= Double(goals.steps) * 0.95)
+        let move: Mark = moved ? .met : isToday ? .pending : d.steps > 0 ? .missed : .noData
+        let goal = Double(goals.calories)
+        let food: Mark
+        if isToday {
+            food = goal > 0 && Double(d.calories) > goal * 1.1 ? .missed : .pending
+        } else if d.mealCount < 2 || goal <= 0 {
+            food = .noData
+        } else {
+            food = abs(Double(d.calories) - goal) <= goal * 0.1 ? .met : .missed
+        }
+        return DayMarks(sleep: sleep, move: move, food: food)
+    }
+
+    struct Tally: Equatable {
+        var met = 0
+        /// Days that count: everything except today while it's still open.
+        var of = 0
+    }
+
+    struct WeekTally: Equatable {
+        var sleep = Tally()
+        var move = Tally()
+        var food = Tally()
+        var workoutMinutes = 0
+        var sleepAverage: Double?
+    }
+
+    /// The Monday–Sunday week containing `date`, up to today.
+    static func week(_ days: [DaySummary], containing date: Date, goals: InsightGoals, today: Date,
+                     calendar cal: Calendar = .vita) -> WeekTally {
+        guard let interval = cal.dateInterval(of: .weekOfYear, for: date) else { return WeekTally() }
+        let end = cal.startOfDay(for: today)
+        let week = days.filter { interval.contains($0.date) && cal.startOfDay(for: $0.date) <= end }
+        var out = WeekTally()
+        func count(_ mark: Mark, into t: inout Tally) {
+            if mark == .met { t.met += 1 }
+            if mark != .pending { t.of += 1 }
+        }
+        for d in week {
+            let m = marks(d, goals: goals, today: today, calendar: cal)
+            count(m.sleep, into: &out.sleep)
+            count(m.move, into: &out.move)
+            count(m.food, into: &out.food)
+            out.workoutMinutes += d.workoutMinutes
+        }
+        let nights = week.map(\.sleepHours).filter { $0 > 0 }
+        out.sleepAverage = nights.isEmpty ? nil : nights.reduce(0, +) / Double(nights.count)
+        return out
+    }
+
     // MARK: Windows
 
     /// Days whose offset from today (0 = today, 1 = yesterday…) falls in `from...to`.
@@ -232,7 +314,7 @@ enum Insights {
         var goal: Int
     }
 
-    static func workoutWeeks(_ days: [DaySummary], goal: Int, today: Date, since: Date? = nil, calendar cal: Calendar = .current) -> WorkoutWeeks {
+    static func workoutWeeks(_ days: [DaySummary], goal: Int, today: Date, since: Date? = nil, calendar cal: Calendar = .vita) -> WorkoutWeeks {
         func minutes(inWeekOf date: Date) -> Int? {
             guard let week = cal.dateInterval(of: .weekOfYear, for: date) else { return nil }
             return days.filter { week.contains($0.date) }.reduce(0) { $0 + $1.workoutMinutes }
