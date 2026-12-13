@@ -7,19 +7,26 @@ struct WidgetGalleryView: View {
 
     var body: some View {
         let snapshot = state.widgetSnapshot
-        var noUsual = snapshot
-        noUsual.usualDaySet = false
-        noUsual.usualCaloriesToday = 0
+        let done = Set(state.loggedMeals.filter { Calendar.current.isDateInToday($0.date) }
+            .compactMap { m in m.dishID.map { SharedStore.dishKey($0, m.type) } })
+        let columns = [MealType.breakfast, .lunch, .dinner].map { meal in
+            DishColumn(meal: meal, dishes: Array(state.dishes.filter { $0.meal == meal }.prefix(5)))
+        }
+        let presetsDone = Set(state.activityPresets.filter { state.presetDone($0) }.map(\.id))
         return ScrollView {
             VStack(spacing: 18) {
                 Text("Widgets").font(.system(size: 28, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
-                tile { SleepWidgetView(snapshot: snapshot, hours: snapshot.lastNight, edited: false) }
-                tile { ActivityWidgetView(snapshot: snapshot, presets: state.activityPresets) }
-                tile { FoodWidgetView(snapshot: snapshot, percent: state.foodPercentToday) }
+                tile(170) { SleepWidgetView(snapshot: snapshot) }
+                tile(170) { ActivityWidgetView(snapshot: snapshot, presets: state.activityPresets, done: presetsDone) }
+                tile(170) { FoodWidgetView(snapshot: snapshot) }
+                tile(382) { DishesWidgetView(snapshot: snapshot, columns: columns, done: done) }
+                Text("Configured: breakfast and lunch only").font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                tile(382) { DishesWidgetView(snapshot: snapshot, columns: Array(columns.prefix(2)), done: done) }
                 Text("Before anything is set up").font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                tile { ActivityWidgetView(snapshot: snapshot, presets: []) }
-                tile { FoodWidgetView(snapshot: noUsual, percent: 0) }
+                tile(170) { ActivityWidgetView(snapshot: snapshot, presets: []) }
+                tile(382) { DishesWidgetView(snapshot: snapshot, columns: columns.map { DishColumn(meal: $0.meal, dishes: []) }, done: []) }
             }
             .padding(20)
         }
@@ -27,11 +34,11 @@ struct WidgetGalleryView: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
     }
 
-    /// systemMedium on a 6.3" iPhone: 364 × 170 pt, 16 pt content margins.
-    private func tile<V: View>(@ViewBuilder _ content: () -> V) -> some View {
+    /// Medium (170 pt) and large (382 pt) widgets on a 6.3" iPhone are 364 pt wide, with 16 pt margins.
+    private func tile<V: View>(_ height: CGFloat, @ViewBuilder _ content: () -> V) -> some View {
         content()
             .padding(16)
-            .frame(width: 364, height: 170)
+            .frame(width: 364, height: height)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white))
             .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
     }

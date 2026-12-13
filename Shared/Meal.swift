@@ -40,15 +40,13 @@ struct Meal: Codable, Identifiable, Equatable {
     var transcript: String
     var items: [FoodItem]
     var healthScore: Int
+    /// Set when logged by tapping one of your dishes (in the app or the My dishes widget).
+    var dishID: UUID? = nil
 
     var calories: Int { items.reduce(0) { $0 + $1.calories } }
     var protein: Int { items.reduce(0) { $0 + $1.protein } }
     var carbs: Int { items.reduce(0) { $0 + $1.carbs } }
     var fat: Int { items.reduce(0) { $0 + $1.fat } }
-
-    /// Transcript of meals assumed from the usual day rather than logged.
-    static let usualMarker = "usual-day"
-    var isAssumed: Bool { transcript == Self.usualMarker }
 }
 
 struct DayStat: Identifiable, Equatable {

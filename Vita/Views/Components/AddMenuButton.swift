@@ -64,7 +64,7 @@ struct LogSheet: View {
 
     var body: some View {
         switch kind {
-        case .food: VoiceLogSheet(day: day)
+        case .food: FoodLogSheet(day: day)
         case .workout: WorkoutLogSheet(day: day).workoutSheetStyle()
         case .sleep: SleepCheckInSheet(day: day).sleepSheetStyle()
         }

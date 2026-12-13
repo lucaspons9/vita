@@ -36,17 +36,9 @@ struct WidgetSnapshot: Codable, Equatable {
     var weightKg: Double = 72
     var lastActivity: String?
     var lastActivityAt: Date?
-    /// Food today from logged meals, and the not-yet-scaled usual meals assumed for the rest.
-    var loggedCalories: Int = 0
-    var usualCaloriesToday: Int = 0
-    var usualDaySet: Bool = false
-    /// Calories of the last 7 days, oldest first, today last (today as of the snapshot).
+    var mealsToday: Int = 0
+    /// Calories of the last 7 days, oldest first, today last.
     var foodWeek: [Int] = []
-
-    /// Today's calories with a −/+ percentage applied to the usual part.
-    func caloriesToday(percent: Int) -> Int {
-        loggedCalories + Int((Double(usualCaloriesToday) * Double(100 + percent) / 100).rounded())
-    }
 
     var lastNight: Double { sleepWeek.last ?? sleepHours }
 
@@ -71,7 +63,7 @@ struct WidgetSnapshot: Codable, Equatable {
         updatedAt: .now,
         sleepWeek: [7.5, 6.8, 8.1, 7.2, 6.4, 8.0, 7.2], sleepSource: .measured,
         weekWorkoutMinutes: 75, weekWorkoutGoal: 150, weightKg: 72,
-        loggedCalories: 450, usualCaloriesToday: 1650, usualDaySet: true,
+        mealsToday: 2,
         foodWeek: [2050, 2300, 1900, 2150, 2600, 2000, 2100]
     )
 

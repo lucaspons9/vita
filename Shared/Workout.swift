@@ -62,6 +62,8 @@ struct Workout: Codable, Identifiable, Equatable {
     var distanceKm: Double? = nil
     /// Name of the default activity it was logged from, e.g. "Gym · 3–4 exercises".
     var note: String? = nil
+    /// Set when logged from one of your usual activities.
+    var presetID: UUID? = nil
 }
 
 /// A default activity the user does often ("Run 7 km", "Gym 30 min"), logged in one tap from the Activity widget.
@@ -90,6 +92,6 @@ struct ActivityPreset: Codable, Identifiable, Equatable, Hashable {
     func workout(at end: Date = .now, weightKg: Double) -> Workout {
         Workout(date: end.addingTimeInterval(-Double(minutes * 60)), kind: kind, minutes: minutes,
                 calories: Int((kind.met * weightKg * Double(minutes) / 60).rounded()),
-                distanceKm: distanceKm, note: title)
+                distanceKm: distanceKm, note: title, presetID: id)
     }
 }

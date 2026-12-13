@@ -5,10 +5,11 @@ enum WidgetKind {
     static let sleep = "VitaSleepWidget"
     static let activity = "VitaActivityWidget"
     static let food = "VitaFoodWidget"
+    static let dishes = "VitaDishesWidget"
 }
 
 /// Data the app and the widgets both read and write, kept in the App Group.
-/// The app reloads it whenever it becomes active, so edits made from a widget are picked up.
+/// The app reloads it whenever it becomes active, so taps on a widget are picked up.
 enum SharedStore {
     private static var defaults: UserDefaults { AppGroup.defaults }
 
@@ -23,6 +24,11 @@ enum SharedStore {
 
     private static func encode<T: Encodable>(_ value: T, _ key: String) {
         defaults.set(try? JSONEncoder().encode(value), forKey: key)
+    }
+
+    static var meals: [Meal] {
+        get { decode("meals") ?? [] }
+        set { encode(newValue, "meals") }
     }
 
     static var sleepLogs: [SleepLog] {
@@ -40,70 +46,73 @@ enum SharedStore {
         set { encode(newValue, "activityPresets") }
     }
 
-    static var usualDay: UsualDay? {
-        get { decode("usualDay") }
-        set { encode(newValue, "usualDay") }
+    static var dishes: [Dish] {
+        get { decode("dishes") ?? [] }
+        set { encode(newValue, "dishes") }
     }
 
-    /// −/+ percentage on the usual day, by day key ("2026-12-13": 10).
-    static var foodAdjustments: [String: Int] {
-        get { decode("foodAdjustments") ?? [:] }
-        set { encode(newValue, "foodAdjustments") }
-    }
+    // MARK: Sleep
 
-    static func foodPercent(on day: Date = .now) -> Int { foodAdjustments[dayKey(day)] ?? 0 }
-
-    /// Today's percentage ± `step`, kept between −50% and +50%; nil resets to the usual day.
-    static func adjustFood(by step: Int?, now: Date = .now) {
-        var all = foodAdjustments
-        let key = dayKey(now)
-        let next = step.map { min(max((all[key] ?? 0) + $0, -50), 50) } ?? 0
-        all[key] = next == 0 ? nil : next
-        // Keep about two months.
-        if all.count > 70 { all = all.filter { $0.key >= dayKey(now.addingTimeInterval(-60 * 86400)) } }
-        foodAdjustments = all
-    }
-
-    // MARK: Sleep widget
-
-    private struct Draft: Codable {
-        var day: String
-        var hours: Double
-    }
-
-    /// Last night as the Sleep widget shows it: the unsaved −/+ value if there is one, else what's known.
-    static func sleepShown(snapshot: WidgetSnapshot, now: Date = .now) -> (hours: Double, edited: Bool) {
-        if let d: Draft = decode("sleepDraft"), d.day == dayKey(now) { return (d.hours, true) }
-        return (snapshot.lastNight, false)
-    }
-
+    /// −/+ on the Sleep widget: changes last night right away. Tomorrow starts again from your usual night.
     static func adjustSleep(minutes: Int, now: Date = .now) {
-        let snapshot = WidgetSnapshot.load() ?? .placeholder
-        let current = sleepShown(snapshot: snapshot, now: now).hours
-        let hours = min(max(((current * 60 + Double(minutes)) / 15).rounded() * 15 / 60, 0), 14)
-        encode(Draft(day: dayKey(now), hours: hours), "sleepDraft")
-    }
-
-    /// Saves the shown value as last night's sleep (the night that ended this morning).
-    static func saveSleep(now: Date = .now) {
         guard var snapshot = WidgetSnapshot.load() else { return }
-        let hours = sleepShown(snapshot: snapshot, now: now).hours
+        let hours = min(max(((snapshot.lastNight * 60 + Double(minutes)) / 15).rounded() * 15 / 60, 0), 14)
         let key = dayKey(now)
-        sleepLogs = Array(sleepLogs.filter { $0.day != key }.suffix(60)) + [SleepLog(day: key, hours: hours, quality: nil)]
-        defaults.removeObject(forKey: "sleepDraft")
+        let previous = sleepLogs.first { $0.day == key }
+        sleepLogs = Array(sleepLogs.filter { $0.day != key }.suffix(60)) + [SleepLog(day: key, hours: hours, quality: previous?.quality)]
         snapshot.setLastNight(hours, source: .saved)
         snapshot.save()
     }
 
-    // MARK: Activity widget
+    // MARK: Activities
 
-    static func logPreset(id: UUID, now: Date = .now) {
+    /// Usual activities already logged today.
+    static func presetsDoneToday(now: Date = .now) -> Set<UUID> {
+        Set(workoutLogs.filter { Calendar.current.isDate($0.date, inSameDayAs: now) }.compactMap(\.presetID))
+    }
+
+    /// Logs the activity as done now, or undoes it if it was already logged today.
+    static func togglePreset(id: UUID, now: Date = .now) {
         guard let preset = activityPresets.first(where: { $0.id == id }) else { return }
         var snapshot = WidgetSnapshot.load() ?? .placeholder
-        workoutLogs = Array(workoutLogs.suffix(500)) + [preset.workout(at: now, weightKg: snapshot.weightKg)]
-        snapshot.weekWorkoutMinutes += preset.minutes
-        snapshot.lastActivity = preset.title
-        snapshot.lastActivityAt = now
+        var logs = workoutLogs
+        if let i = logs.lastIndex(where: { $0.presetID == id && Calendar.current.isDate($0.date, inSameDayAs: now) }) {
+            snapshot.weekWorkoutMinutes = max(snapshot.weekWorkoutMinutes - logs[i].minutes, 0)
+            logs.remove(at: i)
+        } else {
+            logs = Array(logs.suffix(500)) + [preset.workout(at: now, weightKg: snapshot.weightKg)]
+            snapshot.weekWorkoutMinutes += preset.minutes
+        }
+        workoutLogs = logs
+        snapshot.save()
+    }
+
+    // MARK: Dishes
+
+    static func dishKey(_ dish: UUID, _ meal: MealType) -> String { "\(dish.uuidString)|\(meal.rawValue)" }
+
+    /// "dishID|meal" for each dish logged today, so the widget can show it as ticked.
+    static func dishesDoneToday(now: Date = .now) -> Set<String> {
+        Set(meals.filter { Calendar.current.isDate($0.date, inSameDayAs: now) }
+            .compactMap { m in m.dishID.map { dishKey($0, m.type) } })
+    }
+
+    /// Logs the dish as that meal now, or removes it if it was already logged as that meal today.
+    static func toggleDish(id: UUID, as type: MealType, now: Date = .now) {
+        guard let dish = dishes.first(where: { $0.id == id }) else { return }
+        var snapshot = WidgetSnapshot.load() ?? .placeholder
+        var all = meals
+        if let i = all.lastIndex(where: { $0.dishID == id && $0.type == type && Calendar.current.isDate($0.date, inSameDayAs: now) }) {
+            snapshot.calories = max(snapshot.calories - all[i].calories, 0)
+            snapshot.mealsToday = max(snapshot.mealsToday - 1, 0)
+            all.remove(at: i)
+        } else {
+            all.append(dish.logged(as: type, at: now))
+            snapshot.calories += dish.calories
+            snapshot.mealsToday += 1
+        }
+        meals = all
+        if !snapshot.foodWeek.isEmpty { snapshot.foodWeek[snapshot.foodWeek.count - 1] = snapshot.calories }
         snapshot.save()
     }
 

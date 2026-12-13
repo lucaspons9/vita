@@ -31,23 +31,17 @@ private struct Pill: View {
 
 // MARK: Sleep
 
-/// Medium widget: last night, the week's nights, and −30 / +30 / Save.
+/// Medium widget: last night, the week's nights, and −30 / +30 that change last night right away.
 struct SleepWidgetView: View {
     var snapshot: WidgetSnapshot
-    /// What's shown for last night (includes unsaved −/+ changes).
-    var hours: Double
-    var edited: Bool
 
     private var status: String {
-        if edited { return "Not saved yet" }
         switch snapshot.sleepSource {
-        case .saved: return "Saved"
+        case .saved: return "Adjusted by you"
         case .measured: return "From Apple Health"
-        case .assumed: return "Your usual schedule"
+        case .assumed: return "Your usual night"
         }
     }
-
-    private var isSaved: Bool { !edited && snapshot.sleepSource == .saved }
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -55,43 +49,30 @@ struct SleepWidgetView: View {
                 Label("Last night", systemImage: "moon.fill")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Palette.sleep)
-                Text(formatHM(hours: hours))
+                Text(formatHM(hours: snapshot.lastNight))
                     .font(.system(size: 30, weight: .bold, design: .rounded))
                     .contentTransition(.numericText())
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.top, 2)
                 Text(status)
-                    .font(.system(size: 11, weight: edited ? .semibold : .regular))
-                    .foregroundStyle(edited ? Palette.sleep : Palette.secondary)
+                    .font(.system(size: 11)).foregroundStyle(Palette.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 6)
                 HStack(spacing: 6) {
-                    Button(intent: AdjustSleepIntent(minutes: -30)) { Pill(text: "−30", color: Palette.sleep) }
+                    Button(intent: AdjustSleepIntent(minutes: -30)) { Pill(text: "−30 min", color: Palette.sleep) }
                         .buttonStyle(.plain)
-                    Button(intent: AdjustSleepIntent(minutes: 30)) { Pill(text: "+30", color: Palette.sleep) }
+                    Button(intent: AdjustSleepIntent(minutes: 30)) { Pill(text: "+30 min", color: Palette.sleep) }
                         .buttonStyle(.plain)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            VStack(alignment: .trailing, spacing: 0) {
-                SleepWeekBars(nights: nights, goal: snapshot.sleepGoal)
-                Spacer(minLength: 6)
-                Button(intent: SaveSleepIntent()) {
-                    Pill(text: isSaved ? "Saved" : "Save", symbol: isSaved ? "checkmark" : nil,
-                         filled: !isSaved, color: isSaved ? Palette.secondary : Palette.sleep)
-                }
-                .buttonStyle(.plain)
-            }
-            .frame(maxWidth: .infinity)
+            SleepWeekBars(nights: snapshot.sleepWeek.isEmpty ? [snapshot.lastNight] : snapshot.sleepWeek,
+                          goal: snapshot.sleepGoal)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
         }
         .foregroundStyle(Palette.ink)
-    }
-
-    private var nights: [Double] {
-        var week = snapshot.sleepWeek.isEmpty ? [hours] : snapshot.sleepWeek
-        week[week.count - 1] = hours
-        return week
     }
 }
 
@@ -99,7 +80,7 @@ struct SleepWidgetView: View {
 private struct SleepWeekBars: View {
     var nights: [Double]
     var goal: Double
-    private let height: CGFloat = 64
+    private let height: CGFloat = 88
     private let top: Double = 10
 
     var body: some View {
@@ -148,6 +129,8 @@ private struct SleepWeekBars: View {
 struct ActivityWidgetView: View {
     var snapshot: WidgetSnapshot
     var presets: [ActivityPreset]
+    /// Usual activities already logged today: their button shows as done.
+    var done: Set<UUID> = []
 
     private var lastToday: String? {
         guard let name = snapshot.lastActivity, let at = snapshot.lastActivityAt,
@@ -194,8 +177,10 @@ struct ActivityWidgetView: View {
             } else {
                 HStack(spacing: 8) {
                     ForEach(presets.prefix(2)) { preset in
-                        Button(intent: LogActivityIntent(presetID: preset.id.uuidString)) {
-                            Pill(text: preset.title, symbol: preset.kind.symbol, color: Palette.steps)
+                        let isDone = done.contains(preset.id)
+                        Button(intent: ToggleActivityIntent(presetID: preset.id.uuidString)) {
+                            Pill(text: preset.title, symbol: isDone ? "checkmark" : preset.kind.symbol,
+                                 filled: isDone, color: Palette.steps)
                         }
                         .buttonStyle(.plain)
                     }
@@ -224,18 +209,9 @@ private struct Bar: View {
 
 // MARK: Food
 
-/// Medium widget: today's food as your usual day, −10% / +10%, and the mic for detail.
+/// Medium widget: today's food against your plan, the week, and Dictate (opens the app to the mic).
 struct FoodWidgetView: View {
     var snapshot: WidgetSnapshot
-    var percent: Int
-
-    private var calories: Int { snapshot.caloriesToday(percent: percent) }
-
-    private var status: String {
-        guard snapshot.usualDaySet else { return "Set your usual day in Vita → You" }
-        let usual = percent == 0 ? "Usual day" : "Usual day \(percent > 0 ? "+" : "−")\(abs(percent))%"
-        return snapshot.loggedCalories > 0 ? "\(usual) + logged meals" : usual
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -245,44 +221,32 @@ struct FoodWidgetView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Palette.food)
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(calories.formatted())
+                        Text(snapshot.calories.formatted())
                             .font(.system(size: 28, weight: .bold, design: .rounded))
                             .contentTransition(.numericText())
                         Text("kcal").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.secondary)
                     }
                     .padding(.top, 2)
-                    Text(status)
-                        .font(.system(size: 11, weight: percent == 0 ? .regular : .semibold))
-                        .foregroundStyle(percent == 0 ? Palette.secondary : Palette.food)
+                    Text("of \(snapshot.calorieGoal.formatted()) · \(snapshot.mealsToday == 1 ? "1 meal" : "\(snapshot.mealsToday) meals")")
+                        .font(.system(size: 11)).foregroundStyle(Palette.secondary)
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 FoodWeekBars(days: week, goal: snapshot.calorieGoal)
                     .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
             }
             Spacer(minLength: 0)
-            HStack(spacing: 6) {
-                Link(destination: URL(string: "vita://log-food")!) {
-                    Pill(text: "Log", symbol: "mic.fill", filled: true, color: Palette.food)
-                }
-                if snapshot.usualDaySet {
-                    Button(intent: AdjustFoodIntent(percent: -10)) { Pill(text: "−10%", color: Palette.food) }
-                        .buttonStyle(.plain)
-                    Button(intent: AdjustFoodIntent(percent: 10)) { Pill(text: "+10%", color: Palette.food) }
-                        .buttonStyle(.plain)
-                    if percent != 0 {
-                        Button(intent: AdjustFoodIntent(percent: 0)) { Pill(text: "Usual", color: Palette.secondary) }
-                            .buttonStyle(.plain)
-                    }
-                }
+            Link(destination: URL(string: "vita://log-food")!) {
+                Pill(text: "Dictate what you ate", symbol: "mic.fill", filled: true, color: Palette.food)
             }
         }
         .foregroundStyle(Palette.ink)
     }
 
     private var week: [Int] {
-        var w = snapshot.foodWeek.isEmpty ? [calories] : snapshot.foodWeek
-        w[w.count - 1] = calories
+        var w = snapshot.foodWeek.isEmpty ? [snapshot.calories] : snapshot.foodWeek
+        w[w.count - 1] = snapshot.calories
         return w
     }
 }
@@ -311,5 +275,91 @@ private struct FoodWeekBars: View {
                 .frame(height: 1)
                 .offset(y: -CGFloat(Double(goal) / max(top, 1)) * height)
         }
+    }
+}
+
+// MARK: My dishes
+
+/// Large widget: up to three meal columns of your dishes. Tap a dish to log it (tap again to remove it).
+struct DishesWidgetView: View {
+    var snapshot: WidgetSnapshot
+    var columns: [DishColumn]
+    /// "dishID|meal" logged today.
+    var done: Set<String>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("My dishes", systemImage: "fork.knife")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.food)
+                Spacer()
+                Text("\(snapshot.calories.formatted()) / \(snapshot.calorieGoal.formatted()) kcal")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.secondary)
+                Link(destination: URL(string: "vita://dishes")!) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Palette.food)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(Palette.food.opacity(0.12)))
+                }
+            }
+            if columns.allSatisfy({ $0.dishes.isEmpty }) {
+                Spacer()
+                Text("Add the dishes you eat most in Vita → You → My dishes. They'll show up here, one tap to log.")
+                    .font(.system(size: 13)).foregroundStyle(Palette.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                Spacer()
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(columns) { column in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(column.meal.title, systemImage: column.meal.symbol)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Palette.secondary)
+                                .lineLimit(1)
+                            ForEach(column.dishes.prefix(5)) { dish in
+                                DishButton(dish: dish, meal: column.meal,
+                                           done: done.contains(SharedStore.dishKey(dish.id, column.meal)))
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+        .foregroundStyle(Palette.ink)
+    }
+}
+
+private struct DishButton: View {
+    var dish: Dish
+    var meal: MealType
+    var done: Bool
+
+    var body: some View {
+        Button(intent: ToggleDishIntent(dishID: dish.id.uuidString, meal: meal.rawValue)) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(dish.name)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                HStack(spacing: 3) {
+                    if done { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)) }
+                    Text("\(dish.calories) kcal").font(.system(size: 10, weight: .medium))
+                }
+                .opacity(done ? 1 : 0.75)
+            }
+            .foregroundStyle(done ? .white : Palette.ink)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(done ? Palette.food : Palette.food.opacity(0.1)))
+        }
+        .buttonStyle(.plain)
     }
 }

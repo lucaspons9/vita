@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -169,19 +170,17 @@ struct VitaScoreWidget: Widget {
 struct ActionEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot
-    let sleepHours: Double
-    let sleepEdited: Bool
     let presets: [ActivityPreset]
-    let foodPercent: Int
+    let presetsDone: Set<UUID>
 
     static func current(preview: Bool = false) -> ActionEntry {
-        let snapshot = preview ? .placeholder : (WidgetSnapshot.load() ?? .placeholder)
-        let shown: (hours: Double, edited: Bool) = preview ? (snapshot.lastNight, false) : SharedStore.sleepShown(snapshot: snapshot)
-        let presets = preview
-            ? [ActivityPreset(kind: .run, minutes: 40, distanceKm: 7), ActivityPreset(kind: .gym, minutes: 30)]
-            : SharedStore.activityPresets
-        return ActionEntry(date: .now, snapshot: snapshot, sleepHours: shown.hours, sleepEdited: shown.edited, presets: presets,
-                           foodPercent: preview ? 10 : SharedStore.foodPercent())
+        if preview {
+            return ActionEntry(date: .now, snapshot: .placeholder,
+                               presets: [ActivityPreset(kind: .run, minutes: 40, distanceKm: 7), ActivityPreset(kind: .gym, minutes: 30)],
+                               presetsDone: [])
+        }
+        return ActionEntry(date: .now, snapshot: WidgetSnapshot.load() ?? .placeholder,
+                           presets: SharedStore.activityPresets, presetsDone: SharedStore.presetsDoneToday())
     }
 }
 
@@ -193,18 +192,20 @@ struct ActionProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ActionEntry>) -> Void) {
-        completion(Timeline(entries: [.current()], policy: .after(.now.addingTimeInterval(30 * 60))))
+        // Refresh after midnight too, so ticks and last night reset for the new day.
+        let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86400)).addingTimeInterval(60)
+        completion(Timeline(entries: [.current()], policy: .after(min(midnight, .now.addingTimeInterval(30 * 60)))))
     }
 }
 
 struct SleepWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.sleep, provider: ActionProvider()) { entry in
-            SleepWidgetView(snapshot: entry.snapshot, hours: entry.sleepHours, edited: entry.sleepEdited)
+            SleepWidgetView(snapshot: entry.snapshot)
                 .containerBackground(.white, for: .widget)
         }
         .configurationDisplayName("Sleep")
-        .description("Last night and your week. Adjust by 30 min and save, without opening Vita.")
+        .description("Last night and your week. −30 / +30 min changes last night right away.")
         .supportedFamilies([.systemMedium])
     }
 }
@@ -212,7 +213,7 @@ struct SleepWidget: Widget {
 struct ActivityWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.activity, provider: ActionProvider()) { entry in
-            ActivityWidgetView(snapshot: entry.snapshot, presets: entry.presets)
+            ActivityWidgetView(snapshot: entry.snapshot, presets: entry.presets, done: entry.presetsDone)
                 .containerBackground(.white, for: .widget)
         }
         .configurationDisplayName("Activity")
@@ -224,12 +225,115 @@ struct ActivityWidget: Widget {
 struct FoodWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.food, provider: ActionProvider()) { entry in
-            FoodWidgetView(snapshot: entry.snapshot, percent: entry.foodPercent)
+            FoodWidgetView(snapshot: entry.snapshot)
                 .containerBackground(.white, for: .widget)
         }
         .configurationDisplayName("Food")
-        .description("Today counts as your usual day. Nudge it −10% or +10%, or say what you ate.")
+        .description("Today's calories and your week. Dictate what you ate.")
         .supportedFamilies([.systemMedium])
+    }
+}
+
+// MARK: My dishes (configurable)
+
+struct DishEntity: AppEntity {
+    var id: String
+    var name: String
+    var meal: String
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Dish"
+    static var defaultQuery = DishQuery()
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)", subtitle: "\(MealType(rawValue: meal)?.title ?? meal)")
+    }
+
+    init(_ dish: Dish) {
+        id = dish.id.uuidString
+        name = dish.name
+        meal = dish.meal.rawValue
+    }
+}
+
+struct DishQuery: EntityQuery {
+    private var all: [DishEntity] {
+        SharedStore.dishes
+            .sorted { (MealType.allCases.firstIndex(of: $0.meal) ?? 0, $0.name) < (MealType.allCases.firstIndex(of: $1.meal) ?? 0, $1.name) }
+            .map(DishEntity.init)
+    }
+
+    func entities(for identifiers: [DishEntity.ID]) async throws -> [DishEntity] {
+        all.filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [DishEntity] { all }
+}
+
+/// Long-press → Edit Widget: which meals to show, and which dishes in each (up to 5; empty = your first five).
+struct DishesConfiguration: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "My dishes"
+    static var description = IntentDescription("Choose the meals and dishes to show.")
+
+    @Parameter(title: "Show breakfast", default: true) var showBreakfast: Bool
+    @Parameter(title: "Breakfast dishes") var breakfast: [DishEntity]?
+    @Parameter(title: "Show lunch", default: true) var showLunch: Bool
+    @Parameter(title: "Lunch dishes") var lunch: [DishEntity]?
+    @Parameter(title: "Show dinner", default: true) var showDinner: Bool
+    @Parameter(title: "Dinner dishes") var dinner: [DishEntity]?
+
+    init() {}
+
+    func columns(from dishes: [Dish]) -> [DishColumn] {
+        let byID = Dictionary(dishes.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { a, _ in a })
+        let setup: [(MealType, Bool, [DishEntity]?)] = [(.breakfast, showBreakfast, breakfast), (.lunch, showLunch, lunch), (.dinner, showDinner, dinner)]
+        return setup.filter { $0.1 }.map { meal, _, chosen in
+            let picked = (chosen ?? []).compactMap { byID[$0.id] }
+            return DishColumn(meal: meal, dishes: Array((picked.isEmpty ? dishes.filter { $0.meal == meal } : picked).prefix(5)))
+        }
+    }
+}
+
+struct DishesEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot
+    let columns: [DishColumn]
+    let done: Set<String>
+}
+
+struct DishesProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> DishesEntry {
+        let sample = [Dish(name: "Ham and cheese sandwich", meal: .breakfast, calories: 420),
+                      Dish(name: "Chicken, rice and salad", meal: .lunch, calories: 650),
+                      Dish(name: "Salmon with potatoes", meal: .dinner, calories: 620)]
+        return DishesEntry(date: .now, snapshot: .placeholder,
+                           columns: [.breakfast, .lunch, .dinner].map { m in DishColumn(meal: m, dishes: sample.filter { $0.meal == m }) },
+                           done: [])
+    }
+
+    func snapshot(for configuration: DishesConfiguration, in context: Context) async -> DishesEntry {
+        context.isPreview && SharedStore.dishes.isEmpty ? placeholder(in: context) : entry(configuration)
+    }
+
+    func timeline(for configuration: DishesConfiguration, in context: Context) async -> Timeline<DishesEntry> {
+        let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86400)).addingTimeInterval(60)
+        return Timeline(entries: [entry(configuration)], policy: .after(min(midnight, .now.addingTimeInterval(30 * 60))))
+    }
+
+    private func entry(_ configuration: DishesConfiguration) -> DishesEntry {
+        DishesEntry(date: .now, snapshot: WidgetSnapshot.load() ?? .placeholder,
+                    columns: configuration.columns(from: SharedStore.dishes), done: SharedStore.dishesDoneToday())
+    }
+}
+
+struct DishesWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: WidgetKind.dishes, intent: DishesConfiguration.self, provider: DishesProvider()) { entry in
+            DishesWidgetView(snapshot: entry.snapshot, columns: entry.columns, done: entry.done)
+                .containerBackground(.white, for: .widget)
+        }
+        .configurationDisplayName("My dishes")
+        .description("Your usual dishes by meal. Tap to log, tap again to remove. Edit the widget to pick meals and dishes.")
+        .supportedFamilies([.systemLarge])
     }
 }
 
@@ -239,6 +343,7 @@ struct VitaWidgetBundle: WidgetBundle {
         SleepWidget()
         ActivityWidget()
         FoodWidget()
+        DishesWidget()
         VitaScoreWidget()
         VitaWidget()
     }
