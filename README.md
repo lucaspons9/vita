@@ -10,7 +10,7 @@ A minimalist, proactive health companion for iOS: tell it what you ate by voice,
 - **Proactive reminders** that react to what actually happened: meal reminders disappear once that meal is logged or skipped, the step nudge only fires when you're behind, wind-down comes earlier after a short night. Actions: *Log by voice*, *Skip this meal*, *Remind me later*. Meal times adapt to when you actually log.
 - **Background updates**: Apple Health background delivery (steps hourly, sleep immediately) and iOS background refresh re-plan reminders and refresh widgets without opening the app
 - **Busy period**: earlier bedtime, lower step goal, no calorie cut
-- **Stats**: week / month charts for Vita Score, sleep, steps, calories
+- **Stats**: a "Focus this week" card naming the one thing to work on (sleep, walking and food first, workouts once those are on track), then Sleep (average, nights on goal, sleep debt), Walking (steps a day, days on goal, best day), Workouts (this week vs your weekly goal, streak), Food (calories on fully logged days, protein days, logging streak), how sleep shapes your next day, best/worst day, and week / month Trends charts
 - **Widgets**: Vita Score (small, medium, lock-screen circular) and Today (small, medium, lock screen circular/rectangular/inline)
 
 ## Build

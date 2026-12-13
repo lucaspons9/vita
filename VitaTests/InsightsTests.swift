@@ -14,7 +14,7 @@ final class InsightsTests: XCTestCase {
     private func day(_ offset: Int) -> Date { cal.date(byAdding: .day, value: -offset, to: cal.startOfDay(for: today))! }
 
     private func summary(_ offset: Int, score: Int? = 70, sleep: Double = 0, workout: Int = 0, kcal: Int = 0,
-                         protein: Int = 0, meals: Int = 0, weakest: VitaScore.Part? = nil) -> DaySummary {
+                         protein: Int = 0, meals: Int = 0, steps: Int = 3000, weakest: VitaScore.Part? = nil) -> DaySummary {
         let s = score.map { total -> VitaScore in
             switch weakest {
             case .sleep: VitaScore(sleep: 40, activity: 90, food: 85, total: total)
@@ -23,44 +23,88 @@ final class InsightsTests: XCTestCase {
             case nil: VitaScore(sleep: 95, activity: 90, food: 85, total: total)
             }
         }
-        return DaySummary(date: day(offset), score: s, sleepHours: sleep, steps: 3000, workoutMinutes: workout,
+        return DaySummary(date: day(offset), score: s, sleepHours: sleep, steps: steps, workoutMinutes: workout,
                           calories: kcal, protein: protein, mealCount: meals)
     }
 
-    func testWeekComparisonSleepSentence() {
-        let days = (0..<7).map { summary($0, sleep: 6 + 50 / 60) } + (7..<14).map { summary($0, sleep: 7 + 10 / 60) }
-        let sleep = Insights.weekComparison(days, goals: goals, today: today, calendar: cal).first { $0.metric == .sleep }!
-        XCTAssertEqual(sleep.value, "6h 50m avg")
-        XCTAssertEqual(sleep.sentence, "20 min less than last week")
-        XCTAssertEqual(sleep.up, false)
-        XCTAssertEqual(sleep.better, false)
+    func testSleepStatsCountsLastNightAndDebt() {
+        let days = [summary(0, sleep: 7), summary(1, sleep: 8), summary(2, sleep: 6.5), summary(3, sleep: 7.9)]
+            + (7..<14).map { summary($0, sleep: 7.5) }
+        let s = Insights.sleep(days, goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(s.nights, 4)
+        XCTAssertEqual(s.nightsOnGoal, 2) // 8h and 7h 54m (within 15 min)
+        XCTAssertEqual(s.debtHours, 1 + 1.5 + 0.1, accuracy: 0.001)
+        XCTAssertEqual(s.previousAverage!, 7.5, accuracy: 0.001)
     }
 
-    func testWeekComparisonExcludesTodayFromScoreAndCalories() {
-        var days = (1..<7).map { summary($0, score: 80, kcal: 2000) } + (7..<14).map { summary($0, score: 70, kcal: 2400) }
-        days.append(summary(0, score: 10, kcal: 300))
-        let result = Insights.weekComparison(days, goals: goals, today: today, calendar: cal)
-        let score = result.first { $0.metric == .score }!
-        XCTAssertEqual(score.value, "80")
-        XCTAssertEqual(score.sentence, "10 points higher than last week")
-        XCTAssertEqual(score.better, true)
-        let kcal = result.first { $0.metric == .calories }!
-        XCTAssertEqual(kcal.sentence, "400 kcal less than last week")
-        XCTAssertEqual(kcal.better, true)
+    func testStepStatsLeaveOutToday() {
+        let days = [summary(0, steps: 500), summary(1, steps: 9000), summary(2, steps: 7700), summary(3, steps: 4000)]
+        let s = Insights.steps(days, goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(s.days, 3)
+        XCTAssertEqual(s.average, 6900)
+        XCTAssertEqual(s.daysOnGoal, 2) // 9000 and 7700 (≥ 95% of 8000)
+        XCTAssertEqual(s.best?.steps, 9000)
     }
 
-    func testWeekComparisonWorkoutTotals() {
-        let days = [summary(1, workout: 45), summary(3, workout: 60), summary(9, workout: 30)]
-        let w = Insights.weekComparison(days, goals: goals, today: today, calendar: cal).first { $0.metric == .workouts }!
-        XCTAssertEqual(w.value, "1h 45m")
-        XCTAssertEqual(w.sentence, "1h 15m more than last week")
+    func testFoodStatsJudgeCaloriesOnlyOnCompleteDays() {
+        let days = [summary(1, kcal: 2100, protein: 130, meals: 3), summary(2, kcal: 2600, protein: 90, meals: 3),
+                    summary(3, kcal: 500, protein: 20, meals: 1), summary(0, kcal: 2000, meals: 3)]
+        let f = Insights.food(days, goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(f.loggedDays, 3)
+        XCTAssertEqual(f.completeDays, 2)
+        XCTAssertEqual(f.onTargetDays, 1) // 2600 is 30% over, not "on goal"
+        XCTAssertEqual(f.averageCalories, 2350)
+        XCTAssertEqual(f.proteinDays, 1)
     }
 
-    func testWeekComparisonWithoutHistory() {
-        let days = [summary(0, sleep: 7)]
-        let sleep = Insights.weekComparison(days, goals: goals, today: today, calendar: cal).first { $0.metric == .sleep }!
-        XCTAssertEqual(sleep.sentence, "Nothing to compare with yet")
-        XCTAssertNil(sleep.up)
+    func testFocusPicksSleepWhenNightsAreShort() {
+        let days = (0..<7).map { summary($0, sleep: $0 < 2 ? 8 : 6.5, kcal: 2000, meals: 3, steps: 9000) }
+        let f = Insights.focus(days, goals: goals, today: today, calendar: cal)!
+        XCTAssertEqual(f.pillar, .sleep)
+        XCTAssertEqual(f.detail, "2 of 7 nights reached 8h, 7h 30m short this week. Going to bed 60 min earlier would close most of it.")
+    }
+
+    func testFocusPicksWalking() {
+        let days = (0..<8).map { summary($0, sleep: 8, workout: 30, kcal: 2000, meals: 3, steps: 5000) }
+        let f = Insights.focus(days, goals: goals, today: today, calendar: cal)!
+        XCTAssertEqual(f.pillar, .walking)
+        XCTAssertEqual(f.detail, "0 of 7 days reached 8,000 steps, averaging 5,000. A 30 min walk a day closes the gap.")
+    }
+
+    func testFocusOnTrack() {
+        let days = (0..<8).map { summary($0, sleep: 8, workout: 30, kcal: 2000, meals: 3, steps: 9000) }
+        XCTAssertNil(Insights.focus(days, goals: goals, today: today, calendar: cal)!.pillar)
+    }
+
+    func testFocusAsksToLogFoodWhenItsTheGap() {
+        let days = (0..<8).map { summary($0, sleep: 8, workout: 30, steps: 9000) }
+        let f = Insights.focus(days, goals: goals, today: today, calendar: cal)!
+        XCTAssertEqual(f.pillar, .food)
+        XCTAssertEqual(f.title, "Log your meals")
+    }
+
+    func testFocusSuggestsWorkoutsOnlyWhenTheRestIsOnTrack() {
+        let days = (0..<8).map { summary($0, sleep: 8, workout: $0 == 2 ? 45 : 0, kcal: 2000, meals: 3, steps: 9000) }
+        let f = Insights.focus(days, goals: goals, today: today, calendar: cal)!
+        XCTAssertEqual(f.pillar, .workouts)
+        XCTAssertEqual(f.detail, "45 min of 2h 30m in the last 7 days. 3 sessions of ~35 min would get you there.")
+    }
+
+    func testFocusNeedsData() {
+        XCTAssertNil(Insights.focus([summary(1, sleep: 7)], goals: goals, today: today, calendar: cal))
+    }
+
+    func testSleepPatterns() {
+        let rested = (1...4).map { summary($0, sleep: 8, kcal: 2000, meals: 3, steps: 9000) }
+        let short = (5...8).map { summary($0, sleep: 6, kcal: 2300, meals: 3, steps: 6000) }
+        let lines = Insights.sleepPatterns(rested + short, goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(lines, ["After nights of 7h 30m+, you walk 3,000 more steps (9,000 vs 6,000).",
+                               "After short nights you eat 300 kcal more than after good ones."])
+    }
+
+    func testSleepPatternsNeedEnoughNights() {
+        let days = [summary(1, sleep: 8, steps: 9000), summary(2, sleep: 6, steps: 5000)]
+        XCTAssertTrue(Insights.sleepPatterns(days, goals: goals, today: today, calendar: cal).isEmpty)
     }
 
     func testFoodStreakSkipsUnloggedToday() {
@@ -114,11 +158,5 @@ final class InsightsTests: XCTestCase {
         let top = Insights.topFoods(meals, today: today, calendar: cal)
         XCTAssertEqual(top.map(\.name), ["Coffee", "Toast", "Eggs"])
         XCTAssertEqual(top.map(\.count), [3, 2, 2])
-    }
-
-    func testProteinDays() {
-        let days = [summary(0, protein: 200, meals: 1), summary(1, protein: 110, meals: 2),
-                    summary(2, protein: 60, meals: 2), summary(3, protein: 0, meals: 0)]
-        XCTAssertEqual(Insights.proteinDays(days, goal: 120, today: today, calendar: cal), .init(hit: 1, logged: 2))
     }
 }

@@ -23,83 +23,189 @@ struct InsightGoals: Equatable {
 
 /// Plain-language insights over the user's history. Pure functions, so they're easy to test.
 enum Insights {
-    // MARK: This week vs last week
+    // MARK: Windows
 
-    enum Metric: CaseIterable { case score, sleep, workouts, calories }
-
-    struct Comparison: Equatable {
-        var metric: Metric
-        var current: Double?
-        var previous: Double?
-        /// ▲ / ▼, nil when there's nothing to compare or the change is negligible.
-        var up: Bool?
-        /// Whether the change moves toward the goal (nil when neutral).
-        var better: Bool?
-        var value: String
-        var sentence: String
-    }
-
-    /// Last 7 days (ending today) against the 7 before. Today's score and calories are left out of averages
-    /// because the day isn't over; sleep (last night) and workout minutes already count.
-    static func weekComparison(_ days: [DaySummary], goals: InsightGoals, today: Date, calendar cal: Calendar = .current) -> [Comparison] {
+    /// Days whose offset from today (0 = today, 1 = yesterday…) falls in `from...to`.
+    static func window(_ days: [DaySummary], _ from: Int, _ to: Int, today: Date, calendar cal: Calendar = .current) -> [DaySummary] {
         let start = cal.startOfDay(for: today)
-        func window(_ from: Int, _ to: Int) -> [DaySummary] {
-            days.filter {
-                let offset = cal.dateComponents([.day], from: cal.startOfDay(for: $0.date), to: start).day ?? -1
-                return offset >= from && offset <= to
-            }
-        }
-        let this = window(0, 6), last = window(7, 13)
-        let isToday = { (d: DaySummary) in cal.isDate(d.date, inSameDayAs: today) }
-
-        func avg(_ xs: [Double]) -> Double? { xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count) }
-        func scoreAvg(_ ds: [DaySummary]) -> Double? { avg(ds.filter { !isToday($0) }.compactMap { $0.score.map { Double($0.total) } }) }
-        func sleepAvg(_ ds: [DaySummary]) -> Double? { avg(ds.filter { $0.sleepHours > 0 }.map(\.sleepHours)) }
-        func kcalAvg(_ ds: [DaySummary]) -> Double? { avg(ds.filter { !isToday($0) && $0.calories > 0 }.map { Double($0.calories) }) }
-        func workoutTotal(_ ds: [DaySummary]) -> Double? {
-            ds.contains { $0.score != nil || $0.workoutMinutes > 0 } ? Double(ds.reduce(0) { $0 + $1.workoutMinutes }) : nil
-        }
-
-        return Metric.allCases.map { m in
-            switch m {
-            case .score:
-                return compare(m, scoreAvg(this), scoreAvg(last), threshold: 1, format: { "\(Int($0.rounded()))" },
-                               change: { "\(Int($0.rounded())) points" }, more: "higher", less: "lower",
-                               better: { $0 > $1 })
-            case .sleep:
-                return compare(m, sleepAvg(this), sleepAvg(last), threshold: 5 / 60, format: formatHours,
-                               change: { formatDuration(minutes: Int(($0 * 60 / 5).rounded()) * 5) }, more: "more", less: "less",
-                               better: { abs($0 - goals.sleepHours) < abs($1 - goals.sleepHours) }, suffix: " avg")
-            case .workouts:
-                return compare(m, workoutTotal(this), workoutTotal(last), threshold: 1, format: { formatDuration(minutes: Int($0)) },
-                               change: { formatDuration(minutes: Int($0.rounded())) }, more: "more", less: "less",
-                               better: { $0 > $1 })
-            case .calories:
-                return compare(m, kcalAvg(this), kcalAvg(last), threshold: 30, format: { "\((Int(($0 / 10).rounded()) * 10).formatted()) kcal" },
-                               change: { "\((Int(($0 / 10).rounded()) * 10).formatted()) kcal" }, more: "more", less: "less",
-                               better: { abs($0 - Double(goals.calories)) < abs($1 - Double(goals.calories)) }, suffix: " avg")
-            }
+        return days.filter {
+            let offset = cal.dateComponents([.day], from: cal.startOfDay(for: $0.date), to: start).day ?? -1
+            return offset >= from && offset <= to
         }
     }
 
-    private static func compare(_ metric: Metric, _ current: Double?, _ previous: Double?, threshold: Double,
-                                format: (Double) -> String, change: (Double) -> String, more: String, less: String,
-                                better: (Double, Double) -> Bool, suffix: String = "") -> Comparison {
-        guard let current else {
-            return Comparison(metric: metric, current: nil, previous: previous, value: "–", sentence: "Nothing logged this week")
+    private static func mean(_ xs: [Double]) -> Double? { xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count) }
+
+    // MARK: Sleep
+
+    struct SleepStats: Equatable {
+        /// Nights with sleep recorded in the last 7 (last night included).
+        var nights: Int
+        var average: Double?
+        var previousAverage: Double?
+        /// Nights within 15 min of the goal.
+        var nightsOnGoal: Int
+        /// Hours short of the goal, summed over the recorded nights.
+        var debtHours: Double
+        var goal: Double
+    }
+
+    /// The last 7 nights (last night included) against the 7 before.
+    static func sleep(_ days: [DaySummary], goals: InsightGoals, today: Date, calendar cal: Calendar = .current) -> SleepStats {
+        let this = window(days, 0, 6, today: today, calendar: cal).map(\.sleepHours).filter { $0 > 0 }
+        let last = window(days, 7, 13, today: today, calendar: cal).map(\.sleepHours).filter { $0 > 0 }
+        return SleepStats(nights: this.count, average: mean(this), previousAverage: mean(last),
+                          nightsOnGoal: this.filter { $0 >= goals.sleepHours - 0.25 }.count,
+                          debtHours: this.reduce(0) { $0 + max(goals.sleepHours - $1, 0) },
+                          goal: goals.sleepHours)
+    }
+
+    // MARK: Walking
+
+    struct StepStats: Equatable {
+        /// Finished days with steps in the last 7 (today isn't over, so it's left out).
+        var days: Int
+        var average: Int?
+        var previousAverage: Int?
+        /// Days within 5% of the goal.
+        var daysOnGoal: Int
+        var best: DaySummary?
+        var goal: Int
+    }
+
+    static func steps(_ days: [DaySummary], goals: InsightGoals, today: Date, calendar cal: Calendar = .current) -> StepStats {
+        let this = window(days, 1, 7, today: today, calendar: cal).filter { $0.steps > 0 }
+        let last = window(days, 8, 14, today: today, calendar: cal).filter { $0.steps > 0 }
+        func avg(_ ds: [DaySummary]) -> Int? { mean(ds.map { Double($0.steps) }).map { Int($0.rounded()) } }
+        return StepStats(days: this.count, average: avg(this), previousAverage: avg(last),
+                         daysOnGoal: this.filter { Double($0.steps) >= Double(goals.steps) * 0.95 }.count,
+                         best: this.max { $0.steps < $1.steps }, goal: goals.steps)
+    }
+
+    // MARK: Food
+
+    struct FoodStats: Equatable {
+        /// Finished days in the last 7 with any food logged.
+        var loggedDays: Int
+        /// Days with at least two meals: only these say anything about calories.
+        var completeDays: Int
+        /// Complete days within 10% of the calorie goal.
+        var onTargetDays: Int
+        var averageCalories: Int?
+        /// Logged days reaching 90% of the protein goal.
+        var proteinDays: Int
+        var calorieGoal: Int
+        var proteinGoal: Int
+    }
+
+    static func food(_ days: [DaySummary], goals: InsightGoals, today: Date, calendar cal: Calendar = .current) -> FoodStats {
+        let logged = window(days, 1, 7, today: today, calendar: cal).filter { $0.mealCount > 0 }
+        let complete = logged.filter { $0.mealCount >= 2 }
+        let goal = Double(max(goals.calories, 1))
+        return FoodStats(loggedDays: logged.count, completeDays: complete.count,
+                         onTargetDays: complete.filter { abs(Double($0.calories) / goal - 1) <= 0.1 }.count,
+                         averageCalories: mean(complete.map { Double($0.calories) }).map { Int(($0 / 10).rounded()) * 10 },
+                         proteinDays: logged.filter { Double($0.protein) >= Double(goals.protein) * 0.9 }.count,
+                         calorieGoal: goals.calories, proteinGoal: goals.protein)
+    }
+
+    // MARK: Focus
+
+    enum Pillar: String, CaseIterable { case sleep, walking, food, workouts }
+
+    struct Focus: Equatable {
+        /// nil when everything is on track.
+        var pillar: Pillar?
+        var title: String
+        var detail: String
+    }
+
+    /// The one area furthest from its goal over the last 7 days, with a concrete next step.
+    /// Ties go to sleep, then walking: what the app cares about most. Nil without enough data.
+    static func focus(_ days: [DaySummary], goals: InsightGoals, today: Date, calendar cal: Calendar = .current) -> Focus? {
+        let s = sleep(days, goals: goals, today: today, calendar: cal)
+        let st = steps(days, goals: goals, today: today, calendar: cal)
+        let f = food(days, goals: goals, today: today, calendar: cal)
+        let workoutMinutes = window(days, 0, 6, today: today, calendar: cal).reduce(0) { $0 + $1.workoutMinutes }
+
+        // Sleep, walking and food come first; workouts ("a bit of gym") only once those are on track.
+        var core: [(Pillar, Double)] = []
+        if s.nights >= 3 { core.append((.sleep, Double(s.nightsOnGoal) / Double(s.nights))) }
+        if st.days >= 3 { core.append((.walking, Double(st.daysOnGoal) / Double(st.days))) }
+        guard !core.isEmpty || f.loggedDays >= 3 else { return nil }
+        if f.loggedDays >= 3 && f.completeDays >= 2 {
+            core.append((.food, Double(f.onTargetDays) / Double(f.completeDays)))
+        } else {
+            core.append((.food, 0.5)) // Too little logged to judge: worth a nudge, but not above a clear problem.
         }
-        guard let previous else {
-            return Comparison(metric: metric, current: current, previous: nil, value: format(current) + suffix,
-                              sentence: "Nothing to compare with yet")
+        let order = Pillar.allCases
+        let coreWorst = core.min { ($0.1, order.firstIndex(of: $0.0)!) < ($1.1, order.firstIndex(of: $1.0)!) }!
+        let workoutRatio = goals.weeklyWorkoutMinutes > 0 ? min(Double(workoutMinutes) / Double(goals.weeklyWorkoutMinutes), 1) : 1
+        let worst: (Pillar, Double) = coreWorst.1 < 0.7 ? coreWorst : (.workouts, workoutRatio)
+        guard worst.1 < 0.7 else {
+            return Focus(pillar: nil, title: "You're on track", detail: "Sleep, walking, food and workouts all close to plan this week. Keep the rhythm.")
         }
-        let diff = current - previous
-        guard abs(diff) >= threshold else {
-            return Comparison(metric: metric, current: current, previous: previous, value: format(current) + suffix,
-                              sentence: "Same as last week")
+
+        switch worst.0 {
+        case .sleep:
+            let perNight = s.nights > 0 ? s.debtHours / Double(s.nights) : 0
+            let earlier = max(15, min(60, Int((perNight * 60 / 15).rounded()) * 15))
+            return Focus(pillar: .sleep, title: "Sleep more",
+                         detail: "\(s.nightsOnGoal) of \(s.nights) nights reached \(formatHours(s.goal)), \(formatHours(s.debtHours)) short this week. Going to bed \(earlier) min earlier would close most of it.")
+        case .walking:
+            let gap = max(st.goal - (st.average ?? 0), 0)
+            let minutes = max(10, Int((Double(gap) / 100 / 5).rounded()) * 5)
+            return Focus(pillar: .walking, title: "Walk more",
+                         detail: "\(st.daysOnGoal) of \(st.days) days reached \(st.goal.formatted()) steps, averaging \((st.average ?? 0).formatted()). A \(minutes) min walk a day closes the gap.")
+        case .food:
+            if f.loggedDays < 3 || f.completeDays < 2 {
+                return Focus(pillar: .food, title: "Log your meals",
+                             detail: "Food logged on \(f.loggedDays) of the last 7 days. Log every meal for a few days to see where you stand.")
+            }
+            let avg = f.averageCalories ?? f.calorieGoal
+            let direction = avg > f.calorieGoal ? "over" : "under"
+            return Focus(pillar: .food, title: "Eat closer to plan",
+                         detail: "\(f.onTargetDays) of \(f.completeDays) fully logged days landed near \(f.calorieGoal.formatted()) kcal; you averaged \(avg.formatted()), \(abs(avg - f.calorieGoal).formatted()) \(direction).")
+        case .workouts:
+            let left = max(goals.weeklyWorkoutMinutes - workoutMinutes, 0)
+            let sessions = max(1, Int((Double(left) / 45).rounded(.up)))
+            let sessionText = sessions == 1 ? "One \(max(left, 20)) min session" : "\(sessions) sessions of ~\(Int((Double(left) / Double(sessions) / 5).rounded(.up)) * 5) min"
+            return Focus(pillar: .workouts, title: "Move a bit more",
+                         detail: "\(formatDuration(minutes: workoutMinutes)) of \(formatDuration(minutes: goals.weeklyWorkoutMinutes)) in the last 7 days. \(sessionText) would get you there.")
         }
-        return Comparison(metric: metric, current: current, previous: previous, up: diff > 0,
-                          better: better(current, previous), value: format(current) + suffix,
-                          sentence: "\(change(abs(diff))) \(diff > 0 ? more : less) than last week")
+    }
+
+    // MARK: Patterns
+
+    /// How a good night changes the next day, over the last 30 days. Empty until each side has 3+ days
+    /// and the difference is big enough to mean something.
+    static func sleepPatterns(_ days: [DaySummary], goals: InsightGoals, today: Date, calendar cal: Calendar = .current) -> [String] {
+        let recent = window(days, 1, 30, today: today, calendar: cal).filter { $0.sleepHours > 0 }
+        let threshold = goals.sleepHours - 0.5
+        let rested = recent.filter { $0.sleepHours >= threshold }, short = recent.filter { $0.sleepHours < threshold }
+        var out: [String] = []
+
+        let rs = rested.filter { $0.steps > 0 }.map { Double($0.steps) }, ss = short.filter { $0.steps > 0 }.map { Double($0.steps) }
+        if rs.count >= 3, ss.count >= 3, let a = mean(rs), let b = mean(ss), abs(a - b) >= 500 {
+            let diff = Int((abs(a - b) / 100).rounded()) * 100
+            out.append("After nights of \(formatHours(threshold))+, you walk \(diff.formatted()) \(a > b ? "more" : "fewer") steps (\(Int(a.rounded()).formatted()) vs \(Int(b.rounded()).formatted())).")
+        }
+        let rc = rested.filter { $0.mealCount >= 2 }.map { Double($0.calories) }, sc = short.filter { $0.mealCount >= 2 }.map { Double($0.calories) }
+        if rc.count >= 3, sc.count >= 3, let a = mean(rc), let b = mean(sc), abs(a - b) >= 100 {
+            let diff = Int((abs(a - b) / 10).rounded()) * 10
+            out.append("After short nights you eat \(diff.formatted()) kcal \(b > a ? "more" : "less") than after good ones.")
+        }
+        let rsc = rested.compactMap { $0.score.map { Double($0.total) } }, ssc = short.compactMap { $0.score.map { Double($0.total) } }
+        if out.isEmpty, rsc.count >= 3, ssc.count >= 3, let a = mean(rsc), let b = mean(ssc), abs(a - b) >= 5 {
+            out.append("Your Vita Score averages \(Int(a.rounded())) after good nights and \(Int(b.rounded())) after short ones.")
+        }
+        return out
+    }
+
+    /// Change between two values as a short phrase, or nil when it's negligible.
+    static func change(_ current: Double?, _ previous: Double?, threshold: Double, format: (Double) -> String) -> (text: String, up: Bool)? {
+        guard let current, let previous, abs(current - previous) >= threshold else { return nil }
+        return ("\(format(abs(current - previous))) \(current > previous ? "more" : "less") than the week before", current > previous)
     }
 
     // MARK: Streaks
@@ -224,20 +330,6 @@ enum Insights {
             .sorted { ($0.count, $0.last) > ($1.count, $1.last) }
             .prefix(limit)
             .map { FoodCount(name: $0.name, count: $0.count) }
-    }
-
-    struct ProteinDays: Equatable {
-        var hit: Int
-        var logged: Int
-    }
-
-    /// Finished days (last `days` days) with food logged that reached 90% of the protein goal.
-    static func proteinDays(_ days: [DaySummary], goal: Int, window: Int = 30, today: Date, calendar cal: Calendar = .current) -> ProteinDays {
-        let start = cal.startOfDay(for: today)
-        guard let since = cal.date(byAdding: .day, value: -window, to: start) else { return ProteinDays(hit: 0, logged: 0) }
-        let logged = days.filter { $0.mealCount > 0 && $0.date >= since && cal.startOfDay(for: $0.date) < start }
-        let hit = logged.filter { Double($0.protein) >= Double(goal) * 0.9 }.count
-        return ProteinDays(hit: hit, logged: logged.count)
     }
 
     // MARK: Formatting
