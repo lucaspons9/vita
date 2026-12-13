@@ -261,6 +261,7 @@ private struct TrendCard: View {
                     }
             }
         }
+        .chartXScale(domain: labels)
         .chartYScale(domain: max(lo - pad, 0)...(hi + pad))
         .chartXAxis {
             AxisMarks(values: shown) { _ in
@@ -322,14 +323,14 @@ private struct AreaHistoryView: View {
                     .padding(.bottom, 6)
 
                 HStack(spacing: 8) {
-                    Color.clear.frame(width: 52, height: 1)
+                    Color.clear.frame(width: 62, height: 1)
                     HStack(spacing: 4) {
                         ForEach(Array("MTWTFSS".enumerated()), id: \.offset) { _, c in
                             Text(String(c)).font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.secondary)
                                 .frame(maxWidth: .infinity)
                         }
                     }
-                    Color.clear.frame(width: 48, height: 1)
+                    Color.clear.frame(width: 44, height: 1)
                 }
 
                 ForEach(weeks, id: \.self) { start in
@@ -339,7 +340,9 @@ private struct AreaHistoryView: View {
                     HStack(spacing: 8) {
                         Text(cal.isDate(start, equalTo: .now, toGranularity: .weekOfYear) ? "This week" : start.formatted(.dateTime.month(.abbreviated).day()))
                             .font(.system(size: 11.5, weight: .medium)).foregroundStyle(Palette.secondary)
-                            .frame(width: 52, alignment: .leading)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(width: 62, alignment: .leading)
                         HStack(spacing: 4) {
                             ForEach(week, id: \.self) { day in
                                 let future = day > today
@@ -359,7 +362,7 @@ private struct AreaHistoryView: View {
                         Text(area == .workouts ? "\(total) min" : "\(met)/7")
                             .font(.system(size: 11.5, weight: .bold, design: .rounded))
                             .foregroundStyle(Palette.secondary)
-                            .frame(width: 48, alignment: .trailing)
+                            .frame(width: 44, alignment: .trailing)
                     }
                 }
                 Color.clear.frame(height: 90)
