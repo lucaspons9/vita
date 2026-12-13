@@ -93,7 +93,7 @@ struct TodayView: View {
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType, day: selected) }
             .sheet(isPresented: $showFoodLog) { FoodLogSheet(day: selected) }
             .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet(day: selected).workoutSheetStyle() }
-            .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.medium]) }
+            .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.fraction(0.75), .large]) }
             .sheet(item: $detailDay) { DayDetailView(day: $0.date) }
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
             .onAppear { openRequestedVoiceLog(); openRequestedWorkoutLog() }
@@ -162,14 +162,14 @@ struct TodayView: View {
                     .foregroundStyle(Palette.secondary)
                 Text("This week").font(.system(size: 34, weight: .bold))
                 if state.focusSleep {
-                    Text("Sleep first, goals softened")
+                    Text("Busy week · lighter goals, more sleep")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Palette.sleep)
                 }
             }
             Spacer()
             Button { showFocus = true } label: {
-                Label(state.focusSleep ? "Busy" : "Focus", systemImage: state.focusSleep ? "moon.fill" : "scope")
+                Label("Busy week", systemImage: state.focusSleep ? "moon.fill" : "moon")
                     .font(.system(size: 14, weight: .semibold))
                     .padding(.horizontal, 14).padding(.vertical, 9)
                     .foregroundStyle(state.focusSleep ? .white : Palette.ink)
@@ -554,17 +554,43 @@ struct FocusSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let normal = Plan.make(for: state.profile, focusSleep: false)
+        let busy = Plan.make(for: state.profile, focusSleep: true)
+        VStack(alignment: .leading, spacing: 16) {
             Text("How's your week?").font(.system(size: 28, weight: .bold)).padding(.top, 28)
-            OptionCard(symbol: "circle.hexagongrid", title: "Normal", subtitle: "Balanced goals for food, steps and sleep",
+            OptionCard(symbol: "circle.hexagongrid", title: "Normal week", subtitle: "Your usual goals",
                        selected: !state.focusSleep) { state.focusSleep = false; dismiss() }
-            OptionCard(symbol: "moon.fill", title: "Very busy", subtitle: "Can't train much — focus on sleep",
+            OptionCard(symbol: "moon.fill", title: "Busy week", subtitle: "Lighter goals, more sleep",
                        selected: state.focusSleep) { state.focusSleep = true; dismiss() }
-            Text("In a busy period Vita moves your bedtime earlier, lowers your step goal and stops calorie-cutting so you keep your energy.")
-                .font(.system(size: 14)).foregroundStyle(Palette.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("A busy week changes").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.secondary)
+                change("figure.walk", "Steps", normal.steps.formatted(), busy.steps.formatted(), normal.steps != busy.steps)
+                change("dumbbell.fill", "Workouts", "\(normal.weeklyActiveMinutes) min", "\(busy.weeklyActiveMinutes) min",
+                       normal.weeklyActiveMinutes != busy.weeklyActiveMinutes)
+                change("bed.double.fill", "Sleep", Coach.formatHours(normal.sleepHours), Coach.formatHours(busy.sleepHours), true)
+                if normal.calories != busy.calories {
+                    change("fork.knife", "Calories", "\(normal.calories.formatted())", "\(busy.calories.formatted()) kcal", true)
+                }
+            }
+            Text("It stays on until you switch back.")
+                .font(.system(size: 13)).foregroundStyle(Palette.secondary)
             Spacer()
         }
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 22)
+    }
+
+    private func change(_ symbol: String, _ title: String, _ from: String, _ to: String, _ differs: Bool) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).frame(width: 20).foregroundStyle(Palette.secondary)
+            Text(title)
+            Spacer()
+            if differs {
+                Text(from).foregroundStyle(Palette.secondary).strikethrough()
+                Image(systemName: "arrow.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.secondary)
+            }
+            Text(differs ? to : "Same").fontWeight(.semibold)
+        }
+        .font(.system(size: 15))
     }
 }
