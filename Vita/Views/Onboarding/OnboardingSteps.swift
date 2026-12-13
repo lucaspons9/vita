@@ -315,17 +315,12 @@ struct SleepScheduleStep: View {
     }
 
     var body: some View {
-        OnboardingScaffold(title: "What does a normal day look like?",
-                           subtitle: "We'll time your reminders around it.",
-                           progress: progress, back: back, next: {
-                               profile.breakfastMinutes = profile.wakeMinutes + 45
-                               next()
-                           }) {
+        OnboardingScaffold(title: "When do you usually sleep?",
+                           subtitle: "Nights you don't adjust count as this.",
+                           progress: progress, back: back, next: next) {
             VStack(spacing: 12) {
-                timeRow("sun.max.fill", "I wake up at", binding(\.wakeMinutes))
                 timeRow("moon.fill", "I go to bed at", binding(\.bedMinutes))
-                timeRow("fork.knife", "I have lunch at", binding(\.lunchMinutes))
-                timeRow("moon.stars.fill", "I have dinner at", binding(\.dinnerMinutes))
+                timeRow("sun.max.fill", "I wake up at", binding(\.wakeMinutes))
             }
         }
     }

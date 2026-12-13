@@ -90,9 +90,8 @@ enum Coach {
         let (type, minutes) = next
         let delta = minutes - c.now.minutesSinceMidnight
         let when: String
-        if delta > 60 { when = "\(type.title) at \(minutes.clockString)" }
-        else if delta > 0 { when = "\(type.title) in \(delta) min" }
-        else { when = "Time for \(type.title.lowercased())" }
+        // Meal times aren't something you set any more, so no clock times here.
+        when = delta > 0 ? "\(type.title) next" : "Time for \(type.title.lowercased())"
 
         let remaining = max(c.plan.calories - c.caloriesToday, 0)
         let target = min(targetCalories(for: type, plan: c.plan), max(remaining, 200))

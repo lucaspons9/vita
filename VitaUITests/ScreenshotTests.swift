@@ -46,8 +46,10 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments = ["-demo", "-widgetGallery"]
         app.launch()
         shot("widgets")
-        app.swipeUp()
-        shot("widgets-2")
+        for i in 2...4 {
+            app.swipeUp()
+            shot("widgets-\(i)")
+        }
     }
 
     func testMainScreens() {
@@ -82,5 +84,10 @@ final class ScreenshotTests: XCTestCase {
 
         tab("Add")
         shot("add")
+        let food = app.buttons["Food"].firstMatch
+        if food.waitForExistence(timeout: 3) {
+            food.tap()
+            shot("food-log-dishes")
+        }
     }
 }

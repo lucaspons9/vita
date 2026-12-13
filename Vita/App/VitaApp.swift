@@ -25,6 +25,7 @@ struct VitaApp: App {
             // vita://log-food from the Food widget's mic button.
             .onOpenURL { url in
                 if url.host == "log-food" { state.openVoiceLog(nil) }
+                if url.host == "dishes" { state.showDishes = true }
             }
             .tint(Palette.ink)
             .onChange(of: scenePhase) { _, phase in
@@ -92,6 +93,9 @@ struct MainView: View {
             }
             .onChange(of: state.pendingWorkoutLog) { _, open in
                 if open { addSheet = nil; tab = .home }
+            }
+            .sheet(isPresented: Binding(get: { state.showDishes }, set: { state.showDishes = $0 })) {
+                NavigationStack { DishesView() }
             }
     }
 

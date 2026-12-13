@@ -1,7 +1,7 @@
 import AppIntents
 import WidgetKit
 
-/// −/+ on the Sleep widget. Changes what's shown; nothing is stored until Save.
+/// −30 / +30 on the Sleep widget: changes last night's sleep right away.
 struct AdjustSleepIntent: AppIntent {
     static var title: LocalizedStringResource = "Adjust last night's sleep"
     static var isDiscoverable = false
@@ -13,25 +13,14 @@ struct AdjustSleepIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         SharedStore.adjustSleep(minutes: minutes)
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.sleep)
-        return .result()
-    }
-}
-
-struct SaveSleepIntent: AppIntent {
-    static var title: LocalizedStringResource = "Save last night's sleep"
-    static var isDiscoverable = false
-
-    func perform() async throws -> some IntentResult {
-        SharedStore.saveSleep()
         SharedStore.reloadWidgets()
         return .result()
     }
 }
 
-/// One tap on a default activity ("Run 7 km") logs it as done now.
-struct LogActivityIntent: AppIntent {
-    static var title: LocalizedStringResource = "Log a default activity"
+/// One tap on a usual activity logs it (a second tap today undoes it). Doesn't open the app.
+struct ToggleActivityIntent: AppIntent {
+    static var title: LocalizedStringResource = "Log a usual activity"
     static var isDiscoverable = false
 
     @Parameter(title: "Activity") var presetID: String
@@ -40,25 +29,28 @@ struct LogActivityIntent: AppIntent {
     init(presetID: String) { self.presetID = presetID }
 
     func perform() async throws -> some IntentResult {
-        if let id = UUID(uuidString: presetID) { SharedStore.logPreset(id: id) }
+        if let id = UUID(uuidString: presetID) { SharedStore.togglePreset(id: id) }
         SharedStore.reloadWidgets()
         return .result()
     }
 }
 
-/// −10% / +10% on today's usual day of food, or back to the usual day.
-struct AdjustFoodIntent: AppIntent {
-    static var title: LocalizedStringResource = "Adjust today's food"
+/// One tap on a dish logs it as that meal (a second tap today removes it). Doesn't open the app.
+struct ToggleDishIntent: AppIntent {
+    static var title: LocalizedStringResource = "Log a dish"
     static var isDiscoverable = false
 
-    /// 0 resets to the usual day.
-    @Parameter(title: "Percent") var percent: Int
+    @Parameter(title: "Dish") var dishID: String
+    @Parameter(title: "Meal") var meal: String
 
     init() {}
-    init(percent: Int) { self.percent = percent }
+    init(dishID: String, meal: String) {
+        self.dishID = dishID
+        self.meal = meal
+    }
 
     func perform() async throws -> some IntentResult {
-        SharedStore.adjustFood(by: percent == 0 ? nil : percent)
+        if let id = UUID(uuidString: dishID), let type = MealType(rawValue: meal) { SharedStore.toggleDish(id: id, as: type) }
         SharedStore.reloadWidgets()
         return .result()
     }

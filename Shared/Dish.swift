@@ -1,0 +1,27 @@
+import Foundation
+
+/// A dish you eat often ("Ham and cheese sandwich"), estimated once and logged in one tap.
+struct Dish: Codable, Identifiable, Equatable, Hashable {
+    var id = UUID()
+    var name: String
+    /// The meal it usually is; it can still be shown under (and logged as) any meal.
+    var meal: MealType
+    var calories: Int = 0
+    var protein: Int = 0
+    var carbs: Int = 0
+    var fat: Int = 0
+    var healthScore: Int = 7
+
+    func logged(as type: MealType, at date: Date) -> Meal {
+        Meal(date: date, type: type, title: name, transcript: "",
+             items: [FoodItem(name: name, calories: calories, protein: protein, carbs: carbs, fat: fat)],
+             healthScore: healthScore, dishID: id)
+    }
+}
+
+/// One column of the My dishes widget.
+struct DishColumn: Identifiable, Equatable {
+    var meal: MealType
+    var dishes: [Dish]
+    var id: MealType { meal }
+}

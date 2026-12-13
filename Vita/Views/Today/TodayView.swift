@@ -3,6 +3,7 @@ import SwiftUI
 struct TodayView: View {
     @Environment(AppState.self) private var state
     @State private var showVoiceLog = false
+    @State private var showFoodLog = false
     @State private var showFocus = false
     @State private var voiceType: MealType?
     @State private var showSleepCheckIn = false
@@ -22,7 +23,7 @@ struct TodayView: View {
                     WeekScoreCard(compact: compact)
                     gap(compact)
                     WeekRows(compact: compact,
-                             onFood: { voiceType = nil; showVoiceLog = true },
+                             onFood: { showFoodLog = true },
                              onMove: { showWorkoutLog = true },
                              onSleep: { showSleepCheckIn = true })
                     Spacer(minLength: compact ? 8 : 14)
@@ -34,6 +35,7 @@ struct TodayView: View {
             .background(Color.white)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType) }
+            .sheet(isPresented: $showFoodLog) { FoodLogSheet() }
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
             .onAppear { openRequestedVoiceLog(); openRequestedWorkoutLog() }
             .onChange(of: state.pendingWorkoutLog) { _, _ in openRequestedWorkoutLog() }
