@@ -245,13 +245,13 @@ struct DishEntity: AppEntity {
     static var defaultQuery = DishQuery()
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)", subtitle: "\(MealType(rawValue: meal)?.title ?? meal)")
+        DisplayRepresentation(title: "\(name)", subtitle: "\(meal)")
     }
 
     init(_ dish: Dish) {
         id = dish.id.uuidString
         name = dish.name
-        meal = dish.meal.rawValue
+        meal = dish.meals.map(\.title).joined(separator: ", ")
     }
 }
 
@@ -288,7 +288,7 @@ struct DishesConfiguration: WidgetConfigurationIntent {
         let setup: [(MealType, Bool, [DishEntity]?)] = [(.breakfast, showBreakfast, breakfast), (.lunch, showLunch, lunch), (.dinner, showDinner, dinner)]
         return setup.filter { $0.1 }.map { meal, _, chosen in
             let picked = (chosen ?? []).compactMap { byID[$0.id] }
-            return DishColumn(meal: meal, dishes: Array((picked.isEmpty ? dishes.filter { $0.meal == meal } : picked).prefix(5)))
+            return DishColumn(meal: meal, dishes: Array((picked.isEmpty ? dishes.filter { $0.fits(meal) } : picked).prefix(5)))
         }
     }
 }

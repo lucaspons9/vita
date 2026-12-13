@@ -602,6 +602,16 @@ final class AppState {
         return (r.meals, offer)
     }
 
+    /// Splits a spoken list of usual dishes into estimated dishes; also returns whether to offer Vita Pro.
+    func analyzeDishes(_ text: String) async -> ([Dish], offerPro: Bool) {
+        let r = await FoodAnalyzer.analyzeDishes(text, apiKey: openAIKey, transaction: pro.activeTransaction, offline: isDemo)
+        if r.source == .vita || r.limitReached { freeAILogsLeft = r.isPro ? freeAILogsLeft : r.freeRemaining }
+        let today = Self.dayKey(.now)
+        let offer = r.limitReached && paywallShownDay != today
+        if offer { paywallShownDay = today }
+        return (r.dishes, offer)
+    }
+
     func refreshAIStatus() async {
         await pro.load()
         guard !usesOwnKey, let s = await VitaAPI.status(transaction: pro.activeTransaction) else { return }

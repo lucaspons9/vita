@@ -8,6 +8,8 @@ struct Dish: Codable, Identifiable, Equatable, Hashable {
     var shortName: String? = nil
     /// The meal it usually is; it can still be shown under (and logged as) any meal.
     var meal: MealType
+    /// Other meals it's also eaten as (a yogurt for breakfast or a snack). Optional so older saved dishes still load.
+    var alsoFor: [MealType]? = nil
     var calories: Int = 0
     var protein: Int = 0
     var carbs: Int = 0
@@ -16,6 +18,19 @@ struct Dish: Codable, Identifiable, Equatable, Hashable {
 
     static let nameLimit = 40
     static let shortNameLimit = 18
+
+    /// Every meal it's listed under, in the usual meal order.
+    var meals: [MealType] {
+        get { MealType.allCases.filter { $0 == meal || (alsoFor ?? []).contains($0) } }
+        set {
+            let ordered = MealType.allCases.filter(newValue.contains)
+            guard let first = ordered.first else { return }
+            meal = first
+            alsoFor = ordered.count > 1 ? Array(ordered.dropFirst()) : nil
+        }
+    }
+
+    func fits(_ type: MealType) -> Bool { meal == type || (alsoFor ?? []).contains(type) }
 
     /// What the widget shows: the short name if there is one.
     var widgetName: String {

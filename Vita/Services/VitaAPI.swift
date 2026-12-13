@@ -7,6 +7,11 @@ enum VitaAPI {
         case limitReached(pro: Bool)
     }
 
+    enum DishesAnalysis {
+        case ok([Dish], freeRemaining: Int?, pro: Bool)
+        case limitReached(pro: Bool)
+    }
+
     struct Status { var pro: Bool; var freeRemaining: Int }
 
     static var endpoint: URL? {
@@ -17,6 +22,7 @@ enum VitaAPI {
     private struct Response: Decodable {
         var analysis: FoodAnalyzer.Payload?
         var meals: [FoodAnalyzer.Payload]?
+        var dishes: [FoodAnalyzer.DishPayload]?
         var pro: Bool?
         var free_remaining: Int?
         var error: String?
@@ -31,6 +37,15 @@ enum VitaAPI {
         return .ok(meals, freeRemaining: r.free_remaining, pro: r.pro ?? false)
     }
 
+    /// A list of usual dishes, split and estimated in one request (one log). nil when unavailable,
+    /// including a server that predates the `dishes` action.
+    static func analyzeDishes(_ text: String, transaction: String?) async -> DishesAnalysis? {
+        guard let (code, r) = await post(["action": "dishes", "device_id": Keychain.deviceID, "text": text, "transaction": transaction]) else { return nil }
+        if code == 402 { return .limitReached(pro: r.pro ?? false) }
+        guard code == 200, let payloads = r.dishes else { return nil }
+        return .ok(payloads.compactMap(FoodAnalyzer.makeDish), freeRemaining: r.free_remaining, pro: r.pro ?? false)
+    }
+
     static func status(transaction: String?) async -> Status? {
         guard let (code, r) = await post(["action": "status", "device_id": Keychain.deviceID, "transaction": transaction]),
               code == 200 else { return nil }
@@ -41,7 +56,7 @@ enum VitaAPI {
         guard let endpoint else { return nil }
         var req = URLRequest(url: endpoint)
         req.httpMethod = "POST"
-        req.timeoutInterval = 25
+        req.timeoutInterval = 35
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try? JSONSerialization.data(withJSONObject: body.compactMapValues { $0 })
         guard let (data, response) = try? await URLSession.shared.data(for: req),

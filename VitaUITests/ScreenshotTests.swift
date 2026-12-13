@@ -157,6 +157,21 @@ final class ScreenshotTests: XCTestCase {
             shot("my-dishes")
             app.swipeUp()
             shot("my-dishes-2")
+            let byVoice = app.buttons["Add several by voice"].firstMatch
+            if byVoice.waitForExistence(timeout: 3) {
+                byVoice.tap()
+                shot("dishes-by-voice")
+                app.buttons["Type instead"].firstMatch.tap()
+                let multiline = app.textViews.firstMatch
+                let field = multiline.waitForExistence(timeout: 3) ? multiline : app.textFields.firstMatch
+                if field.waitForExistence(timeout: 3) {
+                    field.tap()
+                    field.typeText("For breakfast, oatmeal with banana or toast with egg. Lunch is chicken and rice or a tuna salad. Dinner: salmon with vegetables. Snack: a yogurt or an apple.")
+                    app.buttons["Find my dishes"].firstMatch.tap()
+                    if app.staticTexts["Oatmeal with banana"].waitForExistence(timeout: 10) { shot("dishes-found") }
+                }
+                app.buttons["Close"].firstMatch.tap()
+            }
             app.navigationBars.buttons.firstMatch.tap()
         }
 

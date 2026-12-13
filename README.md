@@ -5,6 +5,7 @@ A minimalist, proactive health companion for iOS: tell it what you ate by voice,
 ## Features
 - One-question-per-screen onboarding (sex, age, height, weight, goal, pace, workouts, daily schedule, focus) → personal plan (kcal + macros, steps, sleep window)
 - **Today**: "Next up" coach card, calories + macros, steps and sleep rings, today's meals
+- **My dishes by voice**: say all your usual dishes in one go ("breakfast is oatmeal or toast with egg, lunch…"); the food AI splits and estimates them in one request, you untick any you don't want, set which meals each is for (it can be several) and fix numbers before adding them
 - **Voice food logging** (on-device speech → OpenAI estimate, or an offline food list fallback). Typing also works.
 - **Vita Score**: one 0–100 number for the day from sleep, activity and food (sleep counts double in a busy period), with a trend vs your week
 - **Proactive reminders** that react to what actually happened: meal reminders disappear once that meal is logged or skipped, the step nudge only fires when you're behind, wind-down comes earlier after a short night. Actions: *Log by voice*, *Skip this meal*, *Remind me later*. Meal times adapt to when you actually log.
@@ -26,7 +27,7 @@ open Vita.xcodeproj
 Set your Team in Signing & Capabilities for both targets. HealthKit and the App Group `group.com.lucaspons.vita` need a paid developer account on device.
 
 ### Optional: AI food estimates
-Food AI order: the user's own OpenAI key (You → Food AI, stored in the Keychain) → Vita's hosted AI (`supabase/functions/analyze-meal`, set `VITA_API_URL` in `project.yml`) → built-in food list. The hosted AI gives each device `FREE_LOGS` (default 50) free logs, then offers Vita Pro (`com.lucaspons.vita.pro.monthly`, €4.99/month, StoreKit config in `Configuration/Vita.storekit`) or the own-key option.
+Food AI order: the user's own OpenAI key (You → Food AI, stored in the Keychain) → Vita's hosted AI (`supabase/functions/analyze-meal`, set `VITA_API_URL` in `project.yml`) → built-in food list. A whole list of dishes said in My dishes → *Add several by voice* is one request and counts as one log. The hosted AI gives each device `FREE_LOGS` (default 50) free logs, then offers Vita Pro (`com.lucaspons.vita.pro.monthly`, €4.99/month, StoreKit config in `Configuration/Vita.storekit`) or the own-key option.
 
 Server: `supabase start && supabase functions serve analyze-meal --env-file supabase/functions/.env` locally; deploy with `supabase db push` and `supabase functions deploy analyze-meal`, secrets `OPENAI_API_KEY` (required), `APP_APPLE_ID` (for production receipts), `ALLOW_XCODE_PURCHASES=true` only on a dev project.
 

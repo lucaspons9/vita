@@ -56,7 +56,7 @@ const SYSTEM_PROMPT =
 
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"];
 
-async function analyze(text: string): Promise<Record<string, unknown>[]> {
+async function chat(system: string, text: string, maxTokens: number): Promise<string> {
   const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
     method: "POST",
     headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
@@ -64,13 +64,17 @@ async function analyze(text: string): Promise<Record<string, unknown>[]> {
       model: MODEL,
       response_format: { type: "json_object" },
       temperature: 0.2,
-      max_tokens: 1200,
-      messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: text }],
+      max_tokens: maxTokens,
+      messages: [{ role: "system", content: system }, { role: "user", content: text }],
     }),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw new Error(`openai ${res.status}`);
-  const content = (await res.json()).choices?.[0]?.message?.content;
+  return (await res.json()).choices?.[0]?.message?.content;
+}
+
+async function analyze(text: string): Promise<Record<string, unknown>[]> {
+  const content = await chat(SYSTEM_PROMPT, text, 1200);
   const parsed = JSON.parse(content);
   const meals = (Array.isArray(parsed?.meals) ? parsed.meals : [parsed])
     .filter((m: any) => Array.isArray(m?.items) && m.items.length > 0 && typeof m?.title === "string")
@@ -78,6 +82,43 @@ async function analyze(text: string): Promise<Record<string, unknown>[]> {
     .map((m: any) => ({ ...m, type: MEAL_TYPES.includes(m.type) ? m.type : null }));
   if (meals.length === 0) throw new Error("bad ai payload");
   return meals;
+}
+
+const DISHES_PROMPT =
+  "You are a nutrition assistant helping someone list the dishes they eat often, so they can log them later in one tap. " +
+  "They describe their usual dishes, in any language, often grouped by meal (\"for breakfast I have oatmeal or toast with egg; " +
+  "lunch is usually chicken and rice\"). Split the text into separate dishes: each alternative (\"or\", \"sometimes\", a new " +
+  "sentence) is its own dish, while things eaten together (\"toast with egg and coffee\") are one dish. Do not invent dishes. " +
+  "Estimate one typical portion of each. Return ONLY JSON: " +
+  '{"dishes": [{"name": dish name in the user\'s language, at most 40 characters, ' +
+  '"short_name": at most 18 characters, for a small widget button, ' +
+  '"meals": array of one or more of "breakfast","lunch","dinner","snack" (the meals the user said; ' +
+  'if none was said, the most likely one; several if they said so, e.g. \"for lunch or dinner\"), ' +
+  '"health_score": integer 1-10, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}.';
+
+const MAX_DISHES = 25;
+
+async function analyzeDishes(text: string): Promise<Record<string, unknown>[]> {
+  const content = await chat(DISHES_PROMPT, text, 3000);
+  const parsed = JSON.parse(content);
+  const dishes = (Array.isArray(parsed?.dishes) ? parsed.dishes : [])
+    .filter((d: any) => typeof d?.name === "string" && d.name.trim() && Number(d?.calories) > 0)
+    .slice(0, MAX_DISHES)
+    .map((d: any) => {
+      const meals = (Array.isArray(d.meals) ? d.meals : [d.meals]).filter((m: unknown) => MEAL_TYPES.includes(m as string));
+      return {
+        name: String(d.name).trim().slice(0, 40),
+        short_name: typeof d.short_name === "string" ? d.short_name.trim().slice(0, 18) : null,
+        meals: meals.length ? [...new Set(meals)] : ["lunch"],
+        health_score: Number(d.health_score) || 6,
+        calories: Number(d.calories) || 0,
+        protein: Number(d.protein) || 0,
+        carbs: Number(d.carbs) || 0,
+        fat: Number(d.fat) || 0,
+      };
+    });
+  if (dishes.length === 0) throw new Error("bad ai payload");
+  return dishes;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -104,7 +145,9 @@ Deno.serve(async (req) => {
   }
 
   const text = (body.text ?? "").trim();
-  if (!text || text.length > 1000) return json({ error: "bad_text" }, 400);
+  // A list of usual dishes runs longer than one meal; it still costs a single log.
+  const forDishes = body.action === "dishes";
+  if (!text || text.length > (forDishes ? 3000 : 1000)) return json({ error: "bad_text" }, 400);
 
   const { data: remaining, error } = await db.rpc("consume_log", {
     p_device: device, p_pro: pro, p_free_limit: FREE_LOGS, p_pro_daily: PRO_DAILY_LOGS,
@@ -113,6 +156,10 @@ Deno.serve(async (req) => {
   if (remaining < 0) return json({ error: pro ? "daily_limit" : "free_limit", pro, free_remaining: 0 }, 402);
 
   try {
+    if (forDishes) {
+      const dishes = await analyzeDishes(text);
+      return json({ dishes, pro, free_remaining: pro ? null : remaining });
+    }
     const meals = await analyze(text);
     // `analysis` (first meal) keeps older app versions working.
     return json({ analysis: meals[0], meals, pro, free_remaining: pro ? null : remaining });

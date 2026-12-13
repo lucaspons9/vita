@@ -27,6 +27,7 @@ struct DishPickerView: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
     var day: Date = .now
+    @State private var addingByVoice = false
 
     var body: some View {
         NavigationStack {
@@ -35,11 +36,12 @@ struct DishPickerView: View {
                     Section {
                         Text("Add the dishes you eat most. Then logging them is one tap, here or from the My dishes widget.")
                             .foregroundStyle(Palette.secondary)
-                        NavigationLink("Add your first dish") { DishesView() }
+                        Button("Say your usual dishes", systemImage: "mic") { addingByVoice = true }
+                        NavigationLink("Add one at a time") { DishesView() }
                     }
                 }
                 ForEach(MealType.allCases) { meal in
-                    let list = state.dishes.filter { $0.meal == meal }
+                    let list = state.dishes.filter { $0.fits(meal) }
                     if !list.isEmpty {
                         Section(meal.title) {
                             ForEach(list) { dish in
@@ -78,6 +80,7 @@ struct DishPickerView: View {
                 }
             }
         }
+        .sheet(isPresented: $addingByVoice) { DishBatchSheet() }
     }
 }
 
@@ -85,11 +88,12 @@ struct DishPickerView: View {
 struct DishesView: View {
     @Environment(AppState.self) private var state
     @State private var editing: Dish?
+    @State private var addingByVoice = false
 
     var body: some View {
         List {
             ForEach(MealType.allCases) { meal in
-                let list = state.dishes.filter { $0.meal == meal }
+                let list = state.dishes.filter { $0.fits(meal) }
                 if !list.isEmpty {
                     Section(meal.title) {
                         ForEach(list) { dish in
@@ -111,12 +115,14 @@ struct DishesView: View {
                 }
             }
             Section {
+                Button("Add several by voice", systemImage: "mic") { addingByVoice = true }
                 Button("Add a dish", systemImage: "plus") { editing = Dish(name: "", meal: .breakfast) }
             } footer: {
-                Text("Pick which meals and dishes the My dishes widget shows by long-pressing it and choosing Edit Widget.")
+                Text("Say all your usual dishes in one go and pick the ones to keep. Pick which meals and dishes the My dishes widget shows by long-pressing it and choosing Edit Widget.")
             }
         }
         .navigationTitle("My dishes")
+        .sheet(isPresented: $addingByVoice) { DishBatchSheet() }
         .sheet(item: $editing) { dish in
             DishEditor(dish: dish) { saved in
                 if let i = state.dishes.firstIndex(where: { $0.id == saved.id }) {
@@ -148,9 +154,11 @@ struct DishEditor: View {
                     TextField("Short name for the widget (optional)", text: Binding(
                         get: { dish.shortName ?? "" },
                         set: { dish.shortName = $0.isEmpty ? nil : String($0.prefix(Dish.shortNameLimit)) }))
-                    Picker("Usually for", selection: $dish.meal) {
-                        ForEach(MealType.allCases) { Text($0.title).tag($0) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Usually for")
+                        MealChips(meals: $dish.meals)
                     }
+                    .padding(.vertical, 2)
                 } footer: {
                     Text(dish.name.count > Dish.shortNameLimit && (dish.shortName ?? "").isEmpty
                          ? "Long names are cut on the widget. A short name like \"Sandwich\" fits better."

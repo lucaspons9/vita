@@ -119,6 +119,108 @@ enum FoodAnalyzer {
     }
 }
 
+// MARK: Many dishes at once
+
+struct DishesResult {
+    var dishes: [Dish]
+    var source: FoodResult.Source
+    var freeRemaining: Int?
+    var isPro = false
+    var limitReached = false
+}
+
+extension FoodAnalyzer {
+    /// "For breakfast oatmeal or toast with egg, lunch is chicken and rice…" → one estimated dish each.
+    /// Same order as `analyze`: own key, then Vita's hosted AI (one log for the whole list), else on-device.
+    static func analyzeDishes(_ text: String, apiKey: String, transaction: String?, offline: Bool = false) async -> DishesResult {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if offline { return DishesResult(dishes: LocalFoodEstimator.estimateDishes(trimmed), source: .offline) }
+        if !apiKey.isEmpty {
+            if let dishes = try? await openAIDishes(trimmed, apiKey: apiKey), !dishes.isEmpty {
+                return DishesResult(dishes: dishes, source: .ownKey)
+            }
+        } else if let hosted = await VitaAPI.analyzeDishes(trimmed, transaction: transaction) {
+            switch hosted {
+            case .ok(let dishes, let remaining, let pro) where !dishes.isEmpty:
+                return DishesResult(dishes: dishes, source: .vita, freeRemaining: remaining, isPro: pro)
+            case .limitReached(let pro):
+                return DishesResult(dishes: LocalFoodEstimator.estimateDishes(trimmed), source: .offline,
+                                    freeRemaining: pro ? nil : 0, isPro: pro, limitReached: !pro)
+            default:
+                break
+            }
+        }
+        return DishesResult(dishes: LocalFoodEstimator.estimateDishes(trimmed), source: .offline)
+    }
+
+    static let dishesPrompt = """
+    You are a nutrition assistant helping someone list the dishes they eat often, so they can log them later in one tap. \
+    They describe their usual dishes, in any language, often grouped by meal ("for breakfast I have oatmeal or toast with egg; \
+    lunch is usually chicken and rice"). Split the text into separate dishes: each alternative ("or", "sometimes", a new \
+    sentence) is its own dish, while things eaten together ("toast with egg and coffee") are one dish. Do not invent dishes. \
+    Estimate one typical portion of each. Return ONLY JSON: \
+    {"dishes": [{"name": dish name in the user's language, at most 40 characters, \
+    "short_name": at most 18 characters, for a small widget button, \
+    "meals": array of one or more of "breakfast","lunch","dinner","snack" (the meals the user said; \
+    if none was said, the most likely one; several if they said so, e.g. "for lunch or dinner"), \
+    "health_score": integer 1-10, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}.
+    """
+
+    struct DishPayload: Decodable {
+        let name: String
+        var short_name: String?
+        var meals: [String]?
+        var health_score: Double?
+        let calories: Double
+        var protein: Double?
+        var carbs: Double?
+        var fat: Double?
+    }
+
+    struct DishesPayload: Decodable { let dishes: [DishPayload] }
+
+    static func makeDish(_ p: DishPayload) -> Dish? {
+        let name = String(p.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Dish.nameLimit))
+        guard !name.isEmpty, p.calories > 0 else { return nil }
+        let short = p.short_name.map { String($0.trimmingCharacters(in: .whitespaces).prefix(Dish.shortNameLimit)) }
+        var dish = Dish(name: name, shortName: short?.isEmpty == false && short != name ? short : nil, meal: .lunch,
+                        calories: Int(p.calories.rounded()), protein: Int((p.protein ?? 0).rounded()),
+                        carbs: Int((p.carbs ?? 0).rounded()), fat: Int((p.fat ?? 0).rounded()),
+                        healthScore: min(max(Int((p.health_score ?? 6).rounded()), 1), 10))
+        let meals = (p.meals ?? []).compactMap(MealType.init(rawValue:))
+        if !meals.isEmpty { dish.meals = meals }
+        return dish
+    }
+
+    private static func openAIDishes(_ text: String, apiKey: String) async throws -> [Dish] {
+        var req = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 30
+        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "model": model,
+            "response_format": ["type": "json_object"],
+            "temperature": 0.2,
+            "max_tokens": 3000, // ~25 dishes; keeps a long ramble cheap
+            "messages": [
+                ["role": "system", "content": dishesPrompt],
+                ["role": "user", "content": text],
+            ],
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        struct Chat: Decodable {
+            struct Choice: Decodable { struct Message: Decodable { let content: String }; let message: Message }
+            let choices: [Choice]
+        }
+        let chat = try JSONDecoder().decode(Chat.self, from: data)
+        guard let content = chat.choices.first?.message.content.data(using: .utf8) else { throw URLError(.cannotParseResponse) }
+        return try JSONDecoder().decode(DishesPayload.self, from: content).dishes.compactMap(makeDish).prefix(25).map { $0 }
+    }
+}
+
 /// Offline fallback: keyword matching against common foods with typical portions.
 enum LocalFoodEstimator {
     private struct Food {
@@ -185,7 +287,7 @@ enum LocalFoodEstimator {
         (.breakfast, ["breakfast", "desayuno", "desayuné", "desayune"]),
         (.lunch, ["lunch", "almuerzo", "comida"]),
         (.dinner, ["dinner", "supper", "cena", "cené", "cene"]),
-        (.snack, ["snack", "merienda", "merendé", "merende"]),
+        (.snack, ["snack", "snacks", "merienda", "merendé", "merende"]),
     ]
 
     /// Splits "pasta for lunch and salad for dinner" (or "lunch: pasta, dinner: salad") into one estimate per meal.
@@ -239,6 +341,43 @@ enum LocalFoodEstimator {
             return [single]
         }
         return meals
+    }
+
+    /// Offline split of a list of usual dishes: sentences and "or" separate dishes, a meal word applies
+    /// until the next one. Only parts with a known food become dishes.
+    static func estimateDishes(_ text: String) -> [Dish] {
+        let lower = text.lowercased()
+        var parts = [lower]
+        for sep in [".", ";", "\n", "!", "?", " or ", " o ", " u ", " sometimes ", " a veces "] {
+            parts = parts.flatMap { $0.components(separatedBy: sep) }
+        }
+        let filler = ["usually", "normally", "often", "sometimes", "i have", "i eat", "i like", "i had", "it's", "is", "are",
+                      "my", "for", "and for", "then", "suelo comer", "suelo tomar", "normalmente", "a veces", "tomo", "como", "de"]
+        var current: MealType?
+        var dishes: [Dish] = []
+        for raw in parts {
+            var part = raw
+            for (type, words) in mealWords {
+                for w in words where part.range(of: "\\b\(w)\\b", options: .regularExpression) != nil {
+                    current = type
+                    part = part.replacingOccurrences(of: "\\b\(w)\\b", with: " ", options: .regularExpression)
+                }
+            }
+            for f in filler {
+                part = part.replacingOccurrences(of: "\\b\(f)\\b", with: " ", options: .regularExpression)
+            }
+            part = part.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            let found = matches(part)
+            guard !found.items.isEmpty else { continue }
+            let name = String(tidy(part).prefix(Dish.nameLimit))
+            guard !name.isEmpty, !dishes.contains(where: { $0.name.lowercased() == name.lowercased() }) else { continue }
+            let a = analysis(found.items, found.scores)
+            dishes.append(Dish(name: name, meal: current ?? .lunch,
+                               calories: a.items.reduce(0) { $0 + $1.calories }, protein: a.items.reduce(0) { $0 + $1.protein },
+                               carbs: a.items.reduce(0) { $0 + $1.carbs }, fat: a.items.reduce(0) { $0 + $1.fat },
+                               healthScore: a.healthScore))
+        }
+        return Array(dishes.prefix(25))
     }
 
     /// "i had pasta for " → "Pasta"

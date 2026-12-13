@@ -10,7 +10,7 @@ struct WidgetGalleryView: View {
         let done = Set(state.loggedMeals.filter { Calendar.current.isDateInToday($0.date) }
             .compactMap { m in m.dishID.map { SharedStore.dishKey($0, m.type) } })
         let columns = [MealType.breakfast, .lunch, .dinner].map { meal in
-            DishColumn(meal: meal, dishes: Array(state.dishes.filter { $0.meal == meal }.prefix(5)))
+            DishColumn(meal: meal, dishes: Array(state.dishes.filter { $0.fits(meal) }.prefix(5)))
         }
         let presetsDone = Set(state.activityPresets.filter { state.presetDone($0) }.map(\.id))
         return ScrollView {
