@@ -1,0 +1,74 @@
+name: App Store screenshots
+
+# Builds Vita on a macOS runner, runs it in the iOS Simulator with demo data and commits
+# the screenshots (and the build log tail) to screenshots/ on the same branch.
+# Run by hand (Actions → App Store screenshots → Run workflow). Uses the largest iPhone (6.9"),
+# the size App Store Connect asks for, and commits the shots to store-screenshots/.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: store-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  store-screenshots:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick Xcode and simulator
+        run: |
+          ls /Applications | grep -i xcode || true
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XCODE" ] && sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          names=[x["name"] for r,v in sorted(d.items(), reverse=True) if "iOS" in r for x in v if x["name"].startswith("iPhone")]
+          pro=[n for n in names if n.endswith("Pro Max")]
+          print((pro or names)[0])')
+          echo "Using $DEVICE"
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+
+      - name: Generate project
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Build and run screenshot tests
+        run: |
+          set -o pipefail
+          rm -rf ~/vita-screenshots
+          xcodebuild test -project Vita.xcodeproj -scheme Vita \
+            -destination "platform=iOS Simulator,name=$DEVICE" \
+            -only-testing:VitaUITests/ScreenshotTests/testMainScreens \
+            -only-testing:VitaUITests/ScreenshotTests/testDarkMode \
+            -only-testing:VitaUITests/ScreenshotTests/testOnboarding \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*Stats|Test Case|\*\*" || true
+          echo "RESULT=$(grep -E '\*\* (TEST|BUILD) (SUCCEEDED|FAILED) \*\*' build.log | tail -1)" >> "$GITHUB_ENV"
+
+      - name: Commit screenshots
+        if: always()
+        run: |
+          rm -rf store-screenshots && mkdir -p store-screenshots
+          cp ~/vita-screenshots/*.png store-screenshots/ 2>/dev/null || true
+          { echo "Device: $DEVICE"; xcodebuild -version; echo "Result: $RESULT"; echo; \
+            grep -E "error:|failed|FAILED" build.log | head -80; echo; echo "--- last lines ---"; tail -40 build.log; } > store-screenshots/build-summary.txt 2>&1 || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add store-screenshots
+          git commit -m "App Store screenshots for ${GITHUB_SHA::7} [skip ci]" || exit 0
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-screenshots
+          path: store-screenshots
