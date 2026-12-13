@@ -59,4 +59,37 @@ struct Workout: Codable, Identifiable, Equatable {
     var calories: Int
     /// Read from Apple Health (Watch, Fitness, Strava…) rather than logged in Vita.
     var fromHealth = false
+    var distanceKm: Double? = nil
+    /// Name of the default activity it was logged from, e.g. "Gym · 3–4 exercises".
+    var note: String? = nil
+}
+
+/// A default activity the user does often ("Run 7 km", "Gym 30 min"), logged in one tap from the Activity widget.
+struct ActivityPreset: Codable, Identifiable, Equatable, Hashable {
+    var id = UUID()
+    var kind: WorkoutKind
+    var minutes: Int
+    var distanceKm: Double?
+    /// Optional own name; otherwise built from kind and distance or minutes.
+    var name: String = ""
+
+    var title: String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty { return trimmed }
+        if let km = distanceKm, km > 0 {
+            return "\(kind.title) \(km.formatted(.number.precision(.fractionLength(0...1)))) km"
+        }
+        return "\(kind.title) \(minutes) min"
+    }
+
+    /// Whether a distance makes sense for this kind of activity.
+    static func hasDistance(_ kind: WorkoutKind) -> Bool {
+        [.run, .walk, .cycling, .swim, .hike].contains(kind)
+    }
+
+    func workout(at end: Date = .now, weightKg: Double) -> Workout {
+        Workout(date: end.addingTimeInterval(-Double(minutes * 60)), kind: kind, minutes: minutes,
+                calories: Int((kind.met * weightKg * Double(minutes) / 60).rounded()),
+                distanceKm: distanceKm, note: title)
+    }
 }

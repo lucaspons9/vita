@@ -34,7 +34,7 @@ struct StatsView: View {
                         WorkoutsCard(weeks: Insights.workoutWeeks(days, goal: goals.weeklyWorkoutMinutes, today: today))
                         FoodCard(stats: Insights.food(days, goals: goals, today: today),
                                  streak: Insights.foodStreak(days, today: today),
-                                 top: Insights.topFoods(state.meals, today: today))
+                                 top: Insights.topFoods(state.loggedMeals, today: today))
                         let patterns = Insights.sleepPatterns(days, goals: goals, today: today)
                         if !patterns.isEmpty { PatternsCard(lines: patterns) }
                         if let bw = Insights.bestAndWorst(days, goals: goals, today: today) {

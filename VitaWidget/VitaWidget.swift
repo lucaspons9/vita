@@ -164,9 +164,81 @@ struct VitaScoreWidget: Widget {
     }
 }
 
+// MARK: Interactive widgets
+
+struct ActionEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot
+    let sleepHours: Double
+    let sleepEdited: Bool
+    let presets: [ActivityPreset]
+    let foodPercent: Int
+
+    static func current(preview: Bool = false) -> ActionEntry {
+        let snapshot = preview ? .placeholder : (WidgetSnapshot.load() ?? .placeholder)
+        let shown: (hours: Double, edited: Bool) = preview ? (snapshot.lastNight, false) : SharedStore.sleepShown(snapshot: snapshot)
+        let presets = preview
+            ? [ActivityPreset(kind: .run, minutes: 40, distanceKm: 7), ActivityPreset(kind: .gym, minutes: 30)]
+            : SharedStore.activityPresets
+        return ActionEntry(date: .now, snapshot: snapshot, sleepHours: shown.hours, sleepEdited: shown.edited, presets: presets,
+                           foodPercent: preview ? 10 : SharedStore.foodPercent())
+    }
+}
+
+struct ActionProvider: TimelineProvider {
+    func placeholder(in context: Context) -> ActionEntry { .current(preview: true) }
+
+    func getSnapshot(in context: Context, completion: @escaping (ActionEntry) -> Void) {
+        completion(.current(preview: context.isPreview))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<ActionEntry>) -> Void) {
+        completion(Timeline(entries: [.current()], policy: .after(.now.addingTimeInterval(30 * 60))))
+    }
+}
+
+struct SleepWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetKind.sleep, provider: ActionProvider()) { entry in
+            SleepWidgetView(snapshot: entry.snapshot, hours: entry.sleepHours, edited: entry.sleepEdited)
+                .containerBackground(.white, for: .widget)
+        }
+        .configurationDisplayName("Sleep")
+        .description("Last night and your week. Adjust by 30 min and save, without opening Vita.")
+        .supportedFamilies([.systemMedium])
+    }
+}
+
+struct ActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetKind.activity, provider: ActionProvider()) { entry in
+            ActivityWidgetView(snapshot: entry.snapshot, presets: entry.presets)
+                .containerBackground(.white, for: .widget)
+        }
+        .configurationDisplayName("Activity")
+        .description("Steps today, workouts this week, and your usual activities in one tap.")
+        .supportedFamilies([.systemMedium])
+    }
+}
+
+struct FoodWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetKind.food, provider: ActionProvider()) { entry in
+            FoodWidgetView(snapshot: entry.snapshot, percent: entry.foodPercent)
+                .containerBackground(.white, for: .widget)
+        }
+        .configurationDisplayName("Food")
+        .description("Today counts as your usual day. Nudge it −10% or +10%, or say what you ate.")
+        .supportedFamilies([.systemMedium])
+    }
+}
+
 @main
 struct VitaWidgetBundle: WidgetBundle {
     var body: some Widget {
+        SleepWidget()
+        ActivityWidget()
+        FoodWidget()
         VitaScoreWidget()
         VitaWidget()
     }
