@@ -743,7 +743,7 @@ final class AppState {
         }
         loggedMeals = demoMeals
         dishes = [
-            Dish(name: "Ham and cheese sandwich", meal: .breakfast, calories: 420, protein: 24, carbs: 42, fat: 16),
+            Dish(name: "Ham and cheese sandwich", shortName: "Sandwich", meal: .breakfast, calories: 420, protein: 24, carbs: 42, fat: 16),
             Dish(name: "Greek yogurt with berries", meal: .breakfast, calories: 250, protein: 18, carbs: 28, fat: 6, healthScore: 9),
             Dish(name: "Eggs on toast", meal: .breakfast, calories: 380, protein: 22, carbs: 30, fat: 18),
             Dish(name: "Chicken, rice and salad", meal: .lunch, calories: 650, protein: 48, carbs: 70, fat: 16, healthScore: 8),

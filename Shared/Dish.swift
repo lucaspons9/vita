@@ -4,6 +4,8 @@ import Foundation
 struct Dish: Codable, Identifiable, Equatable, Hashable {
     var id = UUID()
     var name: String
+    /// Optional short name for the widget buttons, e.g. "Sandwich".
+    var shortName: String? = nil
     /// The meal it usually is; it can still be shown under (and logged as) any meal.
     var meal: MealType
     var calories: Int = 0
@@ -11,6 +13,15 @@ struct Dish: Codable, Identifiable, Equatable, Hashable {
     var carbs: Int = 0
     var fat: Int = 0
     var healthScore: Int = 7
+
+    static let nameLimit = 40
+    static let shortNameLimit = 18
+
+    /// What the widget shows: the short name if there is one.
+    var widgetName: String {
+        let short = shortName?.trimmingCharacters(in: .whitespaces) ?? ""
+        return short.isEmpty ? name : short
+    }
 
     func logged(as type: MealType, at date: Date) -> Meal {
         Meal(date: date, type: type, title: name, transcript: "",
