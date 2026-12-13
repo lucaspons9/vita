@@ -43,6 +43,7 @@ struct StatsView: View {
                 .foregroundStyle(Palette.ink)
             }
             .background(Color.white)
+            .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $sheetDay) { DayDetailView(day: $0.date) }
             .sensoryFeedback(.selection, trigger: sheetDay?.date) { _, new in new != nil }

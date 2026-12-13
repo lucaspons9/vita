@@ -52,6 +52,7 @@ struct TodayView: View {
                 .foregroundStyle(Palette.ink)
             }
             .background(Color.white)
+            .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType) }
             .sheet(isPresented: $showFoodLog) { FoodLogSheet() }
@@ -314,11 +315,11 @@ private struct TodayCard: View {
         case .measured: "From Apple Health"
         case .assumed: "Your usual night"
         }
-        return row(.sleep, value: Coach.formatHours(known > 0 ? known : state.usualSleepHours),
-                   detail: "Last night · \(source)") {
+        return row(.sleep, value: Coach.formatHours(known > 0 ? known : state.usualSleepHours) + " last night",
+                   detail: source) {
             HStack(spacing: 6) {
-                pill("−30 min", color: Palette.sleep) { state.adjustLastNight(by: -30) }
-                pill("+30 min", color: Palette.sleep) { state.adjustLastNight(by: 30) }
+                pill("−30m", color: Palette.sleep) { state.adjustLastNight(by: -30) }
+                pill("+30m", color: Palette.sleep) { state.adjustLastNight(by: 30) }
             }
         }
     }
@@ -340,6 +341,7 @@ private struct TodayCard: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
+                                .padding(.horizontal, 10)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 9)
                                 .foregroundStyle(done ? .white : Palette.steps)
