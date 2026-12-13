@@ -343,17 +343,15 @@ private struct DishButton: View {
     var body: some View {
         Button(intent: ToggleDishIntent(dishID: dish.id.uuidString, meal: meal.rawValue)) {
             VStack(alignment: .leading, spacing: 1) {
-                HStack(alignment: .top, spacing: 3) {
-                    Text(dish.name)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
+                Text(dish.name)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                HStack(spacing: 3) {
                     if done { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)) }
+                    Text("\(dish.calories) kcal").font(.system(size: 10, weight: .medium))
                 }
-                Text("\(dish.calories) kcal")
-                    .font(.system(size: 10, weight: .medium))
-                    .opacity(0.75)
+                .opacity(done ? 1 : 0.75)
             }
             .foregroundStyle(done ? .white : Palette.ink)
             .padding(.horizontal, 8)
