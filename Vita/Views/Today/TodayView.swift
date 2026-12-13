@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Home, on one screen: today's score and what to do next, this week as date circles over three lanes
-/// (sleep, move, food), and the picked day with quick actions. The month lives in Trends → Months.
+/// Home: this week as date circles over three lanes (sleep, move, food), then the picked day with quick actions.
 struct TodayView: View {
     @Environment(AppState.self) private var state
     @State private var showVoiceLog = false
@@ -25,45 +24,53 @@ struct TodayView: View {
         let now = Date.now
         let marks = state.dayMarks(days)
         let week = weekDays
+        let isToday = cal.isDateInToday(selected)
 
         NavigationStack {
-            // One screen, no scrolling: the sections share the height and the gaps grow on taller iPhones.
-            // Only if it can't fit (small iPhones, large text) does it scroll.
-            GeometryReader { geo in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        header
-                        gap
-                        NowCard(score: state.todayScore, delta: state.weekDelta, next: state.suggestions.first) { kind in
-                            switch kind {
-                            case .meal: goToToday(); voiceType = nil; showVoiceLog = true
-                            case .steps, .workout: goToToday(); showWorkoutLog = true
-                            case .sleep, .focus: break
-                            }
-                        }
-                        gap
+            ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        header.id("top")
+
                         WeekCard(days: week, marks: marks, selected: selected,
                                  tally: Insights.week(days, containing: week.first ?? now, goals: goals, today: now, calendar: cal),
                                  workoutGoal: goals.weeklyWorkoutMinutes,
                                  canGoForward: weekOffset < 0,
                                  onPrevious: { moveWeek(-1) }, onNext: { moveWeek(1) },
                                  onSelect: { selected = cal.startOfDay(for: $0) })
-                        gap
+
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(isToday ? "Today" : selected.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                                .font(.system(size: 20, weight: .bold))
+                                .contentTransition(.opacity)
+                            Spacer()
+                            if !isToday {
+                                Button("Back to today") { goToToday() }
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(Palette.sleep)
+                            }
+                            Button { detailDay = SelectedDay(date: selected) } label: {
+                                Image(systemName: "list.bullet")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Palette.ink)
+                                    .frame(width: 30, height: 30)
+                                    .background(Circle().fill(Palette.card))
+                            }
+                            .accessibilityLabel("Everything logged that day")
+                        }
+                        .padding(.top, 8)
+
                         DayCard(day: selected,
-                                onToday: { goToToday() },
-                                onDetail: { detailDay = SelectedDay(date: selected) },
                                 onVoice: { voiceType = nil; showVoiceLog = true },
                                 onDishes: { showFoodLog = true },
                                 onWorkout: { showWorkoutLog = true })
+
+                        Color.clear.frame(height: 70)
                     }
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 8)
-                    .frame(minHeight: geo.size.height, alignment: .top)
                     .foregroundStyle(Palette.ink)
                     .animation(.smooth(duration: 0.25), value: selected)
-                }
-                .scrollBounceBehavior(.basedOnSize)
             }
+            .scrollBounceBehavior(.basedOnSize)
             .background(Palette.background)
             .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield() }
             .toolbar(.hidden, for: .navigationBar)
@@ -123,18 +130,18 @@ struct TodayView: View {
         showVoiceLog = true
     }
 
-    /// Flexible space between sections: at least 12 pt, sharing whatever height is left over.
-    private var gap: some View {
-        Spacer(minLength: 12).frame(maxHeight: 28)
-    }
-
     private var header: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(Date.now.formatted(.dateTime.weekday(.wide).day().month()))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(state.focusSleep ? Palette.sleep : Palette.secondary)
-                Text("Today").font(.system(size: 32, weight: .bold))
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Palette.secondary)
+                Text("This week").font(.system(size: 34, weight: .bold))
+                if state.focusSleep {
+                    Text("Busy week · lighter goals, more sleep")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Palette.sleep)
+                }
             }
             Spacer()
             Button { showFocus = true } label: {
@@ -145,9 +152,8 @@ struct TodayView: View {
                     .background(Capsule().fill(state.focusSleep ? Palette.sleep : Palette.card))
             }
             .buttonStyle(PressableStyle())
-            .accessibilityValue(state.focusSleep ? "On: lighter goals, more sleep" : "Off")
         }
-        .padding(.top, 8)
+        .padding(.top, 12)
     }
 }
 
@@ -356,8 +362,6 @@ private struct LaneSegment: View {
 private struct DayCard: View {
     @Environment(AppState.self) private var state
     var day: Date
-    var onToday: () -> Void
-    var onDetail: () -> Void
     var onVoice: () -> Void
     var onDishes: () -> Void
     var onWorkout: () -> Void
@@ -366,26 +370,7 @@ private struct DayCard: View {
 
     var body: some View {
         Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center, spacing: 8) {
-                    Text(isToday ? "Logged today" : day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
-                        .font(.system(size: 15, weight: .semibold))
-                        .contentTransition(.opacity)
-                    Spacer()
-                    if !isToday {
-                        Button("Back to today", action: onToday)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Palette.sleep)
-                    }
-                    Button(action: onDetail) {
-                        Image(systemName: "list.bullet")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Palette.ink)
-                            .frame(width: 28, height: 28)
-                            .background(Circle().fill(Palette.card))
-                    }
-                    .accessibilityLabel("Everything logged that day")
-                }
+            VStack(alignment: .leading, spacing: 14) {
                 sleep
                 Divider().overlay(Palette.stroke)
                 move
@@ -404,8 +389,8 @@ private struct DayCard: View {
         }
         return row(.sleep, value: Coach.formatHours(known > 0 ? known : state.usualSleepHours),
                    detail: (isToday ? "Last night · " : "Night before · ") + source) {
-            pill("−30m", color: Palette.sleep) { state.adjustSleep(on: day, by: -30) }
-            pill("+30m", color: Palette.sleep) { state.adjustSleep(on: day, by: 30) }
+            pill("−30 min", color: Palette.sleep) { state.adjustSleep(on: day, by: -30) }
+            pill("+30 min", color: Palette.sleep) { state.adjustSleep(on: day, by: 30) }
         }
     }
 
@@ -425,11 +410,12 @@ private struct DayCard: View {
                             if done { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)) }
                             Text(preset.shortTitle)
                         }
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 8)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
                         .foregroundStyle(done ? .white : Palette.steps)
                         .background(Capsule().fill(done ? Palette.steps : Palette.steps.opacity(0.12)))
                     }
@@ -447,11 +433,13 @@ private struct DayCard: View {
         return row(.food, value: "\(kcal.formatted()) kcal",
                    detail: "of \(state.plan.calories.formatted())" + (meals.isEmpty ? "" : " · \(meals.count) meal\(meals.count == 1 ? "" : "s")")) {
             Button(action: onVoice) {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 13, weight: .bold))
+                Label("Dictate", systemImage: "mic.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
                     .foregroundStyle(.white)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.food))
+                    .background(Capsule().fill(Palette.food))
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel("Dictate what you ate")
@@ -459,25 +447,28 @@ private struct DayCard: View {
         }
     }
 
+    /// The value and its detail, with the actions full width underneath.
     private func row<Trailing: View>(_ p: Pillar, value: String, detail: String,
                                      @ViewBuilder trailing: () -> Trailing) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: p.symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(p.color)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(p.color.opacity(0.12)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(value).font(.system(size: 16, weight: .bold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .contentTransition(.numericText())
-                Text(detail).font(.system(size: 12)).foregroundStyle(Palette.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: p.symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(p.color)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(p.color.opacity(0.12)))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(value).font(.system(size: 17, weight: .bold, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .contentTransition(.numericText())
+                    Text(detail).font(.system(size: 12.5)).foregroundStyle(Palette.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 4)
-            HStack(spacing: 6) { trailing() }
+            HStack(spacing: 8) { trailing() }
         }
         .animation(.smooth, value: value)
     }
@@ -485,77 +476,15 @@ private struct DayCard: View {
     private func pill(_ text: String, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(text)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+                .frame(height: 40)
                 .foregroundStyle(color)
                 .background(Capsule().fill(color.opacity(0.12)))
         }
         .buttonStyle(PressableStyle())
-    }
-}
-
-// MARK: Now
-
-/// Today's Vita Score next to the one thing to do next. Tapping it starts that thing (log a meal, a workout).
-private struct NowCard: View {
-    var score: VitaScore
-    var delta: Int?
-    var next: Suggestion?
-    var onAction: (Suggestion.Kind) -> Void
-
-    var body: some View {
-        Card(padding: 16) {
-            HStack(spacing: 16) {
-                VStack(spacing: 6) {
-                    ScoreDial(score: score.total, lineWidth: 9, fontSize: 28)
-                        .frame(width: 84, height: 84)
-                    if let delta { DeltaBadge(delta: delta) }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Vita Score \(score.total)" + (delta.map { ", \($0 >= 0 ? "up" : "down") \(abs($0)) on your week" } ?? ""))
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("NEXT UP").font(.system(size: 11, weight: .semibold)).tracking(1).foregroundStyle(Palette.secondary)
-                    if let next {
-                        Button { onAction(next.kind) } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Label(next.title, systemImage: next.symbol)
-                                    .font(.system(size: 16, weight: .bold))
-                                    .labelStyle(NextLabelStyle(color: next.color))
-                                    .lineLimit(2)
-                                Text(next.detail)
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(Palette.secondary)
-                                    .lineLimit(3)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .multilineTextAlignment(.leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(PressableStyle())
-                        .accessibilityIdentifier("next-up")
-                    } else {
-                        Text("You're on track").font(.system(size: 16, weight: .bold))
-                        Text(score.hint).font(.system(size: 13)).foregroundStyle(Palette.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .foregroundStyle(Palette.ink)
-        }
-    }
-}
-
-private struct NextLabelStyle: LabelStyle {
-    var color: Color
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            configuration.icon.font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
-            configuration.title
-        }
     }
 }
 
