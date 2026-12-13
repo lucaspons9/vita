@@ -122,10 +122,9 @@ struct MainView: View {
                 Tab("Home", systemImage: "house.fill", value: MainTab.home) { TodayView() }
                 Tab("Trends", systemImage: "chart.xyaxis.line", value: MainTab.stats) { StatsView() }
                 Tab("You", systemImage: "person.fill", value: MainTab.you) { ProfileView() }
-                // The separate round slot on the right of the glass tab bar, used as "+".
-                Tab(value: MainTab.add, role: .search) { Palette.background } label: {
-                    Label { Text("Add") } icon: { Image(uiImage: .addTabIcon) }
-                }
+                // The separate round glass slot on the right of the tab bar, used as "+".
+                // A plain symbol so the system draws it sharp, in its own glass circle.
+                Tab("Add", systemImage: "plus", value: MainTab.add, role: .search) { Palette.background }
             }
         } else {
             TabView(selection: selection) {
@@ -148,7 +147,7 @@ struct MainView: View {
 }
 
 private extension UIImage {
-    /// Solid ink circle with a contrasting "+", drawn as-is in the tab bar, with a light and a dark version.
+    /// Solid ink circle with a contrasting "+" for the pre-iOS 26 tab bar, with a light and a dark version.
     static let addTabIcon: UIImage = {
         let asset = UIImageAsset()
         for style in [UIUserInterfaceStyle.light, .dark] {
