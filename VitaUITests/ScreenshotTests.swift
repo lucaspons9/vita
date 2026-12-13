@@ -67,6 +67,8 @@ final class ScreenshotTests: XCTestCase {
         shot("dark-you")
         app.swipeUp()
         shot("dark-you-2")
+        app.swipeDown(); app.swipeDown()
+        tab("Home")
         tab("Add")
         shot("dark-add")
         let food = app.buttons["Food"].firstMatch
