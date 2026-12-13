@@ -44,7 +44,17 @@ struct VoiceLogSheet: View {
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
         }
-        .onAppear { mealType = initialType ?? Self.guessType(state.effectiveProfile) }
+        .onAppear {
+            mealType = initialType ?? Self.guessType(state.effectiveProfile)
+            if !state.pro.isPro { typing = true }
+        }
+        // Subscribed from the paywall (or Pro finished loading): offer the mic; lapsed: back to typing.
+        .onChange(of: state.pro.isPro) { _, pro in
+            guard results.isEmpty, !analyzing else { return }
+            if !pro { speech.stop() }
+            withAnimation { typing = !pro }
+            fieldFocused = !pro
+        }
         .sheet(isPresented: $showPaywall) { PaywallSheet() }
         .onDisappear { speech.stop() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
@@ -106,19 +116,22 @@ struct VoiceLogSheet: View {
             }
             Spacer()
 
-            if let left = state.freeAILogsLeft, left <= 10, !state.pro.isPro, !state.usesOwnKey {
-                Button(left == 0 ? "Free AI logs used up · Get Vita Pro" : "\(left) free AI logs left") { showPaywall = true }
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Palette.secondary)
+            if state.pro.isPro {
+                Button(typing ? "Use voice instead" : "Type instead") {
+                    speech.stop()
+                    withAnimation { typing.toggle() }
+                    fieldFocused = typing
+                }
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Palette.secondary)
+            } else {
+                // Dictation is a Vita Pro feature.
+                Button { fieldFocused = false; showPaywall = true } label: {
+                    Label("Log by voice with Vita Pro", systemImage: "lock.fill")
+                }
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Palette.secondary)
             }
-
-            Button(typing ? "Use voice instead" : "Type instead") {
-                speech.stop()
-                withAnimation { typing.toggle() }
-                fieldFocused = typing
-            }
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(Palette.secondary)
         }
         .foregroundStyle(Palette.ink)
     }
@@ -155,6 +168,7 @@ struct VoiceLogSheet: View {
 
     private func toggleRecording() {
         micTaps += 1
+        guard state.pro.isPro else { speech.stop(); showPaywall = true; return }
         if speech.isRecording { speech.stop() } else { Task { await speech.start() } }
     }
 

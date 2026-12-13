@@ -3,11 +3,10 @@ import Foundation
 /// Client for Vita's hosted food AI (Supabase edge function `analyze-meal`).
 enum VitaAPI {
     enum Analysis {
-        case ok([FoodAnalysis], freeRemaining: Int?, pro: Bool)
+        case ok([FoodAnalysis])
+        /// 402: no verified Vita Pro (`pro` false) or the Pro daily fair-use cap.
         case limitReached(pro: Bool)
     }
-
-    struct Status { var pro: Bool; var freeRemaining: Int }
 
     static var endpoint: URL? {
         guard let s = Bundle.main.object(forInfoDictionaryKey: "VITA_API_URL") as? String, s.hasPrefix("http") else { return nil }
@@ -18,23 +17,16 @@ enum VitaAPI {
         var analysis: FoodAnalyzer.Payload?
         var meals: [FoodAnalyzer.Payload]?
         var pro: Bool?
-        var free_remaining: Int?
         var error: String?
     }
 
     /// nil when the service isn't configured or unreachable.
-    static func analyze(_ text: String, transaction: String?) async -> Analysis? {
+    static func analyze(_ text: String, transaction: String) async -> Analysis? {
         guard let (code, r) = await post(["device_id": Keychain.deviceID, "text": text, "transaction": transaction]) else { return nil }
         if code == 402 { return .limitReached(pro: r.pro ?? false) }
         guard code == 200, let payloads = r.meals ?? r.analysis.map({ [$0] }) else { return nil }
         let meals = payloads.map(FoodAnalyzer.make).filter { !$0.items.isEmpty }
-        return .ok(meals, freeRemaining: r.free_remaining, pro: r.pro ?? false)
-    }
-
-    static func status(transaction: String?) async -> Status? {
-        guard let (code, r) = await post(["action": "status", "device_id": Keychain.deviceID, "transaction": transaction]),
-              code == 200 else { return nil }
-        return Status(pro: r.pro ?? false, freeRemaining: r.free_remaining ?? 0)
+        return .ok(meals)
     }
 
     private static func post(_ body: [String: String?]) async -> (Int, Response)? {

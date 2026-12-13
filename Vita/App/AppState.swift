@@ -14,10 +14,6 @@ final class AppState {
     var focusSleep: Bool { didSet { persist(); refreshNudges() } }
     var notificationsOn: Bool { didSet { persist(); refreshNudges() } }
     var healthConnected: Bool { didSet { persist() } }
-    /// User's own OpenAI key, kept in the Keychain.
-    var openAIKey: String { didSet { Keychain.set("openAIKey", openAIKey) } }
-    /// Free hosted AI logs left, as last reported by the server.
-    var freeAILogsLeft: Int? { didSet { persist() } }
     var paywallShownDay: String { didSet { persist() } }
     let pro = ProStore()
     /// Meals the user actually logged.
@@ -91,13 +87,10 @@ final class AppState {
         focusSleep = d.bool(forKey: "focusSleep")
         notificationsOn = d.bool(forKey: "notificationsOn")
         healthConnected = d.bool(forKey: "healthConnected")
-        if args.contains("-reset") { Keychain.set("openAIKey", nil) }
-        if let legacy = d.string(forKey: "openAIKey") {
-            Keychain.set("openAIKey", legacy)
-            d.removeObject(forKey: "openAIKey")
-        }
-        openAIKey = Keychain.get("openAIKey") ?? ""
-        freeAILogsLeft = d.object(forKey: "freeAILogsLeft") as? Int
+        // AI food logging is Vita Pro only now: drop the old own-key option and free-allowance counter.
+        Keychain.set("openAIKey", nil)
+        d.removeObject(forKey: "openAIKey")
+        d.removeObject(forKey: "freeAILogsLeft")
         paywallShownDay = d.string(forKey: "paywallShownDay") ?? ""
         if isDemo { seedDemo() }
     }
@@ -590,22 +583,15 @@ final class AppState {
 
     // MARK: Food AI
 
-    var usesOwnKey: Bool { !openAIKey.isEmpty }
-
-    /// Analyzes a meal and returns whether to offer Vita Pro (free allowance just ran out, at most once a day).
+    /// Analyzes a meal (AI for Vita Pro, built-in food list otherwise) and returns whether to offer
+    /// Vita Pro: after a log without it, at most once a day.
     func analyzeFood(_ text: String) async -> ([FoodAnalysis], offerPro: Bool) {
-        let r = await FoodAnalyzer.analyze(text, apiKey: openAIKey, transaction: pro.activeTransaction)
-        if r.source == .vita || r.limitReached { freeAILogsLeft = r.isPro ? freeAILogsLeft : r.freeRemaining }
+        let r = await FoodAnalyzer.analyze(text, transaction: pro.activeTransaction)
+        if r.needsPro, pro.isPro { await pro.refresh() }  // server says the subscription lapsed
         let today = Self.dayKey(.now)
-        let offer = r.limitReached && paywallShownDay != today
+        let offer = r.needsPro && paywallShownDay != today
         if offer { paywallShownDay = today }
         return (r.meals, offer)
-    }
-
-    func refreshAIStatus() async {
-        await pro.load()
-        guard !usesOwnKey, let s = await VitaAPI.status(transaction: pro.activeTransaction) else { return }
-        freeAILogsLeft = s.freeRemaining
     }
 
     func completeOnboarding() {
@@ -661,7 +647,6 @@ final class AppState {
         defaults.set(focusSleep, forKey: "focusSleep")
         defaults.set(notificationsOn, forKey: "notificationsOn")
         defaults.set(healthConnected, forKey: "healthConnected")
-        defaults.set(freeAILogsLeft, forKey: "freeAILogsLeft")
         defaults.set(paywallShownDay, forKey: "paywallShownDay")
         defaults.set(skippedMeals, forKey: "skippedMeals")
         defaults.set(try? enc.encode(sleepLogs), forKey: "sleepLogs")

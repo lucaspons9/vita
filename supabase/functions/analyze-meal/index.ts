@@ -1,12 +1,11 @@
-// Hosted food AI: keeps the OpenAI key off devices, gives each device a free allowance,
-// and gives Vita Pro subscribers (verified StoreKit 2 transaction) a daily fair-use cap.
+// Hosted food AI: keeps the OpenAI key off devices. Only Vita Pro subscribers (verified StoreKit 2
+// transaction) can use it, with a daily fair-use cap. Everyone else gets 402 pro_required.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Environment, SignedDataVerifier } from "npm:@apple/app-store-server-library@1.6.0";
 import { Buffer } from "node:buffer";
 import { APPLE_ROOT_CA_G3 } from "./apple_root.ts";
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
-const FREE_LOGS = Number(env("FREE_LOGS", "50"));
 const PRO_DAILY_LOGS = Number(env("PRO_DAILY_LOGS", "60"));
 const PRO_PRODUCT_ID = env("PRO_PRODUCT_ID", "com.lucaspons.vita.pro.monthly");
 const BUNDLE_ID = env("APP_BUNDLE_ID", "com.lucaspons.vita");
@@ -97,28 +96,28 @@ Deno.serve(async (req) => {
   if (!UUID.test(device)) return json({ error: "bad_device" }, 400);
   const pro = await isPro(body.transaction);
 
-  if (body.action === "status") {
-    const { data, error } = await db.rpc("free_remaining", { p_device: device, p_free_limit: FREE_LOGS });
-    if (error) return json({ error: "server" }, 500);
-    return json({ pro, free_remaining: data });
-  }
+  // free_remaining: 0 keeps older app versions (which had a free allowance) showing the paywall.
+  if (body.action === "status") return json({ pro, free_remaining: 0 });
+
+  // AI food logging is a Vita Pro feature: no verified subscription, no OpenAI call.
+  if (!pro) return json({ error: "pro_required", pro: false, free_remaining: 0 }, 402);
 
   const text = (body.text ?? "").trim();
   if (!text || text.length > 1000) return json({ error: "bad_text" }, 400);
 
   const { data: remaining, error } = await db.rpc("consume_log", {
-    p_device: device, p_pro: pro, p_free_limit: FREE_LOGS, p_pro_daily: PRO_DAILY_LOGS,
+    p_device: device, p_pro: true, p_free_limit: 0, p_pro_daily: PRO_DAILY_LOGS,
   });
   if (error) return json({ error: "server" }, 500);
-  if (remaining < 0) return json({ error: pro ? "daily_limit" : "free_limit", pro, free_remaining: 0 }, 402);
+  if (remaining < 0) return json({ error: "daily_limit", pro: true }, 402);
 
   try {
     const meals = await analyze(text);
     // `analysis` (first meal) keeps older app versions working.
-    return json({ analysis: meals[0], meals, pro, free_remaining: pro ? null : remaining });
+    return json({ analysis: meals[0], meals, pro: true, free_remaining: null });
   } catch (e) {
     console.error(e);
-    await db.rpc("refund_log", { p_device: device, p_pro: pro });
+    await db.rpc("refund_log", { p_device: device, p_pro: true });
     return json({ error: "ai_unavailable" }, 502);
   }
 });

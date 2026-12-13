@@ -12,47 +12,29 @@ struct FoodAnalysis: Equatable, Identifiable {
 }
 
 struct FoodResult {
-    enum Source { case ownKey, vita, offline }
+    enum Source { case vita, offline }
     /// One entry per meal described (e.g. lunch and dinner in one go).
     var meals: [FoodAnalysis]
     var source: Source
-    /// Free hosted logs left after this one (nil for Pro or when unknown).
-    var freeRemaining: Int?
-    var isPro = false
-    /// The hosted free allowance is used up; `meals` is the offline estimate.
-    var limitReached = false
+    /// AI estimates need Vita Pro (no active subscription, or the server didn't accept it); `meals` is the offline estimate.
+    var needsPro = false
 }
 
 enum FoodAnalyzer {
-    static let model = "gpt-4o-mini"
-
-    /// Own OpenAI key first, then Vita's hosted AI (free allowance or Pro), else the on-device estimator.
-    static func analyze(_ text: String, apiKey: String, transaction: String?) async -> FoodResult {
+    /// Vita Pro subscribers get the hosted AI; everyone else (or when it's unreachable) the on-device estimator.
+    /// `transaction` is the signed StoreKit 2 transaction of the active subscription, verified by the server.
+    static func analyze(_ text: String, transaction: String?) async -> FoodResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !apiKey.isEmpty {
-            if let meals = try? await openAI(trimmed, apiKey: apiKey), !meals.isEmpty {
-                return FoodResult(meals: meals, source: .ownKey)
-            }
-        } else if let hosted = await VitaAPI.analyze(trimmed, transaction: transaction) {
-            switch hosted {
-            case .ok(let meals, let remaining, let pro) where !meals.isEmpty:
-                return FoodResult(meals: meals, source: .vita, freeRemaining: remaining, isPro: pro)
-            case .limitReached(let pro):
-                return FoodResult(meals: LocalFoodEstimator.estimateMeals(trimmed), source: .offline,
-                                  freeRemaining: pro ? nil : 0, isPro: pro, limitReached: !pro)
-            default:
-                break
-            }
+        let offline = LocalFoodEstimator.estimateMeals(trimmed)
+        guard let transaction else { return FoodResult(meals: offline, source: .offline, needsPro: true) }
+        switch await VitaAPI.analyze(trimmed, transaction: transaction) {
+        case .ok(let meals)? where !meals.isEmpty:
+            return FoodResult(meals: meals, source: .vita)
+        case .limitReached(let pro)?:
+            return FoodResult(meals: offline, source: .offline, needsPro: !pro)
+        default:
+            return FoodResult(meals: offline, source: .offline)
         }
-        return FoodResult(meals: LocalFoodEstimator.estimateMeals(trimmed), source: .offline)
-    }
-
-    private struct ChatResponse: Decodable {
-        struct Choice: Decodable {
-            struct Message: Decodable { let content: String }
-            let message: Message
-        }
-        let choices: [Choice]
     }
 
     struct Payload: Decodable {
@@ -68,41 +50,6 @@ enum FoodAnalyzer {
         let items: [Item]
         var type: String?
         var dish: String?
-    }
-
-    struct MultiPayload: Decodable {
-        let meals: [Payload]
-    }
-
-    private static func openAI(_ text: String, apiKey: String) async throws -> [FoodAnalysis] {
-        var req = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
-        req.httpMethod = "POST"
-        req.timeoutInterval = 20
-        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let system = """
-        You are a nutrition assistant. The user describes what they ate, in any language, possibly several meals \
-        at once (e.g. lunch and dinner). Split it into one entry per meal and estimate realistic portions. \
-        Return ONLY JSON: {"meals": [{"type": "breakfast"|"lunch"|"dinner"|"snack"|null (null if no meal was named), \
-        "dish": what they said they ate for that meal, in their words and language, tidied up, \
-        "title": short meal name in the user's language, "health_score": integer 1-10, \
-        "items": [{"name": string, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}]}.
-        """
-        let body: [String: Any] = [
-            "model": model,
-            "response_format": ["type": "json_object"],
-            "temperature": 0.2,
-            "messages": [
-                ["role": "system", "content": system],
-                ["role": "user", "content": text],
-            ],
-        ]
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: req)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        let chat = try JSONDecoder().decode(ChatResponse.self, from: data)
-        guard let content = chat.choices.first?.message.content.data(using: .utf8) else { throw URLError(.cannotParseResponse) }
-        return try JSONDecoder().decode(MultiPayload.self, from: content).meals.map(make).filter { !$0.items.isEmpty }
     }
 
     static func make(_ p: Payload) -> FoodAnalysis {

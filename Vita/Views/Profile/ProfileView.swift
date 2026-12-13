@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 struct ProfileView: View {
@@ -123,23 +124,19 @@ struct ProfileView: View {
                 Section {
                     if state.pro.isPro {
                         LabeledContent("Vita Pro", value: "Active")
-                    } else if !state.usesOwnKey {
-                        if let left = state.freeAILogsLeft {
-                            LabeledContent("Free AI logs left", value: "\(left)")
-                        }
+                        Button("Manage subscription") { Task { await showManageSubscriptions() } }
+                    } else {
                         Button("Get Vita Pro") { showPaywall = true }
+                        Button("Restore purchases") { Task { await state.pro.restore() } }
+                        if let error = state.pro.lastError {
+                            Text(error).font(.system(size: 13)).foregroundStyle(Palette.secondary)
+                        }
                     }
-                    if !state.pro.isPro {
-                        Button("Restore purchases") { Task { await state.refreshAIStatus(); await state.pro.restore() } }
-                    }
-                    SecureField("Your own OpenAI key (optional)", text: $state.openAIKey)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
                 } header: {
-                    Text("Food AI")
+                    Text("Vita Pro")
                 } footer: {
-                    Text(state.usesOwnKey ? "Meals are estimated with your key, stored in the iPhone Keychain."
-                                          : "AI estimates meals from what you say. Without it, Vita uses a built-in food list.")
+                    Text(state.pro.isPro ? "Log meals by voice, with AI calories and macros."
+                                         : "Vita Pro lets you log meals by voice, with AI calories and macros. Without it, typed meals use a built-in food list.")
                 }
 
                 Section {
@@ -169,13 +166,21 @@ struct ProfileView: View {
                 }
                 .presentationDetents([.medium, .large])
             }
-            .task { await state.refreshAIStatus() }
+            .task { await state.pro.load() }
             .onChange(of: state.profile) { _, _ in state.refreshNudges() }
             .sensoryFeedback(.warning, trigger: confirmReset) { _, showing in showing }
             .confirmationDialog("Erase your data and redo onboarding?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Start over", role: .destructive) { state.resetAll() }
             }
         }
+    }
+
+    /// Apple's sheet to change or cancel the subscription.
+    private func showManageSubscriptions() async {
+        guard let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene
+        else { return }
+        try? await AppStore.showManageSubscriptions(in: scene)
+        await state.pro.refresh()
     }
 
     private func time(_ title: String, _ keyPath: WritableKeyPath<UserProfile, Int>) -> some View {

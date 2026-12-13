@@ -5,7 +5,7 @@ A minimalist, proactive health companion for iOS: tell it what you ate by voice,
 ## Features
 - One-question-per-screen onboarding (sex, age, height, weight, goal, pace, workouts, daily schedule, focus) → personal plan (kcal + macros, steps, sleep window)
 - **Today**: "Next up" coach card, calories + macros, steps and sleep rings, today's meals
-- **Voice food logging** (on-device speech → OpenAI estimate, or an offline food list fallback). Typing also works.
+- **Voice food logging** with **Vita Pro** (on-device speech → AI estimate of calories and macros, several meals at once). Without Pro, meals can be typed and are matched against a built-in food list.
 - **Vita Score**: one 0–100 number for the day from sleep, activity and food (sleep counts double in a busy period), with a trend vs your week
 - **Proactive reminders** that react to what actually happened: meal reminders disappear once that meal is logged or skipped, the step nudge only fires when you're behind, wind-down comes earlier after a short night. Actions: *Log by voice*, *Skip this meal*, *Remind me later*. Meal times adapt to when you actually log.
 - **Background updates**: Apple Health background delivery (steps hourly, sleep immediately) and iOS background refresh re-plan reminders and refresh widgets without opening the app
@@ -25,10 +25,10 @@ open Vita.xcodeproj
 
 Set your Team in Signing & Capabilities for both targets. HealthKit and the App Group `group.com.lucaspons.vita` need a paid developer account on device.
 
-### Optional: AI food estimates
-Food AI order: the user's own OpenAI key (You → Food AI, stored in the Keychain) → Vita's hosted AI (`supabase/functions/analyze-meal`, set `VITA_API_URL` in `project.yml`) → built-in food list. The hosted AI gives each device `FREE_LOGS` (default 50) free logs, then offers Vita Pro (`com.lucaspons.vita.pro.monthly`, €4.99/month, StoreKit config in `Configuration/Vita.storekit`) or the own-key option.
+### Vita Pro: voice + AI food logging
+Dictating meals and AI estimates are only available with Vita Pro (`com.lucaspons.vita.pro.monthly`, €4.99/month, StoreKit config in `Configuration/Vita.storekit`). The app sends the signed StoreKit 2 transaction to Vita's hosted AI (`supabase/functions/analyze-meal`, URL in `VITA_API_URL` in `project.yml`); the function verifies it with Apple's root certificate and only then calls OpenAI (daily fair-use cap `PRO_DAILY_LOGS`, default 60). Without a verified, active subscription it answers `402 pro_required` and the app falls back to the built-in food list. The OpenAI key lives only in the function's secrets.
 
-Server: `supabase start && supabase functions serve analyze-meal --env-file supabase/functions/.env` locally; deploy with `supabase db push` and `supabase functions deploy analyze-meal`, secrets `OPENAI_API_KEY` (required), `APP_APPLE_ID` (for production receipts), `ALLOW_XCODE_PURCHASES=true` only on a dev project.
+Server: `supabase start && supabase functions serve analyze-meal --env-file supabase/functions/.env` locally; deploy with `supabase db push` and `supabase functions deploy analyze-meal`, secrets `OPENAI_API_KEY` (required), `APP_APPLE_ID` (required for App Store / TestFlight-production receipts), `ALLOW_XCODE_PURCHASES=true` only on a dev project (Xcode StoreKit transactions are unsigned, so this lets anyone claim Pro).
 
 ### Launch arguments
 - `-demo` — seeds 30 days of sample meals, steps and sleep (useful in the Simulator, which has no Health data)
