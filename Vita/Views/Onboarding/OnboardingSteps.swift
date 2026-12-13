@@ -426,54 +426,6 @@ struct HealthIllustration: View {
     }
 }
 
-struct NotificationsStep: View {
-    @Environment(AppState.self) private var state
-    var progress: Double
-    var back: () -> Void
-    var next: () -> Void
-
-    var body: some View {
-        OnboardingScaffold(title: "Let Vita nudge you",
-                           subtitle: "A few short reminders a day — what to eat, when to move, when to sleep.",
-                           progress: progress, buttonTitle: "Turn on reminders",
-                           back: back,
-                           next: { Task { await state.enableNotifications(); next() } },
-                           secondary: ("Maybe later", next)) {
-            VStack(spacing: 10) {
-                notification("Lunch in 30 min", "Aim for ~650 kcal. Idea: chicken, rice and vegetables.", "now")
-                notification("Time to wind down", "Bed at 23:15 gets you 8h. Put the phone away.", "22:30")
-                    .scaleEffect(0.96).opacity(0.7)
-            }
-            .padding(.vertical, 24)
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [Palette.sleep.opacity(0.25), Palette.food.opacity(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-        }
-    }
-
-    private func notification(_ title: String, _ body: String, _ time: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "leaf.fill")
-                .font(.system(size: 16))
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(RoundedRectangle(cornerRadius: 9).fill(Palette.ink))
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text(title).font(.system(size: 15, weight: .semibold))
-                    Spacer()
-                    Text(time).font(.system(size: 13)).foregroundStyle(Palette.secondary)
-                }
-                Text(body).font(.system(size: 14)).foregroundStyle(Palette.ink.opacity(0.8))
-            }
-        }
-        .padding(14)
-        .vitaGlass(in: RoundedRectangle(cornerRadius: 22))
-        .padding(.horizontal, 14)
-    }
-}
-
-// MARK: Plan
-
 struct BuildingPlanStep: View {
     var done: () -> Void
     @State private var progress = 0.0

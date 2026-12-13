@@ -19,6 +19,32 @@ struct WidgetSnapshot: Codable, Equatable {
     var weekDelta: Int?
     var updatedAt: Date
 
+    enum SleepSource: String, Codable {
+        /// Apple Health (Watch, iPhone sleep schedule).
+        case measured
+        /// Entered in the app or saved from the widget.
+        case saved
+        /// Nothing recorded: the usual bed → wake time is assumed.
+        case assumed
+    }
+
+    /// The last 7 nights, oldest first; the last one is last night.
+    var sleepWeek: [Double] = []
+    var sleepSource: SleepSource = .assumed
+    var weekWorkoutMinutes: Int = 0
+    var weekWorkoutGoal: Int = 150
+    var weightKg: Double = 72
+    var lastActivity: String?
+    var lastActivityAt: Date?
+
+    var lastNight: Double { sleepWeek.last ?? sleepHours }
+
+    mutating func setLastNight(_ hours: Double, source: SleepSource) {
+        if sleepWeek.isEmpty { sleepWeek = [hours] } else { sleepWeek[sleepWeek.count - 1] = hours }
+        sleepHours = hours
+        sleepSource = source
+    }
+
     var calorieProgress: Double { calorieGoal > 0 ? min(Double(calories) / Double(calorieGoal), 1) : 0 }
     var stepProgress: Double { stepGoal > 0 ? min(Double(steps) / Double(stepGoal), 1) : 0 }
     var sleepProgress: Double { sleepGoal > 0 ? min(sleepHours / sleepGoal, 1) : 0 }
@@ -31,7 +57,9 @@ struct WidgetSnapshot: Codable, Equatable {
         nextDetail: "Aim for ~650 kcal, protein first",
         focusSleep: false,
         score: VitaScore(sleep: 90, activity: 72, food: 84, total: 82), weekDelta: 6,
-        updatedAt: .now
+        updatedAt: .now,
+        sleepWeek: [7.5, 6.8, 8.1, 7.2, 6.4, 8.0, 7.2], sleepSource: .measured,
+        weekWorkoutMinutes: 75, weekWorkoutGoal: 150, weightKg: 72
     )
 
     private static let key = "widgetSnapshot"

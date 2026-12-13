@@ -52,22 +52,3 @@ struct DayStat: Identifiable, Equatable {
     var value: Double
     var id: Date { date }
 }
-
-enum SleepQuality: String, Codable, CaseIterable {
-    case poor, ok, great
-
-    var title: String {
-        switch self {
-        case .poor: "Poor"
-        case .ok: "OK"
-        case .great: "Great"
-        }
-    }
-}
-
-/// Sleep entered by hand for nights Apple Health has nothing for. `day` is the morning you woke up ("yyyy-MM-dd").
-struct SleepLog: Codable, Equatable {
-    var day: String
-    var hours: Double
-    var quality: SleepQuality?
-}

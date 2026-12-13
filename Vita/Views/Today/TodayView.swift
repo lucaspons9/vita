@@ -47,8 +47,8 @@ struct TodayView: View {
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
                 await state.askForWorkoutAccessIfNeeded()
+                state.reloadShared()
                 await state.refreshHealth()
-                if state.needsSleepCheckIn && !showVoiceLog && !showFocus { showSleepCheckIn = true }
             }
         }
     }
