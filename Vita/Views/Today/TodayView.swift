@@ -257,7 +257,10 @@ private struct WeekCard: View {
                     arrow("chevron.right", enabled: canGoForward, action: onNext).accessibilityLabel("Next week")
                 }
 
-                HStack(spacing: 0) {
+                // Same columns as the lanes below, so each date sits right over its day.
+                HStack(spacing: 8) {
+                    Color.clear.frame(width: 40, height: 1)
+                    HStack(spacing: 4) {
                     ForEach(Array(days.enumerated()), id: \.element) { index, day in
                         let isToday = cal.isDate(day, inSameDayAs: today)
                         let isSelected = cal.isDate(day, inSameDayAs: selected)
@@ -268,9 +271,9 @@ private struct WeekCard: View {
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(Palette.secondary)
                                 Text("\(cal.component(.day, from: day))")
-                                    .font(.system(size: 15, weight: isToday || isSelected ? .bold : .semibold, design: .rounded))
+                                    .font(.system(size: 14, weight: isToday || isSelected ? .bold : .semibold, design: .rounded))
                                     .foregroundStyle(isSelected ? .white : isFuture ? Palette.secondary.opacity(0.6) : Palette.ink)
-                                    .frame(width: 38, height: 38)
+                                    .frame(width: 32, height: 32)
                                     .background(Circle().fill(isSelected ? Palette.ink : .clear))
                                     .overlay(Circle().stroke(isToday && !isSelected ? Palette.ink : Palette.stroke,
                                                              lineWidth: isToday && !isSelected ? 1.5 : 1))
@@ -283,6 +286,7 @@ private struct WeekCard: View {
                         .accessibilityIdentifier("day-\(index)")
                         .accessibilityLabel(label(day, marks[cal.startOfDay(for: day)], isFuture: isFuture))
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
                     }
                 }
 
@@ -324,10 +328,6 @@ private struct WeekCard: View {
                                 selected: cal.isDate(day, inSameDayAs: selected))
                 }
             }
-            Text(t.of == 0 ? "–" : "\(t.met)/\(t.of)")
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(Palette.secondary)
-                .frame(width: 28, alignment: .trailing)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(p.title): \(t.met) of \(t.of) days on goal")
