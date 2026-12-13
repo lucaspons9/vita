@@ -56,6 +56,14 @@ enum Activity: String, Codable, CaseIterable, Identifiable {
         case .high: "flame.fill"
         }
     }
+    /// Shown on the You page, where the bare "0-2" reads like a workout goal.
+    var dailyTitle: String {
+        switch self {
+        case .low: "Lightly active"
+        case .medium: "Active"
+        case .high: "Very active"
+        }
+    }
     var multiplier: Double {
         switch self {
         case .low: 1.375

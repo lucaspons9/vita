@@ -12,36 +12,29 @@ struct ProfileView: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle(isOn: $state.focusSleep) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Busy period")
-                            Text("Focus on sleep, soften other goals").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    .tint(Palette.sleep)
-                    Picker("Main focus", selection: $state.profile.priority) {
-                        ForEach(Priority.allCases) { Text($0.title).tag($0) }
-                    }
-                }
-
-                Section("Daily goals") {
-                    LabeledContent("Calories", value: "\(plan.calories.formatted()) kcal")
+                    LabeledContent("Calories", value: "\(plan.calories.formatted()) kcal a day")
                     LabeledContent("Protein · Carbs · Fat", value: "\(plan.protein) · \(plan.carbs) · \(plan.fat) g")
-                    LabeledContent("Steps", value: plan.steps.formatted())
+                    LabeledContent("Steps", value: "\(plan.steps.formatted()) a day")
                     LabeledContent("Sleep", value: Coach.formatHours(plan.sleepHours))
                     if state.focusSleep {
-                        LabeledContent("Workouts", value: "\(plan.weeklyActiveMinutes) min / week")
+                        LabeledContent("Workouts", value: "\(plan.weeklyActiveMinutes) min a week")
                     } else {
-                    Picker("Workouts", selection: Binding(
-                        get: { state.profile.weeklyActiveGoal ?? Plan.recommendedActiveMinutes(for: state.profile) },
-                        set: { state.profile.weeklyActiveGoal = $0 }
-                    )) {
-                        ForEach(Plan.activeMinuteOptions, id: \.self) { Text("\($0) min / week").tag($0) }
+                        Picker("Workouts", selection: Binding(
+                            get: { state.profile.weeklyActiveGoal ?? Plan.recommendedActiveMinutes(for: state.profile) },
+                            set: { state.profile.weeklyActiveGoal = $0 }
+                        )) {
+                            ForEach(Plan.activeMinuteOptions, id: \.self) { Text("\($0) min a week").tag($0) }
+                        }
                     }
-                    }
+                } header: {
+                    Text("Your goals")
+                } footer: {
+                    Text(state.focusSleep
+                         ? "Busy week is on, so steps and workouts are lower and sleep is longer. Switch it off from Home."
+                         : "Worked out from the details below. Workouts you can set yourself.")
                 }
 
-                Section("About you") {
+                Section {
                     Picker("Goal", selection: $state.profile.goal) {
                         ForEach(Goal.allCases) { Text($0.title).tag($0) }
                     }
@@ -50,9 +43,13 @@ struct ProfileView: View {
                                        ? String(format: "%.1f kg", state.profile.weightKg)
                                        : "\(Int((state.profile.weightKg * 2.20462).rounded())) lbs")
                     }
-                    Picker("Workouts / week", selection: $state.profile.activity) {
-                        ForEach(Activity.allCases) { Text($0.title).tag($0) }
+                    Picker("Day to day", selection: $state.profile.activity) {
+                        ForEach(Activity.allCases) { Text($0.dailyTitle).tag($0) }
                     }
+                } header: {
+                    Text("About you")
+                } footer: {
+                    Text("How active you are sets your calories and step goal.")
                 }
 
                 Section {
@@ -106,15 +103,10 @@ struct ProfileView: View {
                             set: { state.checkInMinutes = $0.minutesSinceMidnight }),
                                    displayedComponents: .hourAndMinute)
                     }
-                    if state.healthConnected {
-                        LabeledContent("Apple Health", value: "Connected")
-                    } else {
-                        Button("Connect Apple Health") { Task { await state.connectHealth() } }
-                    }
                 } header: {
                     Text("Notifications")
                 } footer: {
-                    Text("At most one a day: a short summary of your day, so you can fix anything that's off. Sleep you don't log counts as your usual night.")
+                    Text("At most one a day: a short summary of your day, so you can fix anything that's off.")
                 }
 
                 Section {
@@ -140,7 +132,16 @@ struct ProfileView: View {
                 }
 
                 Section {
+                    if state.healthConnected {
+                        LabeledContent("Apple Health", value: "Connected")
+                    } else {
+                        Button("Connect Apple Health") { Task { await state.connectHealth() } }
+                    }
                     Button("Start over", role: .destructive) { confirmReset = true }
+                } header: {
+                    Text("Data")
+                } footer: {
+                    Text("Sleep, steps and workouts come from Apple Health. Start over erases everything on this iPhone.")
                 }
             }
             .navigationTitle("You")

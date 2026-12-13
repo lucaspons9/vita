@@ -64,6 +64,15 @@ final class ScreenshotTests: XCTestCase {
             shot("home-day")
             app.buttons["Back to today"].firstMatch.tap()
         }
+        let busy = app.buttons["Busy week"].firstMatch
+        if busy.waitForExistence(timeout: 3) {
+            busy.tap()
+            sleep(1)
+            shot("home-busy-week")
+            let normal = app.staticTexts["Normal week"].firstMatch
+            if normal.waitForExistence(timeout: 3) { normal.tap() } else { app.swipeDown() }
+            sleep(1)
+        }
         app.swipeUp()
         shot("home-2")
         app.swipeUp()
@@ -82,9 +91,9 @@ final class ScreenshotTests: XCTestCase {
             shot("trends-months")
             app.buttons["Weeks"].firstMatch.tap()
         }
-        let sleep = app.buttons["trend-sleep"]
-        if sleep.waitForExistence(timeout: 3) {
-            sleep.tap()
+        let sleepTrend = app.buttons["trend-sleep"]
+        if sleepTrend.waitForExistence(timeout: 3) {
+            sleepTrend.tap()
             shot("trends-sleep-history")
             app.navigationBars.buttons.firstMatch.tap()
         }
@@ -93,8 +102,12 @@ final class ScreenshotTests: XCTestCase {
         shot("you")
         app.swipeUp()
         shot("you-2")
+        app.swipeUp()
+        shot("you-3")
+        app.swipeDown()
         let dishes = app.staticTexts["My dishes"].firstMatch
         if dishes.waitForExistence(timeout: 3) {
+            if !dishes.isHittable { app.swipeDown() }
             dishes.tap()
             shot("my-dishes")
             app.swipeUp()
