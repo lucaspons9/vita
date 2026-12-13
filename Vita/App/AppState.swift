@@ -583,6 +583,11 @@ final class AppState {
 
     // MARK: Food AI
 
+    /// Calories and macros for a saved dish: AI for everyone (no Pro needed), built-in food list if unavailable.
+    func estimateDish(_ name: String) async -> FoodAnalysis {
+        await FoodAnalyzer.estimateDish(name, transaction: pro.activeTransaction)
+    }
+
     /// Analyzes a meal (AI for Vita Pro, built-in food list otherwise) and returns whether to offer
     /// Vita Pro: after a log without it, at most once a day.
     func analyzeFood(_ text: String) async -> ([FoodAnalysis], offerPro: Bool) {

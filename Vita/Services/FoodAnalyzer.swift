@@ -23,6 +23,15 @@ struct FoodResult {
 enum FoodAnalyzer {
     /// Vita Pro subscribers get the hosted AI; everyone else (or when it's unreachable) the on-device estimator.
     /// `transaction` is the signed StoreKit 2 transaction of the active subscription, verified by the server.
+    /// Estimates one saved dish with the hosted AI: free for everyone (daily cap), Pro not needed.
+    static func estimateDish(_ name: String, transaction: String?) async -> FoodAnalysis {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if case .ok(let meals)? = await VitaAPI.analyze(trimmed, transaction: transaction, dish: true), let first = meals.first {
+            return first
+        }
+        return LocalFoodEstimator.estimate(trimmed)
+    }
+
     static func analyze(_ text: String, transaction: String?) async -> FoodResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let offline = LocalFoodEstimator.estimateMeals(trimmed)

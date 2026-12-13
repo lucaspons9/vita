@@ -205,14 +205,15 @@ struct DishEditor: View {
 
     private func estimate() async {
         estimating = true
-        let (results, _) = await state.analyzeFood(dish.name)
-        let items = results.flatMap(\.items)
+        // AI estimate for everyone (free users included); no Pro needed to add dishes.
+        let result = await state.estimateDish(dish.name)
+        let items = result.items
         if !items.isEmpty {
             dish.calories = items.reduce(0) { $0 + $1.calories }
             dish.protein = items.reduce(0) { $0 + $1.protein }
             dish.carbs = items.reduce(0) { $0 + $1.carbs }
             dish.fat = items.reduce(0) { $0 + $1.fat }
-            dish.healthScore = results.reduce(0) { $0 + $1.healthScore } / max(results.count, 1)
+            dish.healthScore = result.healthScore
         }
         estimating = false
     }

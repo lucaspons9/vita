@@ -20,9 +20,10 @@ enum VitaAPI {
         var error: String?
     }
 
-    /// nil when the service isn't configured or unreachable.
-    static func analyze(_ text: String, transaction: String) async -> Analysis? {
-        guard let (code, r) = await post(["device_id": Keychain.deviceID, "text": text, "transaction": transaction]) else { return nil }
+    /// nil when the service isn't configured or unreachable. `dish`: estimate one saved dish (free, daily cap).
+    static func analyze(_ text: String, transaction: String?, dish: Bool = false) async -> Analysis? {
+        guard let (code, r) = await post(["device_id": Keychain.deviceID, "text": text, "transaction": transaction,
+                                          "purpose": dish ? "dish" : nil]) else { return nil }
         if code == 402 { return .limitReached(pro: r.pro ?? false) }
         guard code == 200, let payloads = r.meals ?? r.analysis.map({ [$0] }) else { return nil }
         let meals = payloads.map(FoodAnalyzer.make).filter { !$0.items.isEmpty }
