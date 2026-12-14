@@ -17,6 +17,7 @@ No login or sample files needed.
 - Today tab: Next up card, calories/macros, steps and sleep rings, meals.
 - Tap + to log a meal by typing (e.g. "2 eggs and toast"); matched against a built-in food list.
 - Voice logging and AI estimates require Vita Pro (see 7). Tapping the mic shows the paywall; use a sandbox Apple account to subscribe.
+- To test Vita Pro: finish onboarding, open Today, tap + then the mic (voice logging). The Vita Pro paywall appears; tap Subscribe and complete the purchase with your sandbox Apple Account (no real charge). After purchase, the mic works: say e.g. "two eggs and a coffee" and the AI estimate appears. The first time, the app asks permission before sending food text to our server/OpenAI. Cancel via You > Manage subscription.
 - Before any food text is sent to our server/OpenAI, the app asks for permission (can be turned off in You).
 - Stats tab: weekly/monthly sleep, walking, workouts and food trends.
 - You tab: profile, My dishes, Display > Appearance, busy period, reminders, Data > Start over (erases everything).
