@@ -9,6 +9,8 @@ struct FoodAnalysis: Equatable, Identifiable {
     var type: MealType? = nil
     /// What the user said they ate for this meal, in their words.
     var dish = ""
+    /// Day the user said they ate it ("yesterday", "el lunes"); nil means the day being logged.
+    var day: Date? = nil
 }
 
 struct FoodResult {
@@ -18,6 +20,15 @@ struct FoodResult {
     var source: Source
     /// AI estimates need Vita Pro (no active subscription, or the server didn't accept it); `meals` is the offline estimate.
     var needsPro = false
+}
+
+/// Result of a voice log: there's no text to fall back on, so failures are reported instead of estimated.
+enum VoiceFoodResult {
+    case meals([FoodAnalysis])
+    case noFood
+    case needsPro
+    case dailyLimit
+    case unavailable
 }
 
 enum FoodAnalyzer {
@@ -46,6 +57,26 @@ enum FoodAnalyzer {
         }
     }
 
+    static func analyze(audio: Data, transaction: String?) async -> VoiceFoodResult {
+        guard let transaction else { return .needsPro }
+        switch await VitaAPI.analyze(audio: audio, transaction: transaction) {
+        case .ok(let meals)? where !meals.isEmpty: return .meals(meals)
+        case .ok?, .noFood?: return .noFood
+        case .limitReached(let pro)?: return pro ? .dailyLimit : .needsPro
+        case nil: return .unavailable
+        }
+    }
+
+    /// "2026-12-14" in the user's calendar and time zone.
+    static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
     struct Payload: Decodable {
         struct Item: Decodable {
             let name: String
@@ -59,6 +90,7 @@ enum FoodAnalyzer {
         let items: [Item]
         var type: String?
         var dish: String?
+        var date: String?
     }
 
     static func make(_ p: Payload) -> FoodAnalysis {
@@ -70,7 +102,8 @@ enum FoodAnalyzer {
             },
             healthScore: min(max(p.health_score, 1), 10),
             type: p.type.flatMap(MealType.init(rawValue:)),
-            dish: p.dish ?? ""
+            dish: p.dish ?? "",
+            day: p.date.flatMap { dayFormatter.date(from: $0) }.flatMap { $0 <= .now ? $0 : nil }
         )
     }
 }

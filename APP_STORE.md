@@ -84,7 +84,7 @@ Without Pro, meals can be typed and are matched against a built-in food list.
 | App Information | Age rating | "None/No" except health or wellness topics: Yes |
 | App Information | Regulated medical device | No |
 | App Privacy | Privacy Policy URL | https://itsvita.netlify.app/privacy |
-| App Privacy | Data collected | Other User Content, Device ID, Purchase History: each "App Functionality", not linked, no tracking |
+| App Privacy | Data collected | Audio Data (voice logs, not kept), Other User Content, Device ID, Purchase History: each "App Functionality", not linked, no tracking |
 | Pricing and Availability | Price | Free |
 | Pricing and Availability | Countries | All except China mainland |
 

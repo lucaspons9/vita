@@ -15,9 +15,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Vita can save the meals you log as dietary energy in Health.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Vita uses the microphone so you can tell it what you ate.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Vita turns your voice into a meal log.</string>
+	<string>Vita records what you say you ate, only while the mic button is on, to log your meals.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

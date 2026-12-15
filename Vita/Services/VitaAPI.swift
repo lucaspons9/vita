@@ -6,6 +6,8 @@ enum VitaAPI {
         case ok([FoodAnalysis])
         /// 402: no verified Vita Pro (`pro` false) or the Pro daily fair-use cap.
         case limitReached(pro: Bool)
+        /// 422: nothing that sounds like food (empty or unrelated recording).
+        case noFood
     }
 
     static var endpoint: URL? {
@@ -22,19 +24,34 @@ enum VitaAPI {
 
     /// nil when the service isn't configured or unreachable. `dish`: estimate one saved dish (free, daily cap).
     static func analyze(_ text: String, transaction: String?, dish: Bool = false) async -> Analysis? {
-        guard let (code, r) = await post(["device_id": Keychain.deviceID, "text": text, "transaction": transaction,
-                                          "purpose": dish ? "dish" : nil]) else { return nil }
+        await request(["text": text, "purpose": dish ? "dish" : nil], transaction: transaction)
+    }
+
+    /// A voice recording (m4a): the server transcribes it with OpenAI and splits it into meals, each with its
+    /// own day when you said one ("yesterday…"). The audio isn't kept. Vita Pro only.
+    static func analyze(audio: Data, transaction: String?) async -> Analysis? {
+        await request(["audio": audio.base64EncodedString()], transaction: transaction, timeout: 60)
+    }
+
+    private static func request(_ fields: [String: String?], transaction: String?, timeout: TimeInterval = 30) async -> Analysis? {
+        var body = fields
+        body["device_id"] = Keychain.deviceID
+        body["transaction"] = transaction
+        // Your local date, so "yesterday" / "ayer" means your yesterday.
+        body["today"] = FoodAnalyzer.dayFormatter.string(from: .now)
+        guard let (code, r) = await post(body, timeout: timeout) else { return nil }
         if code == 402 { return .limitReached(pro: r.pro ?? false) }
+        if code == 422 { return .noFood }
         guard code == 200, let payloads = r.meals ?? r.analysis.map({ [$0] }) else { return nil }
         let meals = payloads.map(FoodAnalyzer.make).filter { !$0.items.isEmpty }
         return .ok(meals)
     }
 
-    private static func post(_ body: [String: String?]) async -> (Int, Response)? {
+    private static func post(_ body: [String: String?], timeout: TimeInterval) async -> (Int, Response)? {
         guard let endpoint else { return nil }
         var req = URLRequest(url: endpoint)
         req.httpMethod = "POST"
-        req.timeoutInterval = 25
+        req.timeoutInterval = timeout
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try? JSONSerialization.data(withJSONObject: body.compactMapValues { $0 })
         guard let (data, response) = try? await URLSession.shared.data(for: req),

@@ -1,4 +1,5 @@
-// Hosted food AI: keeps the OpenAI key off devices. Logging meals (voice or text) is for Vita Pro subscribers
+// Hosted food AI: keeps the OpenAI key off devices. Logging meals (voice or text) is for Vita Pro subscribers.
+// Voice: the app uploads the recorded audio (base64 m4a); it's transcribed with OpenAI and never stored.
 // (verified StoreKit 2 transaction), with a daily fair-use cap; everyone else gets 402 pro_required.
 // Estimating one saved dish ("purpose": "dish", a short name) is free for everyone, FREE_DISH_DAILY a day.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -16,6 +17,11 @@ const APP_APPLE_ID = env("APP_APPLE_ID");
 const ALLOW_XCODE_PURCHASES = env("ALLOW_XCODE_PURCHASES") === "true";
 const OPENAI_BASE_URL = env("OPENAI_BASE_URL", "https://api.openai.com/v1");
 const MODEL = env("OPENAI_MODEL", "gpt-4o-mini");
+const TRANSCRIBE_MODEL = env("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe");
+/** ~1.5 MB of audio as base64: a 2-minute recording at the app's bitrate is about a third of that. */
+const AUDIO_MAX_B64 = 2_000_000;
+/** How far back a spoken date ("el lunes", "three days ago") may go. */
+const MAX_DAYS_BACK = 14;
 
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 
@@ -48,38 +54,127 @@ function base64urlDecode(s: string): Uint8Array {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
-const SYSTEM_PROMPT =
-  "You are a nutrition assistant. The user describes what they ate, in any language, possibly several meals at once " +
-  "(e.g. lunch and dinner). Split it into one entry per meal and estimate realistic portions. Return ONLY JSON: " +
-  '{"meals": [{"type": "breakfast"|"lunch"|"dinner"|"snack"|null (null if the user did not say which meal), ' +
-  '"dish": what they said they ate for that meal, in their words and language, tidied up, ' +
-  '"title": short meal name in the user\'s language, "health_score": integer 1-10, ' +
-  '"items": [{"name": string, "calories": number, "protein": grams, "carbs": grams, "fat": grams}]}]}.';
-
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"];
 
-async function analyze(text: string): Promise<Record<string, unknown>[]> {
+function systemPrompt(today: string): string {
+  const weekday = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  return [
+    "You are a nutrition assistant for a calorie and macro tracker. The user describes what they ate, in Spanish or",
+    "English (sometimes mixed), often several meals at once and sometimes on previous days. The text may be a voice",
+    "transcript, so ignore filler words and self-corrections (keep the corrected version).",
+    `Today is ${weekday} ${today}.`,
+    "Split it into one entry per meal eaten (e.g. breakfast and lunch yesterday, dinner today = 3 entries).",
+    "For each meal:",
+    '- type: "breakfast", "lunch", "dinner" or "snack". Spanish: desayuno = breakfast, comida/almuerzo = lunch,',
+    "  cena = dinner, merienda/picoteo = snack. If not said, infer it from the food and context, else null.",
+    `- date: the day it was eaten as YYYY-MM-DD, resolved against today (ayer = yesterday, anteayer = 2 days ago,`,
+    `  "el lunes" = the most recent Monday). null if the user didn't say a day (it then means the day being logged).`,
+    "- dish: what they said they ate for that meal, in their words and language, tidied up.",
+    "- title: a short meal name in the user's language.",
+    "- items: each food with a realistic portion (use any quantity they gave; otherwise a typical adult portion,",
+    "  Spanish portions for Spanish dishes). calories in kcal; protein, carbs, fat in grams. Count cooking oil",
+    "  and sauces where the dish usually has them, and drinks with calories (beer, wine, juice, milk in coffee).",
+    "- health_score: integer 1-10.",
+    "If there is no food at all, return an empty meals list.",
+  ].join("\n");
+}
+
+const nullable = (t: string) => ({ type: [t, "null"] });
+const MEALS_SCHEMA = {
+  name: "meals",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["meals"],
+    properties: {
+      meals: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["type", "date", "dish", "title", "health_score", "items"],
+          properties: {
+            type: { type: ["string", "null"], enum: [...MEAL_TYPES, null] },
+            date: nullable("string"),
+            dish: { type: "string" },
+            title: { type: "string" },
+            health_score: { type: "integer" },
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["name", "calories", "protein", "carbs", "fat"],
+                properties: {
+                  name: { type: "string" },
+                  calories: { type: "number" },
+                  protein: { type: "number" },
+                  carbs: { type: "number" },
+                  fat: { type: "number" },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const addDays = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Meals described in `text`; [] when there is no food in it. */
+async function analyze(text: string, today: string): Promise<Record<string, unknown>[]> {
   const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
     method: "POST",
     headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL,
-      response_format: { type: "json_object" },
+      response_format: { type: "json_schema", json_schema: MEALS_SCHEMA },
       temperature: 0.2,
-      max_tokens: 1200,
-      messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: text }],
+      max_tokens: 2000,
+      messages: [{ role: "system", content: systemPrompt(today) }, { role: "user", content: text }],
     }),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(25_000),
   });
   if (!res.ok) throw new Error(`openai ${res.status}`);
-  const content = (await res.json()).choices?.[0]?.message?.content;
-  const parsed = JSON.parse(content);
-  const meals = (Array.isArray(parsed?.meals) ? parsed.meals : [parsed])
+  const parsed = JSON.parse((await res.json()).choices?.[0]?.message?.content);
+  if (!Array.isArray(parsed?.meals)) throw new Error("bad ai payload");
+  const oldest = addDays(today, -MAX_DAYS_BACK);
+  return parsed.meals
     .filter((m: any) => Array.isArray(m?.items) && m.items.length > 0 && typeof m?.title === "string")
-    .slice(0, 4)
-    .map((m: any) => ({ ...m, type: MEAL_TYPES.includes(m.type) ? m.type : null }));
-  if (meals.length === 0) throw new Error("bad ai payload");
-  return meals;
+    .slice(0, 8)
+    .map((m: any) => ({
+      ...m,
+      type: MEAL_TYPES.includes(m.type) ? m.type : null,
+      // Never in the future, never further back than two weeks.
+      date: typeof m.date === "string" && DAY.test(m.date) && m.date <= today && m.date >= oldest ? m.date : null,
+    }));
+}
+
+/** Speech to text with OpenAI; the audio is not kept. Spanish and English are detected automatically. */
+async function transcribe(audioB64: string): Promise<string> {
+  const bytes = Uint8Array.from(atob(audioB64), (c) => c.charCodeAt(0));
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type: "audio/mp4" }), "meal.m4a");
+  form.append("model", TRANSCRIBE_MODEL);
+  form.append("response_format", "json");
+  form.append(
+    "prompt",
+    "Someone lists what they ate, in Spanish or English: dishes, quantities, desayuno, comida, cena, merienda, " +
+      "breakfast, lunch, dinner, ayer, yesterday.",
+  );
+  const res = await fetch(`${OPENAI_BASE_URL}/audio/transcriptions`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}` },
+    body: form,
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`openai transcribe ${res.status}`);
+  return String((await res.json()).text ?? "").trim();
 }
 
 const json = (body: unknown, status = 200) =>
@@ -89,7 +184,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  let body: { action?: string; purpose?: string; device_id?: string; text?: string; transaction?: string };
+  let body: {
+    action?: string;
+    purpose?: string;
+    device_id?: string;
+    text?: string;
+    audio?: string;
+    today?: string;
+    transaction?: string;
+  };
   try {
     body = await req.json();
   } catch {
@@ -106,8 +209,16 @@ Deno.serve(async (req) => {
   // AI meal logging is a Vita Pro feature: no verified subscription, no OpenAI call. Dish estimates are free.
   if (!pro && !dish) return json({ error: "pro_required", pro: false, free_remaining: 0 }, 402);
 
+  const audio = !dish && typeof body.audio === "string" ? body.audio : "";
+  if (audio.length > AUDIO_MAX_B64) return json({ error: "audio_too_long" }, 413);
   const text = (body.text ?? "").trim();
-  if (!text || text.length > (dish ? DISH_MAX_CHARS : 1000)) return json({ error: "bad_text" }, 400);
+  if (!audio && (!text || text.length > (dish ? DISH_MAX_CHARS : 1000))) return json({ error: "bad_text" }, 400);
+  // The user's local date, so "yesterday" means their yesterday. Allow ±1 day around the server's UTC date.
+  const utc = new Date().toISOString().slice(0, 10);
+  const today = typeof body.today === "string" && DAY.test(body.today) && body.today >= addDays(utc, -1) &&
+      body.today <= addDays(utc, 1)
+    ? body.today
+    : utc;
 
   // Daily counter: Pro meal logs, or free dish estimates (a device without Pro never uses it for anything else).
   const { data: remaining, error } = await db.rpc("consume_log", {
@@ -117,9 +228,15 @@ Deno.serve(async (req) => {
   if (remaining < 0) return json({ error: "daily_limit", pro }, 402);
 
   try {
-    const meals = (await analyze(text)).slice(0, dish ? 1 : undefined);
+    const said = audio ? await transcribe(audio) : text;
+    const meals = said ? (await analyze(said, today)).slice(0, dish ? 1 : undefined) : [];
+    if (meals.length === 0) {
+      await db.rpc("refund_log", { p_device: device, p_pro: true });
+      // Older app versions only understand bad_text here.
+      return json({ error: audio ? "no_food" : "bad_text", transcript: said }, 422);
+    }
     // `analysis` (first meal) keeps older app versions working.
-    return json({ analysis: meals[0], meals, pro, free_remaining: null });
+    return json({ analysis: meals[0], meals, transcript: said, pro, free_remaining: null });
   } catch (e) {
     console.error(e);
     await db.rpc("refund_log", { p_device: device, p_pro: true });

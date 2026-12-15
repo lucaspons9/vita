@@ -367,16 +367,24 @@ final class AppState {
         refreshNudges()
     }
 
-    /// Now for today; for a past day, that day's usual time for the meal.
+    /// Now for today (or the meal's usual time if that was over two hours ago: breakfast logged in the
+    /// evening); for a past day, that day's usual time for the meal.
     func mealDate(_ type: MealType, on day: Date) -> Date {
-        if Calendar.current.isDateInToday(day) { return .now }
-        let minutes = switch type {
+        if Calendar.current.isDateInToday(day) {
+            guard type != .snack else { return .now }
+            let usual = day.at(minutes: usualMinutes(type))
+            return usual < Date.now.addingTimeInterval(-2 * 3600) ? usual : .now
+        }
+        return day.at(minutes: usualMinutes(type))
+    }
+
+    private func usualMinutes(_ type: MealType) -> Int {
+        switch type {
         case .breakfast: profile.breakfastMinutes
         case .lunch: profile.lunchMinutes
         case .dinner: profile.dinnerMinutes
         case .snack: 16 * 60 + 30
         }
-        return day.at(minutes: minutes)
     }
 
     func meals(on day: Date) -> [Meal] {
@@ -612,6 +620,14 @@ final class AppState {
         let offer = r.needsPro && paywallShownDay != today
         if offer { paywallShownDay = today }
         return (r.meals, offer)
+    }
+
+    /// A voice log: audio → meals via the hosted AI (Vita Pro with AI permission). A lapsed subscription
+    /// refreshes Pro so the sheet can show the paywall.
+    func analyzeFood(audio: Data) async -> VoiceFoodResult {
+        let r = await FoodAnalyzer.analyze(audio: audio, transaction: pro.activeTransaction)
+        if case .needsPro = r, pro.isPro { await pro.refresh() }
+        return r
     }
 
     func completeOnboarding() {

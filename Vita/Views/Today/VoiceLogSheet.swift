@@ -1,19 +1,26 @@
 import SwiftUI
 
+/// Logging food. With Vita Pro the main way is voice: tap the mic, say everything you ate (any meals, any day in the
+/// last two weeks, Spanish or English), tap stop. The audio goes to Vita's server and OpenAI and comes back as one
+/// card per meal: what you ate, calories, protein, carbs, fat, the meal and the day. No transcript is shown.
+/// Typing is the fallback (and the only way without Pro, matched against the built-in food list).
 struct VoiceLogSheet: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
 
-    @State private var speech = SpeechRecognizer()
+    @State private var recorder = AudioRecorder()
     @State private var typed = ""
     @State private var typing = false
     @State private var analyzing = false
     @State private var results: [FoodAnalysis] = []
+    /// What was sent, kept on the meals (typed text; for voice each meal keeps its own dish text).
+    @State private var sentText = ""
     var initialType: MealType?
     @State private var mealType: MealType = .snack
     @State private var day: Date
     @State private var showPaywall = false
     @State private var askAI = false
+    @State private var voiceMessage: String?
     @FocusState private var fieldFocused: Bool
     @State private var keyboardUp = false
     @State private var micTaps = 0
@@ -27,20 +34,21 @@ struct VoiceLogSheet: View {
         NavigationStack {
             Group {
                 if !results.isEmpty {
-                    MealsResultView(meals: $results) { text in await state.analyzeFood(text).0.first }
+                    MealsResultView(meals: $results, defaultDay: day) { text in await state.analyzeFood(text).0.first }
                 } else if analyzing {
                     VStack(spacing: 16) {
                         ProgressView().controlSize(.large)
-                        Text("Estimating nutrition…").foregroundStyle(Palette.secondary)
+                        Text(typing ? "Estimating nutrition…" : "Listening back and counting…")
+                            .foregroundStyle(Palette.secondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    recorder
+                    recorderView
                 }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { speech.stop(); dismiss() } label: { Image(systemName: "xmark") }
+                    Button { recorder.cancel(); dismiss() } label: { Image(systemName: "xmark") }
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
@@ -48,26 +56,37 @@ struct VoiceLogSheet: View {
         .onAppear {
             mealType = initialType ?? Self.guessType(state.effectiveProfile)
             if !state.pro.isPro { typing = true }
+            recorder.onLimit = { sendRecording() }
         }
         // Subscribed from the paywall (or Pro finished loading): offer the mic; lapsed: back to typing.
         .onChange(of: state.pro.isPro) { _, pro in
             guard results.isEmpty, !analyzing else { return }
-            if !pro { speech.stop() }
+            if !pro { recorder.cancel() }
             withAnimation { typing = !pro }
             fieldFocused = !pro
         }
         .sheet(isPresented: $showPaywall) { PaywallSheet() }
-        .aiConsentAlert(isPresented: $askAI, state: state) { estimate(currentText) }
-        .onDisappear { speech.stop() }
+        .aiConsentAlert(isPresented: $askAI, state: state) {
+            if typing {
+                estimate(typedText)
+            } else if state.aiConsent {
+                toggleRecording()
+            } else {
+                // Voice needs the AI; without permission, typing with the built-in food list.
+                withAnimation { typing = true }
+                fieldFocused = true
+            }
+        }
+        .onDisappear { recorder.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
     }
 
     // MARK: Recorder
 
-    private var recorder: some View {
+    private var recorderView: some View {
         VStack(spacing: 28) {
-            Text(speech.isRecording ? "Listening…" : "What did you eat?")
+            Text(recorder.isRecording ? "Listening…" : "What did you eat?")
                 .font(.system(size: 28, weight: .bold))
                 .padding(.top, 20)
 
@@ -81,38 +100,52 @@ struct VoiceLogSheet: View {
                     .multilineTextAlignment(.center)
                     .focused($fieldFocused)
                     .submitLabel(.done)
-                    .onSubmit(analyze)
+                    .onSubmit(analyzeTyped)
                     .padding(.horizontal, 28)
             } else {
-                Text(speech.transcript.isEmpty ? "“Chicken salad and an apple”" : speech.transcript)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(speech.transcript.isEmpty ? Palette.secondary.opacity(0.6) : Palette.ink)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 28)
-                    .animation(.smooth, value: speech.transcript)
+                Group {
+                    if recorder.isRecording {
+                        Text(Duration.seconds(recorder.elapsed).formatted(.time(pattern: .minuteSecond)))
+                            .font(.system(size: 22, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Palette.ink)
+                    } else {
+                        Text("“Ayer desayuné tostadas con aceite y un café, y hoy pasta con pollo para comer”")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(Palette.secondary.opacity(0.7))
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 28)
+                .frame(minHeight: 60)
 
                 Button(action: toggleRecording) {
                     ZStack {
                         Circle().fill(Palette.ink.opacity(0.06))
                             .frame(width: 200, height: 200)
-                            .scaleEffect(speech.isRecording ? 1 + speech.level * 0.25 : 0.85)
+                            .scaleEffect(recorder.isRecording ? 1 + recorder.level * 0.25 : 0.85)
                         Circle().fill(Palette.ink.opacity(0.08))
                             .frame(width: 150, height: 150)
-                            .scaleEffect(speech.isRecording ? 1 + speech.level * 0.15 : 0.9)
-                        Circle().fill(speech.isRecording ? Palette.food : Palette.ink)
+                            .scaleEffect(recorder.isRecording ? 1 + recorder.level * 0.15 : 0.9)
+                        Circle().fill(recorder.isRecording ? Palette.food : Palette.ink)
                             .frame(width: 104, height: 104)
-                        Image(systemName: speech.isRecording ? "stop.fill" : "mic.fill")
+                        Image(systemName: recorder.isRecording ? "stop.fill" : "mic.fill")
                             .font(.system(size: 36, weight: .semibold))
-                            .foregroundStyle(speech.isRecording ? Color.white : Palette.onInk)
+                            .foregroundStyle(recorder.isRecording ? Color.white : Palette.onInk)
                     }
-                    .animation(.easeOut(duration: 0.12), value: speech.level)
-                    .animation(.smooth, value: speech.isRecording)
+                    .animation(.easeOut(duration: 0.12), value: recorder.level)
+                    .animation(.smooth, value: recorder.isRecording)
                 }
                 .buttonStyle(PressableStyle())
                 .sensoryFeedback(.impact(weight: .medium), trigger: micTaps)
+                .accessibilityLabel(recorder.isRecording ? "Stop and log" : "Record what you ate")
+
+                Text(recorder.isRecording ? "Tap stop when you're done" : "Any meals, any day, English or Spanish")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.secondary)
             }
 
-            if let error = speech.errorMessage {
+            if let error = voiceMessage ?? recorder.errorMessage {
                 Text(error).font(.system(size: 14)).foregroundStyle(Palette.protein).multilineTextAlignment(.center)
                     .padding(.horizontal, 28)
             }
@@ -120,7 +153,8 @@ struct VoiceLogSheet: View {
 
             if state.pro.isPro {
                 Button(typing ? "Use voice instead" : "Type instead") {
-                    speech.stop()
+                    recorder.cancel()
+                    voiceMessage = nil
                     withAnimation { typing.toggle() }
                     fieldFocused = typing
                 }
@@ -149,35 +183,67 @@ struct VoiceLogSheet: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 22).padding(.bottom, 8)
             }
-        } else if !analyzing {
-            Button("Log it", action: analyze)
+        } else if !analyzing && typing {
+            Button("Log it", action: analyzeTyped)
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(currentText.isEmpty)
+                .disabled(typedText.isEmpty)
                 .padding(.horizontal, 22).padding(.bottom, 8)
         }
     }
 
     private var saveTitle: String {
         let what = results.count > 1 ? "Save \(results.count) meals" : "Save"
-        if Calendar.current.isDateInToday(day) { return what }
-        let when = Calendar.current.isDateInYesterday(day) ? "yesterday" : day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+        let days = Set(results.map { Calendar.current.startOfDay(for: $0.day ?? day) })
+        guard days.count == 1, let only = days.first, !Calendar.current.isDateInToday(only) else { return what }
+        let when = Calendar.current.isDateInYesterday(only) ? "yesterday" : only.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
         return "\(what) for \(when)"
     }
 
-    private var currentText: String {
-        (typing ? typed : speech.transcript).trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    private var typedText: String { typed.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    // MARK: Voice
 
     private func toggleRecording() {
         micTaps += 1
-        guard state.pro.isPro else { speech.stop(); showPaywall = true; return }
-        if speech.isRecording { speech.stop() } else { Task { await speech.start() } }
+        guard state.pro.isPro else { recorder.cancel(); showPaywall = true; return }
+        if recorder.isRecording { sendRecording(); return }
+        // The recording goes to OpenAI: ask first, once.
+        guard state.aiConsent else { askAI = true; return }
+        voiceMessage = nil
+        Task { _ = await recorder.start() }
     }
 
-    private func analyze() {
-        let text = currentText
+    private func sendRecording() {
+        guard let audio = recorder.finish() else { return }
+        withAnimation { analyzing = true }
+        Task {
+            let result = await state.analyzeFood(audio: audio)
+            withAnimation(.smooth) {
+                analyzing = false
+                switch result {
+                case .meals(let meals):
+                    sentText = ""
+                    show(meals)
+                case .noFood:
+                    voiceMessage = "I didn't catch any food. Try again, e.g. “a coffee and a croissant for breakfast”."
+                case .dailyLimit:
+                    voiceMessage = "You've reached today's AI limit. Type it instead and it'll use the built-in food list."
+                    typing = true
+                case .unavailable:
+                    voiceMessage = "Couldn't reach Vita. Check your connection, or type it instead."
+                case .needsPro:
+                    break
+                }
+            }
+            if case .needsPro = result { showPaywall = true }
+        }
+    }
+
+    // MARK: Typing
+
+    private func analyzeTyped() {
+        let text = typedText
         guard !text.isEmpty else { return }
-        speech.stop()
         fieldFocused = false
         if state.pro.isPro, !state.aiConsent { askAI = true } else { estimate(text) }
     }
@@ -186,22 +252,28 @@ struct VoiceLogSheet: View {
         withAnimation { analyzing = true }
         Task {
             let (meals, offerPro) = await state.analyzeFood(text)
-            let guess = mealType
             withAnimation(.smooth) {
-                if meals.count == 1, let named = meals[0].type { mealType = named }
-                results = meals.map { var m = $0; m.type = m.type ?? guess; return m }
+                sentText = text
+                show(meals)
                 analyzing = false
             }
             if offerPro { showPaywall = true }
         }
     }
 
+    /// Meals without a named meal get the one you're probably logging (by time of day, or the reminder you tapped).
+    private func show(_ meals: [FoodAnalysis]) {
+        let guess = mealType
+        if meals.count == 1, let named = meals[0].type { mealType = named }
+        results = meals.map { var m = $0; m.type = m.type ?? guess; return m }
+    }
+
     private func save() {
         guard !results.isEmpty else { return }
         for r in results {
             let type = r.type ?? mealType
-            state.addMeal(Meal(date: state.mealDate(type, on: day), type: type, title: r.title,
-                               transcript: r.dish.isEmpty ? currentText : r.dish, items: r.items, healthScore: r.healthScore))
+            state.addMeal(Meal(date: state.mealDate(type, on: r.day ?? day), type: type, title: r.title,
+                               transcript: r.dish.isEmpty ? sentText : r.dish, items: r.items, healthScore: r.healthScore))
         }
         dismiss()
     }
@@ -214,9 +286,12 @@ struct VoiceLogSheet: View {
     }
 }
 
-/// One card per meal described: what you ate in your words, then calories, protein and fat. Everything is editable.
+/// One card per meal described: meal and day, what you ate in your words, then calories, protein, carbs and fat.
+/// Everything is editable.
 private struct MealsResultView: View {
     @Binding var meals: [FoodAnalysis]
+    /// Day of meals the user didn't put a day on.
+    var defaultDay: Date
     var reanalyze: (String) async -> FoodAnalysis?
 
     var body: some View {
@@ -226,7 +301,7 @@ private struct MealsResultView: View {
                     .font(.system(size: 26, weight: .bold))
                     .padding(.top, 8)
                 ForEach($meals) { $meal in
-                    MealCard(meal: $meal, reanalyze: reanalyze) {
+                    MealCard(meal: $meal, defaultDay: defaultDay, reanalyze: reanalyze) {
                         withAnimation { meals.removeAll { $0.id == meal.id } }
                     }
                 }
@@ -244,6 +319,7 @@ private struct MealsResultView: View {
 
 private struct MealCard: View {
     @Binding var meal: FoodAnalysis
+    var defaultDay: Date
     var reanalyze: (String) async -> FoodAnalysis?
     var onRemove: () -> Void
 
@@ -254,7 +330,7 @@ private struct MealCard: View {
     @State private var removedItems = 0
     @FocusState private var focus: Field?
 
-    private enum Field: Hashable { case dish, calories, protein, fat }
+    private enum Field: Hashable { case dish, calories, protein, carbs, fat }
 
     private var dishText: String { meal.dish.isEmpty ? meal.title : meal.dish }
 
@@ -274,6 +350,7 @@ private struct MealCard: View {
                             .foregroundStyle(Palette.ink)
                             .background(Capsule().fill(Palette.card))
                     }
+                    dayMenu
                     Spacer()
                     Button(action: onRemove) {
                         Image(systemName: "xmark.circle.fill").font(.system(size: 22)).foregroundStyle(Palette.stroke)
@@ -284,10 +361,13 @@ private struct MealCard: View {
 
                 dish
 
-                HStack(spacing: 8) {
+                VStack(spacing: 8) {
                     stat("Calories", \.calories, "kcal", Palette.ink, .calories)
-                    stat("Protein", \.protein, "g", Palette.protein, .protein)
-                    stat("Fat", \.fat, "g", Palette.fat, .fat)
+                    HStack(spacing: 8) {
+                        stat("Protein", \.protein, "g", Palette.protein, .protein)
+                        stat("Carbs", \.carbs, "g", Palette.carbs, .carbs)
+                        stat("Fat", \.fat, "g", Palette.fat, .fat)
+                    }
                 }
 
                 Button {
@@ -324,6 +404,7 @@ private struct MealCard: View {
             }
         }
         .sensoryFeedback(.selection, trigger: meal.type)
+        .sensoryFeedback(.selection, trigger: meal.day)
         .sensoryFeedback(.warning, trigger: removedItems)
         .toolbar {
             if focus != nil {
@@ -335,6 +416,31 @@ private struct MealCard: View {
                 }
             }
         }
+    }
+
+    private var day: Date { Calendar.current.startOfDay(for: meal.day ?? defaultDay) }
+
+    /// Today, yesterday or the day you said; any of the last 14 days.
+    private var dayMenu: some View {
+        Menu {
+            ForEach(0..<14, id: \.self) { back in
+                let d = Calendar.current.date(byAdding: .day, value: -back, to: Calendar.current.startOfDay(for: .now))!
+                Button(Self.label(d)) { meal.day = d }
+            }
+        } label: {
+            Label(Self.label(day), systemImage: "calendar")
+                .font(.system(size: 14, weight: .semibold))
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .foregroundStyle(Palette.ink)
+                .background(Capsule().fill(Palette.card))
+        }
+    }
+
+    static func label(_ d: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return "Today" }
+        if cal.isDateInYesterday(d) { return "Yesterday" }
+        return d.formatted(.dateTime.weekday(.abbreviated).day())
     }
 
     @ViewBuilder
@@ -384,6 +490,7 @@ private struct MealCard: View {
             if var fresh = await reanalyze(text) {
                 fresh.id = meal.id
                 fresh.type = meal.type
+                fresh.day = meal.day
                 fresh.dish = text
                 withAnimation(.smooth) { meal = fresh }
             }
