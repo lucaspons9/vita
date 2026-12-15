@@ -60,6 +60,8 @@ final class AppState {
 
     let health = HealthManager()
     let isDemo: Bool
+    /// `-voiceDemo`: voice logging as a Pro user, answered with sample meals instead of the mic and the server.
+    let voiceDemo: Bool
 
     private let defaults = AppGroup.defaults
 
@@ -71,6 +73,8 @@ final class AppState {
             }
         }
         isDemo = args.contains("-demo")
+        let voiceDemo = args.contains("-voiceDemo")
+        self.voiceDemo = voiceDemo
         let d = AppGroup.defaults
         profile = d.data(forKey: "profile").flatMap { try? JSONDecoder().decode(UserProfile.self, from: $0) } ?? UserProfile()
         loggedMeals = d.data(forKey: "meals").flatMap { try? JSONDecoder().decode([Meal].self, from: $0) } ?? []
@@ -90,7 +94,7 @@ final class AppState {
             d.set(true, forKey: "notificationsV2")
         }
         hasOnboarded = d.bool(forKey: "hasOnboarded")
-        aiConsent = d.bool(forKey: "aiConsent")
+        aiConsent = d.bool(forKey: "aiConsent") || voiceDemo
         focusSleep = d.bool(forKey: "focusSleep")
         notificationsOn = d.bool(forKey: "notificationsOn")
         healthConnected = d.bool(forKey: "healthConnected")
@@ -100,6 +104,7 @@ final class AppState {
         d.removeObject(forKey: "freeAILogsLeft")
         paywallShownDay = d.string(forKey: "paywallShownDay") ?? ""
         if isDemo { seedDemo() }
+        if voiceDemo { pro.demoPro = true }
     }
 
     // MARK: Derived
@@ -625,9 +630,32 @@ final class AppState {
     /// A voice log: audio → meals via the hosted AI (Vita Pro with AI permission). A lapsed subscription
     /// refreshes Pro so the sheet can show the paywall.
     func analyzeFood(audio: Data) async -> VoiceFoodResult {
+        if voiceDemo { return await Self.voiceDemoMeals() }
         let r = await FoodAnalyzer.analyze(audio: audio, transaction: pro.activeTransaction)
         if case .needsPro = r, pro.isPro { await pro.refresh() }
         return r
+    }
+
+    /// What the AI returns for "Ayer desayuné tostadas con aceite y un café con leche y cené una tortilla con
+    /// ensalada, y hoy he comido macarrones con pollo".
+    private static func voiceDemoMeals() async -> VoiceFoodResult {
+        try? await Task.sleep(for: .seconds(1))
+        let cal = Calendar.current
+        let yesterday = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: .now))
+        return .meals([
+            FoodAnalysis(title: "Tostadas y café", items: [
+                FoodItem(name: "Tostadas de pan con aceite", calories: 290, protein: 7, carbs: 38, fat: 12),
+                FoodItem(name: "Café con leche", calories: 90, protein: 5, carbs: 8, fat: 4),
+            ], healthScore: 6, type: .breakfast, dish: "Tostadas con aceite y un café con leche", day: yesterday),
+            FoodAnalysis(title: "Tortilla y ensalada", items: [
+                FoodItem(name: "Tortilla de patatas", calories: 360, protein: 13, carbs: 24, fat: 23),
+                FoodItem(name: "Ensalada verde", calories: 90, protein: 2, carbs: 6, fat: 7),
+            ], healthScore: 6, type: .dinner, dish: "Una tortilla con ensalada", day: yesterday),
+            FoodAnalysis(title: "Macarrones con pollo", items: [
+                FoodItem(name: "Macarrones con tomate", calories: 480, protein: 15, carbs: 82, fat: 9),
+                FoodItem(name: "Pechuga de pollo", calories: 220, protein: 40, carbs: 0, fat: 6),
+            ], healthScore: 7, type: .lunch, dish: "Macarrones con pollo", day: nil),
+        ])
     }
 
     func completeOnboarding() {

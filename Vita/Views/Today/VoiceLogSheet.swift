@@ -206,6 +206,7 @@ struct VoiceLogSheet: View {
     private func toggleRecording() {
         micTaps += 1
         guard state.pro.isPro else { recorder.cancel(); showPaywall = true; return }
+        if state.voiceDemo { send(Data()); return }
         if recorder.isRecording { sendRecording(); return }
         // The recording goes to OpenAI: ask first, once.
         guard state.aiConsent else { askAI = true; return }
@@ -215,6 +216,10 @@ struct VoiceLogSheet: View {
 
     private func sendRecording() {
         guard let audio = recorder.finish() else { return }
+        send(audio)
+    }
+
+    private func send(_ audio: Data) {
         withAnimation { analyzing = true }
         Task {
             let result = await state.analyzeFood(audio: audio)

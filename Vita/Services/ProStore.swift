@@ -15,7 +15,9 @@ final class ProStore {
     var purchasing = false
     /// Last purchase or store problem, shown in the paywall.
     var lastError: String?
-    var isPro: Bool { activeTransaction != nil }
+    var isPro: Bool { activeTransaction != nil || demoPro }
+    /// `-voiceDemo` (screenshots): show the Pro screens without a subscription. Nothing reaches the server.
+    var demoPro = false
 
     private var updates: Task<Void, Never>?
 

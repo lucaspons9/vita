@@ -82,6 +82,30 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// Voice food logging as a Pro user (`-voiceDemo`: sample meals stand in for the mic and the server).
+    func testVoiceLog() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-voiceDemo"]
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        tab("Add")
+        let food = app.buttons["Food"].firstMatch
+        guard food.waitForExistence(timeout: 3) else { return }
+        food.tap()
+        let dictate = app.buttons["Dictate"].firstMatch
+        if dictate.waitForExistence(timeout: 3) { dictate.tap() }
+        let mic = app.buttons["Record what you ate"].firstMatch
+        guard mic.waitForExistence(timeout: 5) else { shot("voice-missing-mic"); return }
+        shot("voice-log")
+        mic.tap()
+        _ = app.staticTexts["3 meals"].firstMatch.waitForExistence(timeout: 10)
+        shot("voice-results")
+        app.swipeUp()
+        shot("voice-results-2")
+        app.swipeUp()
+        shot("voice-results-3")
+    }
+
     func testDarkWidgets() {
         app = XCUIApplication()
         app.launchArguments = ["-demo", "-widgetGallery", "-appearance", "dark"]
