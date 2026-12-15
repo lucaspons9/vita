@@ -43,7 +43,7 @@ struct VitaWidgetView: View {
                 Text(s.nextDetail).font(.caption).lineLimit(2)
             }
         case .accessoryInline:
-            Text("\(max(s.calorieGoal - s.calories, 0)) kcal left · \(s.steps.formatted()) steps")
+            Text("\(max(s.calorieGoal - s.calories, 0)) kcal left · \(km(s.walkedKm)) walked")
         case .systemMedium:
             HStack(spacing: 16) {
                 rings.frame(width: 110, height: 110)
@@ -54,7 +54,7 @@ struct VitaWidgetView: View {
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
                         stat("flame.fill", "\(s.calories)", Palette.food)
-                        stat("figure.walk", s.steps.formatted(), Palette.steps)
+                        stat("figure.walk", km(s.walkedKm), Palette.steps)
                         stat("moon.fill", String(format: "%.1fh", s.sleepHours), Palette.sleep)
                     }
                 }
@@ -76,9 +76,13 @@ struct VitaWidgetView: View {
     private var rings: some View {
         ZStack {
             RingView(progress: s.calorieProgress, color: Palette.food, lineWidth: 11)
-            RingView(progress: s.stepProgress, color: Palette.steps, lineWidth: 11).padding(14)
+            RingView(progress: s.walkProgress, color: Palette.steps, lineWidth: 11).padding(14)
             RingView(progress: s.sleepProgress, color: Palette.sleep, lineWidth: 11).padding(28)
         }
+    }
+
+    private func km(_ value: Double) -> String {
+        "\(value.formatted(.number.precision(.fractionLength(1)))) km"
     }
 
     private func stat(_ symbol: String, _ value: String, _ color: Color) -> some View {
@@ -97,7 +101,7 @@ struct VitaWidget: Widget {
                 .vitaWidgetStyle()
         }
         .configurationDisplayName("Today")
-        .description("Food, steps and sleep at a glance, plus what to do next.")
+        .description("Food, distance walked and sleep at a glance, plus what to do next.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
