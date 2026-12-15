@@ -1,53 +1,47 @@
 Device: iPhone 17 Pro
 Xcode 26.6
 Build version 17F113
-Result: ** TEST FAILED **
+Result: ** TEST SUCCEEDED **
 
-/Users/runner/work/vita/vita/VitaUITests/ScreenshotTests.swift:135: error: -[VitaUITests.ScreenshotTests testMainScreens] : Failed to tap "Back to today" Button: No matches found for first query match sequence: `Descendants matching type Button` -> `Elements matching predicate '"Back to today" IN identifiers'`, given input App element pid: 13858
-Test Case '-[VitaUITests.ScreenshotTests testMainScreens]' failed (16.227 seconds).
-Test Suite 'ScreenshotTests' failed at 2026-12-15 14:04:12.805.
-Test Suite 'VitaUITests.xctest' failed at 2026-12-15 14:04:12.806.
-Test Suite 'All tests' failed at 2026-12-15 14:04:12.806.
-** TEST FAILED **
 
 --- last lines ---
-    t =     8.66s     Find the Target Application 'com.lucaspons.vita'
-    t =     9.03s     Check for interrupting elements affecting "Vita" Application
-    t =     9.17s     Synthesize event
-    t =     9.59s     Wait for com.lucaspons.vita to idle
-    t =    13.05s Added attachment named 'widgets-2'
-    t =    13.05s Swipe up Target Application 'com.lucaspons.vita'
-    t =    13.05s     Wait for com.lucaspons.vita to idle
-    t =    13.06s     Find the Target Application 'com.lucaspons.vita'
-    t =    13.20s     Check for interrupting elements affecting "Vita" Application
-    t =    13.29s     Synthesize event
-    t =    13.74s     Wait for com.lucaspons.vita to idle
-    t =    15.74s Added attachment named 'widgets-3'
-    t =    15.74s Swipe up Target Application 'com.lucaspons.vita'
-    t =    15.74s     Wait for com.lucaspons.vita to idle
-    t =    15.74s     Find the Target Application 'com.lucaspons.vita'
-    t =    15.84s     Check for interrupting elements affecting "Vita" Application
-    t =    15.92s     Synthesize event
-    t =    16.34s     Wait for com.lucaspons.vita to idle
-    t =    18.08s Added attachment named 'widgets-4'
-    t =    18.08s Tear Down
-Test Case '-[VitaUITests.ScreenshotTests testWidgets]' passed (18.341 seconds).
-Test Suite 'ScreenshotTests' failed at 2026-12-15 14:04:12.805.
-	 Executed 7 tests, with 1 failure (0 unexpected) in 185.865 (185.871) seconds
-Test Suite 'VitaUITests.xctest' failed at 2026-12-15 14:04:12.806.
-	 Executed 7 tests, with 1 failure (0 unexpected) in 185.865 (185.872) seconds
-Test Suite 'All tests' failed at 2026-12-15 14:04:12.806.
-	 Executed 7 tests, with 1 failure (0 unexpected) in 185.865 (185.873) seconds
-2026-12-15 14:04:48.758 xcodebuild[3574:15749] [MT] IDETestOperationsObserverDebug: 280.939 elapsed -- Testing started completed.
-2026-12-15 14:04:48.758 xcodebuild[3574:15749] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
-2026-12-15 14:04:48.758 xcodebuild[3574:15749] [MT] IDETestOperationsObserverDebug: 280.939 sec, +280.939 sec -- end
+    t =     8.31s Added attachment named 'widgets'
+    t =     8.32s Swipe up Target Application 'com.lucaspons.vita'
+    t =     8.32s     Wait for com.lucaspons.vita to idle
+    t =     8.32s     Find the Target Application 'com.lucaspons.vita'
+    t =     8.50s     Check for interrupting elements affecting "Vita" Application
+    t =     8.61s     Synthesize event
+    t =     9.04s     Wait for com.lucaspons.vita to idle
+    t =    12.50s Added attachment named 'widgets-2'
+    t =    12.52s Swipe up Target Application 'com.lucaspons.vita'
+    t =    12.52s     Wait for com.lucaspons.vita to idle
+    t =    12.52s     Find the Target Application 'com.lucaspons.vita'
+    t =    12.67s     Check for interrupting elements affecting "Vita" Application
+    t =    12.81s     Synthesize event
+    t =    13.25s     Wait for com.lucaspons.vita to idle
+    t =    15.41s Added attachment named 'widgets-3'
+    t =    15.41s Swipe up Target Application 'com.lucaspons.vita'
+    t =    15.41s     Wait for com.lucaspons.vita to idle
+    t =    15.42s     Find the Target Application 'com.lucaspons.vita'
+    t =    15.62s     Check for interrupting elements affecting "Vita" Application
+    t =    15.77s     Synthesize event
+    t =    16.22s     Wait for com.lucaspons.vita to idle
+    t =    18.03s Added attachment named 'widgets-4'
+    t =    18.04s Tear Down
+Test Case '-[VitaUITests.ScreenshotTests testWidgets]' passed (18.331 seconds).
+Test Suite 'ScreenshotTests' passed at 2026-12-15 17:49:56.450.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 301.759 (301.777) seconds
+Test Suite 'VitaUITests.xctest' passed at 2026-12-15 17:49:56.453.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 301.759 (301.781) seconds
+Test Suite 'All tests' passed at 2026-12-15 17:49:56.455.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 301.759 (301.783) seconds
+2026-12-15 17:49:58.436 xcodebuild[3922:16549] [MT] IDETestOperationsObserverDebug: 391.321 elapsed -- Testing started completed.
+2026-12-15 17:49:58.436 xcodebuild[3922:16549] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-15 17:49:58.436 xcodebuild[3922:16549] [MT] IDETestOperationsObserverDebug: 391.321 sec, +391.321 sec -- end
 
 Test session results, code coverage, and logs:
-	/Users/runner/Library/Developer/Xcode/DerivedData/Vita-ahvsjajkmswxyuavnkantcmmgpwe/Logs/Test/Test-Vita-2026.12.15_13-57-47-+0000.xcresult
+	/Users/runner/Library/Developer/Xcode/DerivedData/Vita-ahvsjajkmswxyuavnkantcmmgpwe/Logs/Test/Test-Vita-2026.12.15_17-41-42-+0000.xcresult
 
-Failing tests:
-	ScreenshotTests.testMainScreens()
-
-** TEST FAILED **
+** TEST SUCCEEDED **
 
 Testing started
