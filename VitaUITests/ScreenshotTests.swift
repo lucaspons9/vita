@@ -128,11 +128,13 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
         shot("home")
-        let thursday = app.buttons["day-3"]
-        if thursday.waitForExistence(timeout: 3) {
-            thursday.tap()
+        // A past day of this week (future days are disabled; on a Monday there is none, so the shot is skipped).
+        _ = app.buttons["day-0"].waitForExistence(timeout: 3)
+        if let past = (0..<7).map({ app.buttons["day-\($0)"] }).first(where: { $0.exists && $0.isEnabled && !$0.isSelected }) {
+            past.tap()
             shot("home-day")
-            app.buttons["Back to today"].firstMatch.tap()
+            let back = app.buttons["Back to today"].firstMatch
+            if back.waitForExistence(timeout: 3) { back.tap() }
         }
         let busy = app.buttons["Busy week"].firstMatch
         if busy.waitForExistence(timeout: 3) {
