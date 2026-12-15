@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import StoreKit
 
-/// Vita Pro: monthly auto-renewing subscription. It is the only way to log food by voice and get AI estimates;
+/// The AI features subscription (product id kept from when it was called Vita Pro): monthly, auto-renewing. One of
+/// the two ways to log food by voice and get AI estimates, the other being your own OpenAI key (AppState.ownOpenAIKey);
 /// the server checks the signed transaction before calling the AI, so the app-side check is only for the UI.
 @MainActor
 @Observable
@@ -35,7 +36,7 @@ final class ProStore {
         if product == nil {
             do {
                 product = try await Product.products(for: [Self.productID]).first
-                if product == nil { lastError = "Vita Pro isn't available right now. Try again later." }
+                if product == nil { lastError = "The subscription isn't available right now. Try again later." }
                 else { lastError = nil }
             } catch {
                 lastError = "Couldn't reach the App Store. Check your connection."
@@ -86,6 +87,6 @@ final class ProStore {
         lastError = nil
         do { try await AppStore.sync() } catch { lastError = "Couldn't restore purchases. Please try again." }
         await refresh()
-        if !isPro, lastError == nil { lastError = "No active Vita Pro subscription found for this Apple ID." }
+        if !isPro, lastError == nil { lastError = "No active AI features subscription found for this Apple ID." }
     }
 }

@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Logging food. With Vita Pro the main way is voice: tap the mic, say everything you ate (any meals, any day in the
+/// Logging food. With AI features (the subscription or your own OpenAI key) the main way is voice: tap the mic, say everything you ate (any meals, any day in the
 /// last two weeks, Spanish or English), tap stop. The audio goes to Vita's server and OpenAI and comes back as one
 /// card per meal: what you ate, calories, protein, carbs, fat, the meal and the day. No transcript is shown.
-/// Typing is the fallback (and the only way without Pro, matched against the built-in food list).
+/// Typing is the fallback (and the only way without AI features, matched against the built-in food list).
 struct VoiceLogSheet: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
@@ -55,11 +55,11 @@ struct VoiceLogSheet: View {
         }
         .onAppear {
             mealType = initialType ?? Self.guessType(state.effectiveProfile)
-            if !state.pro.isPro { typing = true }
+            if !state.aiUnlocked { typing = true }
             recorder.onLimit = { sendRecording() }
         }
-        // Subscribed from the paywall (or Pro finished loading): offer the mic; lapsed: back to typing.
-        .onChange(of: state.pro.isPro) { _, pro in
+        // AI features turned on from the paywall (or the subscription finished loading): offer the mic; lapsed: back to typing.
+        .onChange(of: state.aiUnlocked) { _, pro in
             guard results.isEmpty, !analyzing else { return }
             if !pro { recorder.cancel() }
             withAnimation { typing = !pro }
@@ -151,7 +151,7 @@ struct VoiceLogSheet: View {
             }
             Spacer()
 
-            if state.pro.isPro {
+            if state.aiUnlocked {
                 Button(typing ? "Use voice instead" : "Type instead") {
                     recorder.cancel()
                     voiceMessage = nil
@@ -161,9 +161,9 @@ struct VoiceLogSheet: View {
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Palette.secondary)
             } else {
-                // Dictation is a Vita Pro feature.
+                // Dictation is an AI feature.
                 Button { fieldFocused = false; showPaywall = true } label: {
-                    Label("Log by voice with Vita Pro", systemImage: "lock.fill")
+                    Label("Log by voice with AI features", systemImage: "lock.fill")
                 }
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Palette.secondary)
@@ -205,7 +205,7 @@ struct VoiceLogSheet: View {
 
     private func toggleRecording() {
         micTaps += 1
-        guard state.pro.isPro else { recorder.cancel(); showPaywall = true; return }
+        guard state.aiUnlocked else { recorder.cancel(); showPaywall = true; return }
         if state.voiceDemo { send(Data()); return }
         if recorder.isRecording { sendRecording(); return }
         // The recording goes to OpenAI: ask first, once.
@@ -236,6 +236,8 @@ struct VoiceLogSheet: View {
                     typing = true
                 case .unavailable:
                     voiceMessage = "Couldn't reach Vita. Check your connection, or type it instead."
+                case .keyProblem(let problem):
+                    voiceMessage = problem.message
                 case .needsPro:
                     break
                 }
@@ -250,7 +252,7 @@ struct VoiceLogSheet: View {
         let text = typedText
         guard !text.isEmpty else { return }
         fieldFocused = false
-        if state.pro.isPro, !state.aiConsent { askAI = true } else { estimate(text) }
+        if state.aiUnlocked, !state.aiConsent { askAI = true } else { estimate(text) }
     }
 
     private func estimate(_ text: String) {

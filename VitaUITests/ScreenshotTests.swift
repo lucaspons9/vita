@@ -186,6 +186,21 @@ final class ScreenshotTests: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap()
         }
 
+        // AI features: subscribe or use your own OpenAI key.
+        let subscribe = app.buttons["Subscribe"].firstMatch
+        for _ in 0..<3 where !subscribe.isHittable { app.swipeUp() }
+        if subscribe.waitForExistence(timeout: 3) {
+            subscribe.tap()
+            shot("ai-features")
+            let ownKey = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Use your own OpenAI key")).firstMatch
+            if ownKey.waitForExistence(timeout: 3) {
+                ownKey.tap()
+                shot("ai-own-key")
+            }
+            app.swipeDown(velocity: .fast)
+            app.swipeDown(velocity: .fast)
+        }
+
         tab("Add")
         shot("add")
         let food = app.buttons["Food"].firstMatch

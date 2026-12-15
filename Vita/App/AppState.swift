@@ -58,6 +58,22 @@ final class AppState {
     /// Permission to send food descriptions to Vita's server and OpenAI. Nothing is sent without it.
     var aiConsent: Bool { didSet { AppGroup.defaults.set(aiConsent, forKey: "aiConsent") } }
 
+    /// Your own OpenAI API key: the free alternative to the subscription for AI features. Only in this iPhone's
+    /// Keychain; sent with each AI request and never stored by Vita's server.
+    var ownOpenAIKey: String? {
+        didSet { Keychain.set(Self.ownKeyAccount, ownOpenAIKey); ownKeyProblem = nil }
+    }
+    /// Set when OpenAI last refused your key or said it's out of credit; shown in You → AI features.
+    var ownKeyProblem: OwnKeyProblem?
+    private static let ownKeyAccount = "ownOpenAIKey"
+
+    /// AI features (voice logging, AI calories and macros): the subscription or your own OpenAI key.
+    var aiUnlocked: Bool { pro.isPro || ownOpenAIKey != nil }
+    /// The subscription wins when there's both, so a subscriber's key is never charged.
+    var aiAccess: AIAccess {
+        AIAccess(transaction: pro.activeTransaction, ownKey: pro.activeTransaction == nil ? ownOpenAIKey : nil)
+    }
+
     let health = HealthManager()
     let isDemo: Bool
     /// `-voiceDemo`: voice logging as a Pro user, answered with sample meals instead of the mic and the server.
@@ -68,6 +84,7 @@ final class AppState {
     init() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
+            Keychain.set(Self.ownKeyAccount, nil)
             for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
@@ -98,11 +115,12 @@ final class AppState {
         focusSleep = d.bool(forKey: "focusSleep")
         notificationsOn = d.bool(forKey: "notificationsOn")
         healthConnected = d.bool(forKey: "healthConnected")
-        // AI food logging is Vita Pro only now: drop the old own-key option and free-allowance counter.
+        // Leftovers of an older version: its own-key option (a different setting) and free-allowance counter.
         Keychain.set("openAIKey", nil)
         d.removeObject(forKey: "openAIKey")
         d.removeObject(forKey: "freeAILogsLeft")
         paywallShownDay = d.string(forKey: "paywallShownDay") ?? ""
+        ownOpenAIKey = Keychain.get(Self.ownKeyAccount)
         if isDemo { seedDemo() }
         if voiceDemo { pro.demoPro = true }
     }
@@ -608,31 +626,33 @@ final class AppState {
 
     // MARK: Food AI
 
-    /// Calories and macros for a saved dish: AI for everyone (no Pro needed), built-in food list if unavailable.
+    /// Calories and macros for a saved dish: AI for everyone (no AI features needed), built-in food list if unavailable.
     func estimateDish(_ name: String) async -> FoodAnalysis {
         guard aiConsent else { return LocalFoodEstimator.estimate(name) }
-        return await FoodAnalyzer.estimateDish(name, transaction: pro.activeTransaction)
+        return await FoodAnalyzer.estimateDish(name, access: aiAccess)
     }
 
-    /// Analyzes a meal (AI for Vita Pro, built-in food list otherwise) and returns whether to offer
-    /// Vita Pro: after a log without it, at most once a day.
+    /// Analyzes a meal (AI with AI features, built-in food list otherwise) and returns whether to offer
+    /// AI features: after a log without them, at most once a day.
     func analyzeFood(_ text: String) async -> ([FoodAnalysis], offerPro: Bool) {
-        // Pro without AI permission: built-in food list, and no paywall.
-        if pro.isPro, !aiConsent { return (LocalFoodEstimator.estimateMeals(text), false) }
-        let r = await FoodAnalyzer.analyze(text, transaction: pro.activeTransaction)
+        // AI features without AI permission: built-in food list, and no paywall.
+        if aiUnlocked, !aiConsent { return (LocalFoodEstimator.estimateMeals(text), false) }
+        let r = await FoodAnalyzer.analyze(text, access: aiAccess)
         if r.needsPro, pro.isPro { await pro.refresh() }  // server says the subscription lapsed
+        if let problem = r.keyProblem { ownKeyProblem = problem }
         let today = Self.dayKey(.now)
-        let offer = r.needsPro && paywallShownDay != today
+        let offer = r.needsPro && !aiUnlocked && paywallShownDay != today
         if offer { paywallShownDay = today }
         return (r.meals, offer)
     }
 
-    /// A voice log: audio → meals via the hosted AI (Vita Pro with AI permission). A lapsed subscription
+    /// A voice log: audio → meals via the hosted AI (AI features with AI permission). A lapsed subscription
     /// refreshes Pro so the sheet can show the paywall.
     func analyzeFood(audio: Data) async -> VoiceFoodResult {
         if voiceDemo { return await Self.voiceDemoMeals() }
-        let r = await FoodAnalyzer.analyze(audio: audio, transaction: pro.activeTransaction)
+        let r = await FoodAnalyzer.analyze(audio: audio, access: aiAccess)
         if case .needsPro = r, pro.isPro { await pro.refresh() }
+        if case .keyProblem(let problem) = r { ownKeyProblem = problem }
         return r
     }
 
@@ -675,6 +695,7 @@ final class AppState {
         profile = UserProfile()
         hasOnboarded = false
         aiConsent = false
+        ownOpenAIKey = nil
     }
 
     /// This week (Monday → now) and last week up to the same weekday and time.

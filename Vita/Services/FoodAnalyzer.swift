@@ -13,13 +13,35 @@ struct FoodAnalysis: Equatable, Identifiable {
     var day: Date? = nil
 }
 
+/// How this device unlocks AI features: the subscription's signed StoreKit 2 transaction (verified by the
+/// server), or the user's own OpenAI key (kept in the Keychain, sent per request, never stored by the server).
+struct AIAccess {
+    var transaction: String?
+    var ownKey: String?
+    var unlocked: Bool { ownKey != nil || transaction != nil }
+}
+
+/// A problem with your own OpenAI key, worded for the user.
+enum OwnKeyProblem: Equatable {
+    case invalid, noCredit
+
+    var message: String {
+        switch self {
+        case .invalid: "OpenAI didn't accept your API key. Check it in You → AI features."
+        case .noCredit: "Your OpenAI account is out of credit. Add some at platform.openai.com, or subscribe in You → AI features."
+        }
+    }
+}
+
 struct FoodResult {
     enum Source { case vita, offline }
     /// One entry per meal described (e.g. lunch and dinner in one go).
     var meals: [FoodAnalysis]
     var source: Source
-    /// AI estimates need Vita Pro (no active subscription, or the server didn't accept it); `meals` is the offline estimate.
+    /// AI estimates need AI features (no active subscription, or the server didn't accept it); `meals` is the offline estimate.
     var needsPro = false
+    /// Your own OpenAI key didn't work; `meals` is the offline estimate.
+    var keyProblem: OwnKeyProblem?
 }
 
 /// Result of a voice log: there's no text to fall back on, so failures are reported instead of estimated.
@@ -29,40 +51,54 @@ enum VoiceFoodResult {
     case needsPro
     case dailyLimit
     case unavailable
+    case keyProblem(OwnKeyProblem)
 }
 
 enum FoodAnalyzer {
-    /// Vita Pro subscribers get the hosted AI; everyone else (or when it's unreachable) the on-device estimator.
-    /// `transaction` is the signed StoreKit 2 transaction of the active subscription, verified by the server.
-    /// Estimates one saved dish with the hosted AI: free for everyone (daily cap), Pro not needed.
-    static func estimateDish(_ name: String, transaction: String?) async -> FoodAnalysis {
+    /// With AI features (subscription or own key) meals go to the hosted AI; otherwise (or when it's unreachable)
+    /// the on-device estimator.
+    /// Estimates one saved dish with the hosted AI: free for everyone (daily cap), AI features not needed.
+    static func estimateDish(_ name: String, access: AIAccess) async -> FoodAnalysis {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if case .ok(let meals)? = await VitaAPI.analyze(trimmed, transaction: transaction, dish: true), let first = meals.first {
+        // A broken own key shouldn't stop the free dish estimate: retry as a free user.
+        var result = await VitaAPI.analyze(trimmed, access: access, dish: true)
+        switch result {
+        case .invalidKey?, .keyQuota?:
+            result = await VitaAPI.analyze(trimmed, access: AIAccess(transaction: access.transaction), dish: true)
+        default: break
+        }
+        if case .ok(let meals)? = result, let first = meals.first {
             return first
         }
         return LocalFoodEstimator.estimate(trimmed)
     }
 
-    static func analyze(_ text: String, transaction: String?) async -> FoodResult {
+    static func analyze(_ text: String, access: AIAccess) async -> FoodResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let offline = LocalFoodEstimator.estimateMeals(trimmed)
-        guard let transaction else { return FoodResult(meals: offline, source: .offline, needsPro: true) }
-        switch await VitaAPI.analyze(trimmed, transaction: transaction) {
+        guard access.unlocked else { return FoodResult(meals: offline, source: .offline, needsPro: true) }
+        switch await VitaAPI.analyze(trimmed, access: access) {
         case .ok(let meals)? where !meals.isEmpty:
             return FoodResult(meals: meals, source: .vita)
         case .limitReached(let pro)?:
             return FoodResult(meals: offline, source: .offline, needsPro: !pro)
+        case .invalidKey?:
+            return FoodResult(meals: offline, source: .offline, keyProblem: .invalid)
+        case .keyQuota?:
+            return FoodResult(meals: offline, source: .offline, keyProblem: .noCredit)
         default:
             return FoodResult(meals: offline, source: .offline)
         }
     }
 
-    static func analyze(audio: Data, transaction: String?) async -> VoiceFoodResult {
-        guard let transaction else { return .needsPro }
-        switch await VitaAPI.analyze(audio: audio, transaction: transaction) {
+    static func analyze(audio: Data, access: AIAccess) async -> VoiceFoodResult {
+        guard access.unlocked else { return .needsPro }
+        switch await VitaAPI.analyze(audio: audio, access: access) {
         case .ok(let meals)? where !meals.isEmpty: return .meals(meals)
         case .ok?, .noFood?: return .noFood
         case .limitReached(let pro)?: return pro ? .dailyLimit : .needsPro
+        case .invalidKey?: return .keyProblem(.invalid)
+        case .keyQuota?: return .keyProblem(.noCredit)
         case nil: return .unavailable
         }
     }

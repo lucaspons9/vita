@@ -207,7 +207,7 @@ struct DishEditor: View {
 
     private func estimate() async {
         estimating = true
-        // AI estimate for everyone (free users included); no Pro needed to add dishes.
+        // AI estimate for everyone (free users included); no AI features needed to add dishes.
         let result = await state.estimateDish(dish.name)
         let items = result.items
         if !items.isEmpty {

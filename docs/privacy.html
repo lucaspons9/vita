@@ -25,14 +25,15 @@
   </ul>
 
 <h2>Voice</h2>
-<p>When you log food by voice (Vita Pro, with AI estimates allowed), Vita records what you say only while the microphone button is on, up to two minutes. The recording is sent to Vita's server, which passes it to OpenAI to turn it into text and estimate your meals, then discards it. The recording is deleted from your iPhone right after it is sent. Neither Vita's server nor the app keeps the audio.</p>
+<p>When you log food by voice (with AI features, and AI estimates allowed), Vita records what you say only while the microphone button is on, up to two minutes. The recording is sent to Vita's server, which passes it to OpenAI to turn it into text and estimate your meals, then discards it. The recording is deleted from your iPhone right after it is sent. Neither Vita's server nor the app keeps the audio.</p>
 
 <h2>Data that leaves your iPhone</h2>
-<p>AI estimates are optional. Vita asks for your permission before sending anything, and they are used when you log a meal with Vita Pro or estimate a saved dish (free). Then:</p>
+<p>AI estimates are optional. Vita asks for your permission before sending anything, and they are used when you log a meal with AI features (the subscription or your own OpenAI key) or estimate a saved dish (free). Then:</p>
 <ul>
   <li><strong>Your voice recording or the text describing your food</strong> (for example "two eggs and toast"), and today's date so "yesterday" can be placed on the right day, is sent to Vita's server, hosted by Supabase, which passes it to OpenAI to estimate calories and nutrients. Vita does not attach your name or Apple Health data to it. OpenAI handles it under its <a href="https://openai.com/policies/api-data-usage-policies">API data usage policies</a>, which do not use API data to train its models by default.</li>
   <li><strong>A random device identifier</strong> created by Vita, used only to apply daily limits on AI estimates. It is not your Apple ID.</li>
-  <li><strong>Your Vita Pro subscription transaction</strong>, if you subscribe, so the server can confirm your subscription is active. Payments are handled by Apple; we never see your payment details.</li>
+  <li><strong>Your AI features subscription transaction</strong>, if you subscribe, so the server can confirm your subscription is active. Payments are handled by Apple; we never see your payment details.</li>
+  <li><strong>Your OpenAI API key</strong>, if you chose to use your own instead of subscribing. It is kept only in your iPhone's Keychain and sent with each AI request; Vita's server uses it to call OpenAI for that request and never stores or logs it. OpenAI then handles the request under your own OpenAI account and bills it. Remove it at any time in You → AI features.</li>
 </ul>
 <p>Vita's server keeps only the device identifier and how many AI estimates it has used. It does not keep your recordings or the text of your food.</p>
 <p>If you don't allow AI estimates, Vita still works: it uses a built-in food list.</p>
@@ -42,7 +43,7 @@
   <li>Turn AI estimates on or off in Vita → You.</li>
   <li>Manage Health access in the Settings app → Health → Data Access &amp; Devices → Vita.</li>
   <li>"Start over" in Vita → You erases your data on this iPhone. Deleting the app removes it completely.</li>
-  <li>Manage or cancel Vita Pro in Settings → your name → Subscriptions.</li>
+  <li>Manage or cancel the AI features subscription in Settings → your name → Subscriptions.</li>
 </ul>
 
 <h2>Children</h2>

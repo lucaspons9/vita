@@ -22,7 +22,7 @@ struct VitaApp: App {
             }
             .animation(.smooth, value: state.hasOnboarded)
             .environment(state)
-            // Vita Pro (voice + AI food logging) is known before any log sheet opens.
+            // The AI features subscription (voice + AI food logging) is known before any log sheet opens.
             .task { await state.pro.load() }
             // Set on the windows rather than with preferredColorScheme, which doesn't reliably go back to System.
             .onAppear { applyAppearance() }

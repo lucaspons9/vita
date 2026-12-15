@@ -441,8 +441,8 @@ private struct DayCard: View {
         return row(.food, value: "\(kcal.formatted()) kcal",
                    detail: "of \(state.plan.calories.formatted())" + (meals.isEmpty ? "" : " · \(meals.count) meal\(meals.count == 1 ? "" : "s")")) {
             Button(action: onVoice) {
-                // Dictation is Vita Pro; without it the sheet opens for typing.
-                Label(state.pro.isPro ? "Dictate" : "Log food", systemImage: state.pro.isPro ? "mic.fill" : "square.and.pencil")
+                // Dictation is an AI feature; without it the sheet opens for typing.
+                Label(state.aiUnlocked ? "Dictate" : "Log food", systemImage: state.aiUnlocked ? "mic.fill" : "square.and.pencil")
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
@@ -451,7 +451,7 @@ private struct DayCard: View {
                     .background(Capsule().fill(Palette.food))
             }
             .buttonStyle(PressableStyle())
-            .accessibilityLabel(state.pro.isPro ? "Dictate what you ate" : "Log what you ate")
+            .accessibilityLabel(state.aiUnlocked ? "Dictate what you ate" : "Log what you ate")
             pill("My dishes", color: Palette.food, action: onDishes)
         }
     }

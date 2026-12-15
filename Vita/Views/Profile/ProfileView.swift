@@ -123,20 +123,26 @@ struct ProfileView: View {
 
                 Section {
                     if state.pro.isPro {
-                        LabeledContent("Vita Pro", value: "Active")
+                        LabeledContent("Subscription", value: "Active")
                         Button("Manage subscription") { Task { await showManageSubscriptions() } }
                     } else {
-                        Button("Get Vita Pro") { showPaywall = true }
+                        Button("Subscribe") { showPaywall = true }
+                    }
+                    NavigationLink { OwnKeyView() } label: {
+                        LabeledContent("Your own OpenAI key", value: state.ownOpenAIKey.map(OwnKeyView.masked) ?? "Not set")
+                    }
+                    if !state.pro.isPro {
                         Button("Restore purchases") { Task { await state.pro.restore() } }
-                        if let error = state.pro.lastError {
-                            Text(error).font(.system(size: 13)).foregroundStyle(Palette.secondary)
-                        }
+                    }
+                    if let problem = state.ownKeyProblem, !state.pro.isPro {
+                        Text(problem.message).font(.system(size: 13)).foregroundStyle(Palette.protein)
+                    } else if let error = state.pro.lastError, !state.aiUnlocked {
+                        Text(error).font(.system(size: 13)).foregroundStyle(Palette.secondary)
                     }
                 } header: {
-                    Text("Vita Pro")
+                    Text("AI features")
                 } footer: {
-                    Text(state.pro.isPro ? "Log meals by voice, with AI calories and macros."
-                                         : "Vita Pro lets you log meals by voice, with AI calories and macros. Without it, typed meals use a built-in food list.")
+                    Text(aiFooter)
                 }
 
                 Section {
@@ -153,7 +159,7 @@ struct ProfileView: View {
                 } header: {
                     Text("Data")
                 } footer: {
-                    Text("Sleep, walking distance and workouts come from Apple Health. AI estimates sends your food descriptions to OpenAI. Start over erases everything on this iPhone.")
+                    Text("Sleep, walking distance and workouts come from Apple Health. AI estimates sends your food descriptions to OpenAI. Start over erases everything on this iPhone, your OpenAI key included.")
                 }
             }
             .navigationTitle("You")
@@ -175,6 +181,12 @@ struct ProfileView: View {
                 Button("Start over", role: .destructive) { state.resetAll() }
             }
         }
+    }
+
+    private var aiFooter: String {
+        if state.pro.isPro { return "Log meals by voice, with AI calories and macros." }
+        if state.ownOpenAIKey != nil { return "Log meals by voice, with AI calories and macros, using your OpenAI account." }
+        return "Log meals by voice, with AI calories and macros: subscribe, or use your own OpenAI key and pay OpenAI directly. Without them, typed meals use a built-in food list."
     }
 
     /// Apple's sheet to change or cancel the subscription.

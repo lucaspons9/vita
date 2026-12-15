@@ -1,6 +1,9 @@
-// Hosted food AI: keeps the OpenAI key off devices. Logging meals (voice or text) is for Vita Pro subscribers.
+// Hosted food AI. Logging meals (voice or text) needs AI features, unlocked one of two ways:
+// - the subscription (verified StoreKit 2 transaction): Vita's OpenAI key, with a daily fair-use cap;
+// - the user's own OpenAI key ("openai_key"): used for that one request only, never stored or logged, no cap
+//   (their account pays). OpenAI rejecting it answers 401 invalid_key; out of credit, 402 key_quota.
+// Everyone else gets 402 pro_required.
 // Voice: the app uploads the recorded audio (base64 m4a); it's transcribed with OpenAI and never stored.
-// (verified StoreKit 2 transaction), with a daily fair-use cap; everyone else gets 402 pro_required.
 // Estimating one saved dish ("purpose": "dish", a short name) is free for everyone, FREE_DISH_DAILY a day.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Environment, SignedDataVerifier } from "npm:@apple/app-store-server-library@1.6.0";
@@ -127,10 +130,28 @@ const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Meals described in `text`; [] when there is no food in it. */
-async function analyze(text: string, today: string): Promise<Record<string, unknown>[]> {
+/** An OpenAI error worth telling the user about when it's their own key. */
+class KeyError extends Error {
+  constructor(readonly code: "invalid_key" | "key_quota") {
+    super(code);
+  }
+}
+
+/** Throws KeyError for an own key that OpenAI refuses (401/403) or that has no credit left (429 insufficient_quota). */
+async function check(res: Response, what: string, own: boolean): Promise<void> {
+  if (res.ok) return;
+  if (own && (res.status === 401 || res.status === 403)) throw new KeyError("invalid_key");
+  if (own && res.status === 429) {
+    const code = await res.json().then((j) => j?.error?.code, () => undefined);
+    if (code === "insufficient_quota") throw new KeyError("key_quota");
+  }
+  throw new Error(`openai ${what} ${res.status}`);
+}
+
+async function analyze(text: string, today: string, key: string, own: boolean): Promise<Record<string, unknown>[]> {
   const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
     method: "POST",
-    headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
+    headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL,
       response_format: { type: "json_schema", json_schema: MEALS_SCHEMA },
@@ -140,7 +161,7 @@ async function analyze(text: string, today: string): Promise<Record<string, unkn
     }),
     signal: AbortSignal.timeout(25_000),
   });
-  if (!res.ok) throw new Error(`openai ${res.status}`);
+  await check(res, "chat", own);
   const parsed = JSON.parse((await res.json()).choices?.[0]?.message?.content);
   if (!Array.isArray(parsed?.meals)) throw new Error("bad ai payload");
   const oldest = addDays(today, -MAX_DAYS_BACK);
@@ -156,7 +177,7 @@ async function analyze(text: string, today: string): Promise<Record<string, unkn
 }
 
 /** Speech to text with OpenAI; the audio is not kept. Spanish and English are detected automatically. */
-async function transcribe(audioB64: string): Promise<string> {
+async function transcribe(audioB64: string, key: string, own: boolean): Promise<string> {
   const bytes = Uint8Array.from(atob(audioB64), (c) => c.charCodeAt(0));
   const form = new FormData();
   form.append("file", new Blob([bytes], { type: "audio/mp4" }), "meal.m4a");
@@ -169,16 +190,28 @@ async function transcribe(audioB64: string): Promise<string> {
   );
   const res = await fetch(`${OPENAI_BASE_URL}/audio/transcriptions`, {
     method: "POST",
-    headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}` },
+    headers: { "Authorization": `Bearer ${key}` },
     body: form,
     signal: AbortSignal.timeout(30_000),
   });
-  if (!res.ok) throw new Error(`openai transcribe ${res.status}`);
+  await check(res, "transcribe", own);
   return String((await res.json()).text ?? "").trim();
 }
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+/** OpenAI secret keys: "sk-" then letters, digits, "-" and "_". */
+const OPENAI_KEY = /^sk-[A-Za-z0-9_-]{20,300}$/;
+
+/** True when OpenAI accepts the key (a cheap authenticated call that costs nothing). */
+async function keyWorks(key: string): Promise<boolean> {
+  const res = await fetch(`${OPENAI_BASE_URL}/models/${MODEL}`, {
+    headers: { "Authorization": `Bearer ${key}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  return res.ok;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -192,6 +225,7 @@ Deno.serve(async (req) => {
     audio?: string;
     today?: string;
     transaction?: string;
+    openai_key?: string;
   };
   try {
     body = await req.json();
@@ -200,14 +234,28 @@ Deno.serve(async (req) => {
   }
   const device = body.device_id ?? "";
   if (!UUID.test(device)) return json({ error: "bad_device" }, 400);
-  const pro = await isPro(body.transaction);
+  // The user's own OpenAI key, if they set one. Never stored, never logged.
+  const ownKey = typeof body.openai_key === "string" ? body.openai_key.trim() : "";
+  if (ownKey && !OPENAI_KEY.test(ownKey)) return json({ error: "invalid_key" }, 401);
+
+  // "Save key" in the app: does OpenAI accept it?
+  if (body.action === "check_key") {
+    if (!ownKey) return json({ error: "invalid_key" }, 401);
+    try {
+      return (await keyWorks(ownKey)) ? json({ ok: true }) : json({ error: "invalid_key" }, 401);
+    } catch {
+      return json({ error: "ai_unavailable" }, 502);
+    }
+  }
+
+  const pro = !ownKey && await isPro(body.transaction);
 
   // free_remaining: 0 keeps older app versions (which had a free allowance) showing the paywall.
   if (body.action === "status") return json({ pro, free_remaining: 0 });
 
   const dish = body.purpose === "dish";
-  // AI meal logging is a Vita Pro feature: no verified subscription, no OpenAI call. Dish estimates are free.
-  if (!pro && !dish) return json({ error: "pro_required", pro: false, free_remaining: 0 }, 402);
+  // AI meal logging needs the subscription or your own key: otherwise no OpenAI call. Dish estimates are free.
+  if (!pro && !ownKey && !dish) return json({ error: "pro_required", pro: false, free_remaining: 0 }, 402);
 
   const audio = !dish && typeof body.audio === "string" ? body.audio : "";
   if (audio.length > AUDIO_MAX_B64) return json({ error: "audio_too_long" }, 413);
@@ -221,25 +269,33 @@ Deno.serve(async (req) => {
     : utc;
 
   // Daily counter: Pro meal logs, or free dish estimates (a device without Pro never uses it for anything else).
-  const { data: remaining, error } = await db.rpc("consume_log", {
-    p_device: device, p_pro: true, p_free_limit: 0, p_pro_daily: pro ? PRO_DAILY_LOGS : FREE_DISH_DAILY,
-  });
-  if (error) return json({ error: "server" }, 500);
-  if (remaining < 0) return json({ error: "daily_limit", pro }, 402);
+  // Own-key requests aren't counted: they don't cost Vita anything.
+  if (!ownKey) {
+    const { data: remaining, error } = await db.rpc("consume_log", {
+      p_device: device, p_pro: true, p_free_limit: 0, p_pro_daily: pro ? PRO_DAILY_LOGS : FREE_DISH_DAILY,
+    });
+    if (error) return json({ error: "server" }, 500);
+    if (remaining < 0) return json({ error: "daily_limit", pro }, 402);
+  }
+  const refund = () => ownKey ? undefined : db.rpc("refund_log", { p_device: device, p_pro: true });
+  const key = ownKey || env("OPENAI_API_KEY");
+  const own = !!ownKey;
 
   try {
-    const said = audio ? await transcribe(audio) : text;
-    const meals = said ? (await analyze(said, today)).slice(0, dish ? 1 : undefined) : [];
+    const said = audio ? await transcribe(audio, key, own) : text;
+    const meals = said ? (await analyze(said, today, key, own)).slice(0, dish ? 1 : undefined) : [];
     if (meals.length === 0) {
-      await db.rpc("refund_log", { p_device: device, p_pro: true });
+      await refund();
       // Older app versions only understand bad_text here.
       return json({ error: audio ? "no_food" : "bad_text", transcript: said }, 422);
     }
     // `analysis` (first meal) keeps older app versions working.
     return json({ analysis: meals[0], meals, transcript: said, pro, free_remaining: null });
   } catch (e) {
-    console.error(e);
-    await db.rpc("refund_log", { p_device: device, p_pro: true });
+    if (e instanceof KeyError) return json({ error: e.code }, e.code === "invalid_key" ? 401 : 402);
+    // Only our own message: never the request, which may hold the user's key.
+    console.error(e instanceof Error ? e.message : "error");
+    await refund();
     return json({ error: "ai_unavailable" }, 502);
   }
 });

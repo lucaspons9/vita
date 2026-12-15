@@ -37,10 +37,10 @@ ALSO
 APPLE HEALTH
 With your permission, Vita reads your walking distance, sleep and workouts, and can save the meals you log as dietary energy.
 
-VITA PRO (optional subscription)
-Log meals by voice and get AI estimates of calories and macros, several meals at once. Without Pro you can type meals and Vita matches them against its built-in food list.
+AI FEATURES (optional)
+Log meals by voice and get AI estimates of calories and macros, several meals at once. Turn them on with a subscription, or with your own OpenAI API key (OpenAI bills your account directly). Without them you can type meals and Vita matches them against its built-in food list.
 
-Vita Pro is a monthly auto-renewing subscription. Payment is charged to your Apple Account. It renews unless cancelled at least 24 hours before the end of the current period. Manage or cancel it in your App Store account settings.
+The AI features subscription is a monthly auto-renewing subscription. Payment is charged to your Apple Account. It renews unless cancelled at least 24 hours before the end of the current period. Manage or cancel it in your App Store account settings.
 
 Vita gives general wellness suggestions and nutrition estimates. It is not medical advice.
 
@@ -69,9 +69,9 @@ Sign-in required: **No**. Add your own name, phone and email as contact.
 ```
 No account or login is needed. Complete the short onboarding to reach the app.
 Apple Health access is optional; it is used for walking distance, sleep, workouts and saving dietary energy.
-Vita Pro (com.lucaspons.vita.pro.monthly) unlocks voice logging and AI calorie estimates. To see the paywall, finish onboarding and try to log a meal by voice.
+AI features (voice logging and AI calorie estimates) are unlocked by the subscription com.lucaspons.vita.pro.monthly or, alternatively, by the user's own OpenAI API key (You → AI features → Your own OpenAI key). The key is stored only in the device Keychain and is used for that user's requests only; it unlocks no other content. To see the paywall, finish onboarding and try to log a meal by voice.
 Before any food text is sent to our server and OpenAI, the app asks for permission. It can be turned off in You.
-Without Pro, meals can be typed and are matched against a built-in food list.
+Without AI features, meals can be typed and are matched against a built-in food list.
 ```
 
 ## Other pages
@@ -90,9 +90,9 @@ Without Pro, meals can be typed and are matched against a built-in food list.
 
 ## Subscription (Monetization → Subscriptions)
 
-- Group: Vita Pro
+- Group: AI features (was Vita Pro; the name can be changed in App Store Connect, the product ID can't and stays)
 - Product ID: `com.lucaspons.vita.pro.monthly`
 - Duration: 1 month, €4.99
-- Display name: Vita Pro. Description: Unlimited AI food logging
+- Display name: AI features. Description: Unlimited AI food logging
 - Review screenshot: the paywall
 - Add it to version 1.0 before submitting (first subscription goes in with the app)
