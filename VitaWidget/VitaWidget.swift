@@ -198,26 +198,16 @@ struct ActionProvider: TimelineProvider {
     }
 }
 
-struct SleepWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetKind.sleep, provider: ActionProvider()) { entry in
-            SleepWidgetView(snapshot: entry.snapshot)
-                .vitaWidgetStyle()
-        }
-        .configurationDisplayName("Sleep")
-        .description("Last night and your week. −30 / +30 min changes last night right away.")
-        .supportedFamilies([.systemMedium])
-    }
-}
-
-struct ActivityWidget: Widget {
+/// Replaces the separate Sleep and Activity widgets. Keeps the Activity widget's kind,
+/// so an Activity widget already on the Home Screen turns into this one.
+struct QuickLogWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.activity, provider: ActionProvider()) { entry in
-            ActivityWidgetView(snapshot: entry.snapshot, presets: entry.presets, done: entry.presetsDone)
+            QuickLogWidgetView(snapshot: entry.snapshot, presets: entry.presets, done: entry.presetsDone)
                 .vitaWidgetStyle()
         }
-        .configurationDisplayName("Activity")
-        .description("Steps today, workouts this week, and your usual activities in one tap.")
+        .configurationDisplayName("Quick log")
+        .description("Distance walked today. One tap for your usual activities, last night's sleep and food by voice.")
         .supportedFamilies([.systemMedium])
     }
 }
@@ -340,8 +330,7 @@ struct DishesWidget: Widget {
 @main
 struct VitaWidgetBundle: WidgetBundle {
     var body: some Widget {
-        SleepWidget()
-        ActivityWidget()
+        QuickLogWidget()
         FoodWidget()
         DishesWidget()
         VitaScoreWidget()

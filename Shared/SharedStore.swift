@@ -2,7 +2,7 @@ import Foundation
 import WidgetKit
 
 enum WidgetKind {
-    static let sleep = "VitaSleepWidget"
+    /// The Quick log widget (it took over the Activity widget's kind).
     static let activity = "VitaActivityWidget"
     static let food = "VitaFoodWidget"
     static let dishes = "VitaDishesWidget"
@@ -53,7 +53,7 @@ enum SharedStore {
 
     // MARK: Sleep
 
-    /// −/+ on the Sleep widget: changes last night right away. Tomorrow starts again from your usual night.
+    /// −/+ on the Quick log widget: changes last night right away. Tomorrow starts again from your usual night.
     static func adjustSleep(minutes: Int, now: Date = .now) {
         guard var snapshot = WidgetSnapshot.load() else { return }
         let hours = min(max(((snapshot.lastNight * 60 + Double(minutes)) / 15).rounded() * 15 / 60, 0), 14)

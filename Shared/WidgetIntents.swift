@@ -1,7 +1,7 @@
 import AppIntents
 import WidgetKit
 
-/// −30 / +30 on the Sleep widget: changes last night's sleep right away.
+/// −30 / +30 on the Quick log widget: changes last night's sleep right away.
 struct AdjustSleepIntent: AppIntent {
     static var title: LocalizedStringResource = "Adjust last night's sleep"
     static var isDiscoverable = false

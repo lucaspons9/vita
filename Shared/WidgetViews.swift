@@ -9,17 +9,6 @@ func formatHM(minutes: Int) -> String {
     return minutes % 60 == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(minutes % 60)m"
 }
 
-/// Tiny label above a row of widget buttons, saying what they do.
-private struct Caption: View {
-    var text: String
-    var body: some View {
-        Text(text)
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(Palette.secondary)
-            .padding(.bottom, 4)
-    }
-}
-
 /// Small pill button used on the interactive widgets.
 private struct Pill: View {
     var text: String
@@ -35,160 +24,56 @@ private struct Pill: View {
         .foregroundStyle(filled ? .white : color)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity)
-        .frame(height: 32)
+        .frame(height: 30)
         .background(Capsule().fill(filled ? color : color.opacity(0.12)))
     }
 }
 
-// MARK: Sleep
+// MARK: Quick log
 
-/// Medium widget: last night, the week's nights, and −30 / +30 that change last night right away.
-struct SleepWidgetView: View {
-    var snapshot: WidgetSnapshot
-
-    private var status: String {
-        switch snapshot.sleepSource {
-        case .saved: return "Adjusted by you"
-        case .measured: return "From Apple Health"
-        case .assumed: return "Your usual night"
-        }
-    }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 0) {
-                Label("Last night", systemImage: "moon.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.sleep)
-                Text(formatHM(hours: snapshot.lastNight))
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .contentTransition(.numericText())
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .padding(.top, 2)
-                Text(status)
-                    .font(.system(size: 11)).foregroundStyle(Palette.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 6)
-                Caption(text: "Adjust last night")
-                HStack(spacing: 6) {
-                    Button(intent: AdjustSleepIntent(minutes: -30)) { Pill(text: "−30 min", color: Palette.sleep) }
-                        .buttonStyle(.plain)
-                    Button(intent: AdjustSleepIntent(minutes: 30)) { Pill(text: "+30 min", color: Palette.sleep) }
-                        .buttonStyle(.plain)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            SleepWeekBars(nights: snapshot.sleepWeek.isEmpty ? [snapshot.lastNight] : snapshot.sleepWeek,
-                          goal: snapshot.sleepGoal)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 8)
-        }
-        .foregroundStyle(Palette.ink)
-    }
-}
-
-/// Seven thin bars, last night highlighted, with a dashed goal line.
-private struct SleepWeekBars: View {
-    var nights: [Double]
-    var goal: Double
-    private let height: CGFloat = 88
-    private let top: Double = 10
-
-    var body: some View {
-        VStack(spacing: 4) {
-            HStack(alignment: .bottom, spacing: 5) {
-                ForEach(Array(nights.enumerated()), id: \.offset) { i, h in
-                    let last = i == nights.count - 1
-                    Capsule()
-                        .fill(last ? Palette.sleep : Palette.sleep.opacity(h >= goal - 0.25 ? 0.55 : 0.25))
-                        .frame(height: max(CGFloat(min(h, top) / top) * height, 4))
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(height: height, alignment: .bottom)
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(Palette.secondary.opacity(0.5))
-                    .frame(height: 1)
-                    .offset(y: -CGFloat(min(goal, top) / top) * height)
-            }
-            HStack(spacing: 5) {
-                ForEach(Array(dayLetters.enumerated()), id: \.offset) { i, letter in
-                    Text(letter)
-                        .font(.system(size: 9, weight: i == dayLetters.count - 1 ? .bold : .regular))
-                        .foregroundStyle(Palette.secondary)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-        }
-    }
-
-    /// Weekday letter of each morning, ending today.
-    private var dayLetters: [String] {
-        let cal = Calendar.current
-        let symbols = cal.veryShortStandaloneWeekdaySymbols
-        return (0..<nights.count).reversed().map { offset in
-            let day = cal.date(byAdding: .day, value: -offset, to: .now) ?? .now
-            return symbols[cal.component(.weekday, from: day) - 1]
-        }
-    }
-}
-
-// MARK: Activity
-
-/// Medium widget: steps today, workouts this week, and one-tap default activities.
-struct ActivityWidgetView: View {
+/// Medium widget that replaces the separate Sleep and Activity widgets: distance walked today,
+/// one tap for your usual activities, −30 / +30 for last night's sleep, and the mic to dictate food.
+/// No reading needed: every row is a button.
+struct QuickLogWidgetView: View {
     var snapshot: WidgetSnapshot
     var presets: [ActivityPreset]
     /// Usual activities already logged today: their button shows as done.
     var done: Set<UUID> = []
 
-    private var lastToday: String? {
-        guard let name = snapshot.lastActivity, let at = snapshot.lastActivityAt,
-              Calendar.current.isDateInToday(at) else { return nil }
-        return "\(name) · \(at.formatted(date: .omitted, time: .shortened))"
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("Walking", systemImage: "figure.walk")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Label("Walked today", systemImage: "figure.walk")
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.steps)
-                    Text(snapshot.steps.formatted())
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .contentTransition(.numericText())
-                    Bar(progress: snapshot.stepProgress, color: Palette.steps)
-                    Text("of \(snapshot.stepGoal.formatted()) steps")
-                        .font(.system(size: 11)).foregroundStyle(Palette.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(distance(snapshot.walkedKm))
+                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .contentTransition(.numericText())
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text("of \(distance(snapshot.walkGoalKm))")
+                            .font(.system(size: 11)).foregroundStyle(Palette.secondary)
+                            .lineLimit(1)
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("This week", systemImage: "dumbbell.fill")
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.steps)
-                    Text(formatHM(minutes: snapshot.weekWorkoutMinutes))
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                    Bar(progress: snapshot.weekWorkoutGoal > 0
-                        ? min(Double(snapshot.weekWorkoutMinutes) / Double(snapshot.weekWorkoutGoal), 1) : 0,
-                        color: Palette.steps)
-                    Text(lastToday.map { "✓ \($0)" } ?? "of \(formatHM(minutes: snapshot.weekWorkoutGoal)) goal")
-                        .font(.system(size: 11, weight: lastToday == nil ? .regular : .semibold))
-                        .foregroundStyle(lastToday == nil ? Palette.secondary : Palette.steps)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Link(destination: URL(string: "vita://log-food")!) {
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Palette.food))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Dictate what you ate")
             }
             Spacer(minLength: 0)
             if presets.isEmpty {
                 Text("Add your usual activities in Vita → You to log them from here.")
                     .font(.system(size: 11)).foregroundStyle(Palette.secondary)
                     .lineLimit(2)
+                    .frame(height: 30)
             } else {
-                Caption(text: "Done today? Tap to log")
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     ForEach(presets.prefix(2)) { preset in
                         let isDone = done.contains(preset.id)
                         Button(intent: ToggleActivityIntent(presetID: preset.id.uuidString)) {
@@ -199,24 +84,26 @@ struct ActivityWidgetView: View {
                     }
                 }
             }
+            HStack(spacing: 6) {
+                Button(intent: AdjustSleepIntent(minutes: -30)) {
+                    Pill(text: "−30 min sleep", symbol: "moon.fill", color: Palette.sleep)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Slept 30 minutes less last night")
+                Button(intent: AdjustSleepIntent(minutes: 30)) {
+                    Pill(text: "+30 min sleep", symbol: "moon.fill", color: Palette.sleep)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Slept 30 minutes more last night")
+            }
         }
         .foregroundStyle(Palette.ink)
     }
-}
 
-private struct Bar: View {
-    var progress: Double
-    var color: Color
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(color.opacity(0.15))
-                Capsule().fill(color).frame(width: max(geo.size.width * min(max(progress, 0), 1), 6))
-            }
-        }
-        .frame(height: 6)
-        .padding(.vertical, 3)
+    private func distance(_ km: Double) -> String {
+        km < 1 && km > 0
+            ? "\(Int((km * 1000 / 10).rounded()) * 10) m"
+            : "\(km.formatted(.number.precision(.fractionLength(km >= 10 ? 0 : 1)))) km"
     }
 }
 
