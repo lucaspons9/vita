@@ -89,8 +89,8 @@ struct ProfileView: View {
                     Text("Your usual activities")
                 } footer: {
                     Text(state.activityPresets.count > 2
-                         ? "The first two show on the Activity widget. Hold and drag to reorder."
-                         : "Log them in one tap from the Activity widget on your Home Screen.")
+                         ? "The first two show on the Quick log widget. Hold and drag to reorder."
+                         : "Log them in one tap from the Quick log widget on your Home Screen.")
                 }
 
                 Section {

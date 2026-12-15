@@ -1,6 +1,6 @@
 import Foundation
 
-/// Walking distance for display, in the user's locale: "4.6 km" (or "4,6 km"); under 1 km in meters, "750 m".
+/// Walking distance for display, in the user's locale: "4.6 km" (or "4,6 km"), "6 km" for whole km; under 1 km in meters, "750 m".
 func formatKm(_ km: Double) -> String {
     let km = max(km, 0)
     if km < 0.995 {
@@ -8,7 +8,7 @@ func formatKm(_ km: Double) -> String {
         let meters = Int((km * 100).rounded()) * 10
         return "\(meters.formatted()) m"
     }
-    return "\(km.formatted(.number.precision(.fractionLength(1)))) km"
+    return "\(km.formatted(.number.precision(.fractionLength(0...1)))) km"
 }
 
 /// Same as `formatKm`, from meters.

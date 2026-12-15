@@ -12,7 +12,7 @@ enum SleepQuality: String, Codable, CaseIterable {
     }
 }
 
-/// Sleep entered by hand (in the app or from the Sleep widget). `day` is the morning you woke up ("yyyy-MM-dd").
+/// Sleep entered by hand (in the app or from the Quick log widget). `day` is the morning you woke up ("yyyy-MM-dd").
 struct SleepLog: Codable, Equatable {
     var day: String
     var hours: Double

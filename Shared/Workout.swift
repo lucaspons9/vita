@@ -66,7 +66,7 @@ struct Workout: Codable, Identifiable, Equatable {
     var presetID: UUID? = nil
 }
 
-/// A default activity the user does often ("Run 7 km", "Gym 30 min"), logged in one tap from the Activity widget.
+/// A default activity the user does often ("Run 7 km", "Gym 30 min"), logged in one tap from the Quick log widget.
 struct ActivityPreset: Codable, Identifiable, Equatable, Hashable {
     var id = UUID()
     var kind: WorkoutKind

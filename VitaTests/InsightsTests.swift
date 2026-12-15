@@ -68,7 +68,7 @@ final class InsightsTests: XCTestCase {
         let days = (0..<8).map { summary($0, sleep: 8, workout: 30, kcal: 2000, meals: 3, walk: 3700) }
         let f = Insights.focus(days, goals: goals, today: today, calendar: cal)!
         XCTAssertEqual(f.pillar, .walking)
-        XCTAssertEqual(f.detail, "0 of 7 days reached 6.0 km, averaging 3.7 km. A 30 min walk a day closes the gap.")
+        XCTAssertEqual(f.detail, "0 of 7 days reached 6 km, averaging 3.7 km. A 30 min walk a day closes the gap.")
     }
 
     func testFocusOnTrack() {

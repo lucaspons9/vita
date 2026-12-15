@@ -30,7 +30,7 @@ final class AppState {
     var sleepPromptedDay: String { didSet { persist() } }
     /// Workouts logged in Vita (Health ones are read fresh into `healthWorkouts`).
     var workoutLogs: [Workout] { didSet { persist() } }
-    /// Up to two usual activities ("Run 7 km", "Gym 30 min"), logged in one tap from the Activity widget.
+    /// Up to two usual activities ("Run 7 km", "Gym 30 min"), logged in one tap from the Quick log widget.
     var activityPresets: [ActivityPreset] {
         didSet { SharedStore.activityPresets = activityPresets; updateWidget() }
     }

@@ -47,11 +47,11 @@ struct QuickLogWidgetView: View {
                     Label("Walked today", systemImage: "figure.walk")
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.steps)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(distance(snapshot.walkedKm))
+                        Text(formatKm(snapshot.walkedKm))
                             .font(.system(size: 26, weight: .bold, design: .rounded))
                             .contentTransition(.numericText())
                             .lineLimit(1).minimumScaleFactor(0.7)
-                        Text("of \(distance(snapshot.walkGoalKm))")
+                        Text("of \(formatKm(snapshot.walkGoalKm))")
                             .font(.system(size: 11)).foregroundStyle(Palette.secondary)
                             .lineLimit(1)
                     }
@@ -98,12 +98,6 @@ struct QuickLogWidgetView: View {
             }
         }
         .foregroundStyle(Palette.ink)
-    }
-
-    private func distance(_ km: Double) -> String {
-        km < 1 && km > 0
-            ? "\(Int((km * 1000 / 10).rounded()) * 10) m"
-            : "\(km.formatted(.number.precision(.fractionLength(km >= 10 ? 0 : 1)))) km"
     }
 }
 
