@@ -12,7 +12,7 @@ A minimalist, proactive health companion for iOS: tell it what you ate by voice,
 - **Busy period**: earlier bedtime, lower walking goal, no calorie cut
 - **Stats**: a "Focus this week" card naming the one thing to work on (sleep, walking and food first, workouts once those are on track), then Sleep (average, nights on goal, sleep debt), Walking (km a day, days on goal, best day), Workouts (this week vs your weekly goal, streak), Food (calories on fully logged days, protein days, logging streak), how sleep shapes your next day, best/worst day, and week / month Trends charts
 - **Dark mode**: You → Display → Appearance (System, the default, Light or Dark). The widgets follow the same setting
-- **Widgets**: Quick log (medium: km walked today, one tap for your usual activities, −30 / +30 min for last night's sleep, mic to dictate food), Food, My dishes, Vita Score (small, medium, lock-screen circular) and Today (small, medium, lock screen circular/rectangular/inline)
+- **Widgets**: Quick log (medium: average sleep this week, km walked today and a day this week, sport minutes this week, each against last week at the same point; one row of buttons for your two usual activities, −30 / +30 min of last night's sleep and the mic to dictate food), Food, My dishes, Vita Score (small, medium, lock-screen circular) and Today (small, medium, lock screen circular/rectangular/inline)
 
 ## Build
 Requires Xcode 16+ (Xcode 26 enables Liquid Glass) and [XcodeGen](https://github.com/yonaskolb/XcodeGen).

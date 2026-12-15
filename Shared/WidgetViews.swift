@@ -15,14 +15,16 @@ private struct Pill: View {
     var symbol: String? = nil
     var filled = false
     var color: Color = Palette.ink
+    /// Tighter padding and type, for a row of five.
+    var compact = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 11, weight: .bold)) }
-            Text(text).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+        HStack(spacing: compact ? 3 : 4) {
+            if let symbol { Image(systemName: symbol).font(.system(size: compact ? 10 : 11, weight: .bold)) }
+            Text(text).font(.system(size: compact ? 12 : 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
         }
         .foregroundStyle(filled ? .white : color)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, compact ? 6 : 10)
         .frame(maxWidth: .infinity)
         .frame(height: 30)
         .background(Capsule().fill(filled ? color : color.opacity(0.12)))
@@ -31,9 +33,9 @@ private struct Pill: View {
 
 // MARK: Quick log
 
-/// Medium widget that replaces the separate Sleep and Activity widgets: distance walked today,
-/// one tap for your usual activities, −30 / +30 for last night's sleep, and the mic to dictate food.
-/// No reading needed: every row is a button.
+/// Medium widget that replaces the separate Sleep and Activity widgets. Top: this week so far, each
+/// against last week at the same point (Thursday 6 pm vs last Thursday 6 pm). Bottom: one row of buttons:
+/// your two usual activities, −30 / +30 min for last night's sleep and the mic to dictate food.
 struct QuickLogWidgetView: View {
     var snapshot: WidgetSnapshot
     var presets: [ActivityPreset]
@@ -41,63 +43,111 @@ struct QuickLogWidgetView: View {
     var done: Set<UUID> = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Label("Walked today", systemImage: "figure.walk")
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.steps)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(formatKm(snapshot.walkedKm))
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
-                            .contentTransition(.numericText())
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                        Text("of \(formatKm(snapshot.walkGoalKm))")
-                            .font(.system(size: 11)).foregroundStyle(Palette.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-                Link(destination: URL(string: "vita://log-food")!) {
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(Palette.food))
-                }
-                .accessibilityLabel("Dictate what you ate")
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 10) {
+                column("Sleep", symbol: "moon.fill", color: Palette.sleep,
+                       value: snapshot.sleepWeekAvg.map { formatHM(hours: $0) } ?? "–",
+                       detail: "avg this week",
+                       delta: snapshot.sleepWeekDelta.map { Delta(value: $0 * 60, text: formatHM(minutes: Int(abs($0 * 60).rounded()))) })
+                column("Walking", symbol: "figure.walk", color: Palette.steps,
+                       value: formatKm(snapshot.walkedKm),
+                       detail: "today · \(snapshot.walkWeekAvgKm.formatted(.number.precision(.fractionLength(1)))) avg/day",
+                       delta: snapshot.walkWeekDeltaKm.map { Delta(value: $0 * 1000 / 50, text: formatKm(abs($0))) })
+                column("Sport", symbol: "dumbbell.fill", color: Palette.steps,
+                       value: formatHM(minutes: snapshot.weekWorkoutMinutes),
+                       detail: "this week",
+                       delta: snapshot.workoutWeekDelta.map { Delta(value: Double($0), text: formatHM(minutes: abs($0))) })
             }
-            Spacer(minLength: 0)
-            if presets.isEmpty {
-                Text("Add your usual activities in Vita → You to log them from here.")
-                    .font(.system(size: 11)).foregroundStyle(Palette.secondary)
-                    .lineLimit(2)
-                    .frame(height: 30)
-            } else {
-                HStack(spacing: 6) {
-                    ForEach(presets.prefix(2)) { preset in
-                        let isDone = done.contains(preset.id)
-                        Button(intent: ToggleActivityIntent(presetID: preset.id.uuidString)) {
-                            Pill(text: preset.title, symbol: isDone ? "checkmark" : preset.kind.symbol,
-                                 filled: isDone, color: Palette.steps)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            HStack(spacing: 6) {
-                Button(intent: AdjustSleepIntent(minutes: -30)) {
-                    Pill(text: "−30 min sleep", symbol: "moon.fill", color: Palette.sleep)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Slept 30 minutes less last night")
-                Button(intent: AdjustSleepIntent(minutes: 30)) {
-                    Pill(text: "+30 min sleep", symbol: "moon.fill", color: Palette.sleep)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Slept 30 minutes more last night")
-            }
+            Spacer(minLength: 6)
+            buttons
         }
         .foregroundStyle(Palette.ink)
+    }
+
+    /// A change against last week. `value` is scaled so that under 0.5 either way reads "same as last wk"
+    /// (half a minute of sleep or sport, 25 m a day of walking).
+    private struct Delta {
+        var value: Double
+        var text: String
+    }
+
+    private func column(_ title: String, symbol: String, color: Color, value: String, detail: String, delta: Delta?) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(color)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .contentTransition(.numericText())
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(detail)
+                .font(.system(size: 10.5)).foregroundStyle(Palette.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            if let delta {
+                deltaLine(delta).padding(.top, 1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Quiet on purpose: grey text, only the thin arrow tinted.
+    private func deltaLine(_ delta: Delta) -> some View {
+        let same = abs(delta.value) < 0.5
+        return HStack(spacing: 2) {
+            if same {
+                Text("same as last wk")
+            } else {
+                Image(systemName: delta.value > 0 ? "arrow.up" : "arrow.down")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(delta.value > 0 ? Palette.steps : Palette.protein)
+                Text(delta.text).fontWeight(.semibold).foregroundStyle(Palette.ink.opacity(0.75))
+                Text("vs last wk")
+            }
+        }
+        .font(.system(size: 10.5))
+        .foregroundStyle(Palette.secondary)
+        .lineLimit(1).minimumScaleFactor(0.75)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 5) {
+            if presets.isEmpty {
+                Text("Add your usual activities in Vita → You.")
+                    .font(.system(size: 11)).foregroundStyle(Palette.secondary)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ForEach(presets.prefix(2)) { preset in
+                    let isDone = done.contains(preset.id)
+                    Button(intent: ToggleActivityIntent(presetID: preset.id.uuidString)) {
+                        Pill(text: preset.pillTitle, symbol: isDone ? "checkmark" : preset.kind.symbol,
+                             filled: isDone, color: Palette.steps, compact: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(preset.title)
+                }
+            }
+            Button(intent: AdjustSleepIntent(minutes: -30)) {
+                Pill(text: "−30", symbol: "moon.fill", color: Palette.sleep, compact: true)
+            }
+            .buttonStyle(.plain)
+            .frame(width: 56)
+            .accessibilityLabel("Slept 30 minutes less last night")
+            Button(intent: AdjustSleepIntent(minutes: 30)) {
+                Pill(text: "+30", symbol: "moon.fill", color: Palette.sleep, compact: true)
+            }
+            .buttonStyle(.plain)
+            .frame(width: 56)
+            .accessibilityLabel("Slept 30 minutes more last night")
+            Link(destination: URL(string: "vita://log-food")!) {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Palette.food))
+            }
+            .accessibilityLabel("Dictate what you ate")
+        }
     }
 }
 

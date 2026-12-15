@@ -84,6 +84,16 @@ struct ActivityPreset: Codable, Identifiable, Equatable, Hashable {
         return "\(kind.title) \(minutes) min"
     }
 
+    /// For the Quick log widget's row of five buttons: "Run 7 km", "Gym 30".
+    var pillTitle: String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty && trimmed.count <= 10 { return trimmed }
+        if let km = distanceKm, km > 0 {
+            return "\(kind.title) \(km.formatted(.number.precision(.fractionLength(0...1)))) km"
+        }
+        return "\(kind.title) \(minutes)"
+    }
+
     /// Fits a small button: the own name if short, else "Run 7 km" or just "Gym".
     var shortTitle: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)

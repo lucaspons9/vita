@@ -43,10 +43,42 @@ struct WidgetSnapshot: Codable, Equatable {
     var walkedKm: Double = 0
     var walkGoalKm: Double = 6
 
+    // This week so far (Monday → now) against last week up to the same moment, for the Quick log widget.
+    /// Days of this week so far, today included (Monday = 1).
+    var weekDaysSoFar: Int = 1
+    /// Nights of this week so far, by the morning you woke up (Monday first, last night last); 0 = nothing recorded.
+    var sleepThisWeek: [Double] = []
+    /// Average night over the same nights last week.
+    var sleepLastWeekAvg: Double?
+    /// Walked this week so far, in km, and last week up to the same weekday and time.
+    var walkWeekKm: Double = 0
+    var walkLastWeekKm: Double?
+    /// Workout minutes last week up to the same weekday and time.
+    var workoutLastWeekMinutes: Int?
+
+    /// Average night this week (nights with something recorded).
+    var sleepWeekAvg: Double? {
+        let nights = sleepThisWeek.filter { $0 > 0 }
+        return nights.isEmpty ? nil : nights.reduce(0, +) / Double(nights.count)
+    }
+    /// Hours: this week's average night minus last week's.
+    var sleepWeekDelta: Double? {
+        guard let now = sleepWeekAvg, let before = sleepLastWeekAvg else { return nil }
+        return now - before
+    }
+    /// km a day, this week so far.
+    var walkWeekAvgKm: Double { walkWeekKm / Double(max(weekDaysSoFar, 1)) }
+    /// km a day against last week at the same point.
+    var walkWeekDeltaKm: Double? {
+        walkLastWeekKm.map { (walkWeekKm - $0) / Double(max(weekDaysSoFar, 1)) }
+    }
+    var workoutWeekDelta: Int? { workoutLastWeekMinutes.map { weekWorkoutMinutes - $0 } }
+
     var lastNight: Double { sleepWeek.last ?? sleepHours }
 
     mutating func setLastNight(_ hours: Double, source: SleepSource) {
         if sleepWeek.isEmpty { sleepWeek = [hours] } else { sleepWeek[sleepWeek.count - 1] = hours }
+        if sleepThisWeek.isEmpty { sleepThisWeek = [hours] } else { sleepThisWeek[sleepThisWeek.count - 1] = hours }
         sleepHours = hours
         sleepSource = source
     }
@@ -69,7 +101,9 @@ struct WidgetSnapshot: Codable, Equatable {
         weekWorkoutMinutes: 75, weekWorkoutGoal: 150, weightKg: 72,
         mealsToday: 2,
         foodWeek: [2050, 2300, 1900, 2150, 2600, 2000, 2100],
-        walkedKm: 4.6, walkGoalKm: 6
+        walkedKm: 4.6, walkGoalKm: 6,
+        weekDaysSoFar: 4, sleepThisWeek: [7.5, 7.0, 7.6, 7.5], sleepLastWeekAvg: 7.1,
+        walkWeekKm: 20.4, walkLastWeekKm: 17.2, workoutLastWeekMinutes: 95
     )
 
     private static let key = "widgetSnapshot"

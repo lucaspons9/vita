@@ -51,6 +51,8 @@ final class AppState {
     var walkHistory: [DayStat] = []
     /// Nightly sleep as measured by Apple Health (0 when nothing was recorded).
     var healthSleep: [DayStat] = []
+    /// Meters walked last week from Monday up to this same weekday and time (Apple Health), for the week comparison.
+    var walkLastWeekByNow: Double?
     var healthWorkouts: [Workout] = []
 
     /// Permission to send food descriptions to Vita's server and OpenAI. Nothing is sent without it.
@@ -405,7 +407,10 @@ final class AppState {
             async let walks = health.dailyDistance(days: Self.historyDays)
             async let sleep = health.dailySleep(days: Self.historyDays)
             async let workouts = health.workouts(days: Self.historyDays)
+            let week = Self.weekSoFar()
+            async let lastWeekWalk = health.distance(from: week.lastWeekStart, to: week.sameMomentLastWeek)
             walkHistory = await walks
+            walkLastWeekByNow = await lastWeekWalk
             healthSleep = await sleep
             healthWorkouts = await workouts
         }
@@ -628,10 +633,55 @@ final class AppState {
         aiConsent = false
     }
 
+    /// This week (Monday → now) and last week up to the same weekday and time.
+    static func weekSoFar(now: Date = .now) -> (start: Date, lastWeekStart: Date, sameMomentLastWeek: Date, days: Int) {
+        let cal = Calendar.vita
+        let start = cal.dateInterval(of: .weekOfYear, for: now)?.start ?? cal.startOfDay(for: now)
+        let lastWeekStart = cal.date(byAdding: .day, value: -7, to: start) ?? start
+        let sameMoment = cal.date(byAdding: .day, value: -7, to: now) ?? now
+        let days = (cal.dateComponents([.day], from: start, to: cal.startOfDay(for: now)).day ?? 0) + 1
+        return (start, lastWeekStart, sameMoment, days)
+    }
+
+    /// This week so far against last week at the same point, for the Quick log widget.
+    private var weekComparison: (sleepThisWeek: [Double], sleepLastWeekAvg: Double?, walkWeekKm: Double,
+                                 walkLastWeekKm: Double?, workoutLastWeekMinutes: Int?, days: Int) {
+        let cal = Calendar.current
+        let now = Date.now
+        let week = Self.weekSoFar(now: now)
+        let sameDayLastWeek = cal.startOfDay(for: week.sameMomentLastWeek)
+        // Only compare once there's a last week to compare with.
+        let comparable = isDemo || healthConnected || cal.startOfDay(for: activitySince) <= week.lastWeekStart
+
+        let sleepThisWeek = sleepHistory.filter { $0.date >= week.start }.map(\.value)
+        let lastNights = sleepHistory.filter { $0.date >= week.lastWeekStart && $0.date <= sameDayLastWeek && $0.value > 0 }.map(\.value)
+        let sleepLastWeekAvg = comparable && !lastNights.isEmpty ? lastNights.reduce(0, +) / Double(lastNights.count) : nil
+
+        let walkWeekKm = walkHistory.filter { $0.date >= week.start }.reduce(0) { $0 + $1.value } / 1000
+        var walkLastWeekKm: Double?
+        if comparable {
+            if let measured = walkLastWeekByNow {
+                walkLastWeekKm = measured / 1000
+            } else if walkHistory.contains(where: { $0.date <= week.lastWeekStart }) {
+                // No time-of-day figure (demo): whole days before, plus the share of that day gone by now.
+                let before = walkHistory.filter { $0.date >= week.lastWeekStart && $0.date < sameDayLastWeek }.reduce(0) { $0 + $1.value }
+                let thatDay = walkHistory.first { cal.isDate($0.date, inSameDayAs: sameDayLastWeek) }?.value ?? 0
+                let share = now.timeIntervalSince(cal.startOfDay(for: now)) / 86400
+                walkLastWeekKm = (before + thatDay * share) / 1000
+            }
+        }
+
+        let workoutLastWeek = workouts.filter { $0.date >= week.lastWeekStart && $0.date < week.sameMomentLastWeek }
+            .reduce(0) { $0 + $1.minutes }
+        return (sleepThisWeek, sleepLastWeekAvg, walkWeekKm, walkLastWeekKm,
+                comparable ? workoutLastWeek : nil, week.days)
+    }
+
     var widgetSnapshot: WidgetSnapshot {
         let next = suggestions.first
         let cal = Calendar.current
         let lastToday = workouts.last { cal.isDateInToday($0.date) }
+        let week = weekComparison
         return WidgetSnapshot(calories: caloriesToday, calorieGoal: plan.calories,
                               // Steps are no longer read; the widget shows walkedKm / walkGoalKm.
                               steps: 0, stepGoal: 0,
@@ -647,7 +697,11 @@ final class AppState {
                               lastActivityAt: lastToday.map { $0.date.addingTimeInterval(Double($0.minutes * 60)) },
                               mealsToday: todayMeals.count,
                               foodWeek: caloriesHistory(days: 7).map { Int($0.value) },
-                              walkedKm: walkedKmToday, walkGoalKm: Double(plan.walkMeters) / 1000)
+                              walkedKm: walkedKmToday, walkGoalKm: Double(plan.walkMeters) / 1000,
+                              weekDaysSoFar: week.days, sleepThisWeek: week.sleepThisWeek,
+                              sleepLastWeekAvg: week.sleepLastWeekAvg,
+                              walkWeekKm: week.walkWeekKm, walkLastWeekKm: week.walkLastWeekKm,
+                              workoutLastWeekMinutes: week.workoutLastWeekMinutes)
     }
 
     func updateWidget() {

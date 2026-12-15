@@ -52,6 +52,23 @@ final class HealthManager {
         }
     }
 
+    /// Walking + running distance in meters between two moments (e.g. last week up to this time of the week).
+    func distance(from start: Date, to end: Date) async -> Double? {
+        guard isAvailable, start < end else { return nil }
+        let descriptor = HKStatisticsQueryDescriptor(
+            predicate: HKSamplePredicate.quantitySample(
+                type: HKQuantityType(.distanceWalkingRunning),
+                predicate: HKQuery.predicateForSamples(withStart: start, end: end)
+            ),
+            options: .cumulativeSum
+        )
+        do {
+            return try await descriptor.result(for: store)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0
+        } catch {
+            return nil
+        }
+    }
+
     /// Hours asleep per night for the last `days` days, attributed to the morning you woke up.
     func dailySleep(days: Int) async -> [DayStat] {
         guard isAvailable else { return [] }

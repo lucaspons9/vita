@@ -207,7 +207,7 @@ struct QuickLogWidget: Widget {
                 .vitaWidgetStyle()
         }
         .configurationDisplayName("Quick log")
-        .description("Distance walked today. One tap for your usual activities, last night's sleep and food by voice.")
+        .description("Your week so far against last week: sleep, walking and sport. One tap to log an activity, fix last night's sleep or dictate food.")
         .supportedFamilies([.systemMedium])
     }
 }
