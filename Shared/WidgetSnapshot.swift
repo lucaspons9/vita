@@ -76,6 +76,11 @@ struct WidgetSnapshot: Codable, Equatable {
 
     var lastNight: Double { sleepWeek.last ?? sleepHours }
 
+    /// Today's calories and meals; 0 once the snapshot is from an earlier day (after midnight, before the app
+    /// has updated it), so yesterday's food never shows as today's.
+    var caloriesLoggedToday: Int { Calendar.current.isDateInToday(updatedAt) ? calories : 0 }
+    var mealsLoggedToday: Int { Calendar.current.isDateInToday(updatedAt) ? mealsToday : 0 }
+
     mutating func setLastNight(_ hours: Double, source: SleepSource) {
         if sleepWeek.isEmpty { sleepWeek = [hours] } else { sleepWeek[sleepWeek.count - 1] = hours }
         if sleepThisWeek.isEmpty { sleepThisWeek = [hours] } else { sleepThisWeek[sleepThisWeek.count - 1] = hours }

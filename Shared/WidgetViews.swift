@@ -33,8 +33,9 @@ private struct Pill: View {
 
 // MARK: Quick log
 
-/// Medium widget that replaces the separate Sleep and Activity widgets. Top: this week so far, each
-/// against last week at the same point (Thursday 6 pm vs last Thursday 6 pm). Bottom: one row of buttons:
+/// Medium widget that replaces the separate Sleep and Activity widgets. Top: sleep and walking this week so far,
+/// each against last week at the same point (Thursday 6 pm vs last Thursday 6 pm), and today's food calories
+/// against the plan, which nudges you to log when nothing is in yet. Bottom: one row of buttons:
 /// your two usual activities, −30 / +30 min for last night's sleep and the mic to dictate food.
 struct QuickLogWidgetView: View {
     var snapshot: WidgetSnapshot
@@ -53,10 +54,7 @@ struct QuickLogWidgetView: View {
                        value: formatKm(snapshot.walkedKm),
                        detail: "today · \(snapshot.walkWeekAvgKm.formatted(.number.precision(.fractionLength(1)))) avg/day",
                        delta: snapshot.walkWeekDeltaKm.map { Delta(value: $0 * 1000 / 50, text: formatKm(abs($0))) })
-                column("Sport", symbol: "dumbbell.fill", color: Palette.steps,
-                       value: formatHM(minutes: snapshot.weekWorkoutMinutes),
-                       detail: "this week",
-                       delta: snapshot.workoutWeekDelta.map { Delta(value: Double($0), text: formatHM(minutes: abs($0))) })
+                food
             }
             Spacer(minLength: 6)
             buttons
@@ -86,6 +84,35 @@ struct QuickLogWidgetView: View {
             if let delta {
                 deltaLine(delta).padding(.top, 1)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Today's calories against the plan. With nothing logged the last line asks for it, in the food colour.
+    private var food: some View {
+        let meals = snapshot.mealsLoggedToday
+        return VStack(alignment: .leading, spacing: 1) {
+            Label("Food", systemImage: "fork.knife")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.food)
+                .lineLimit(1)
+            Text(snapshot.caloriesLoggedToday.formatted())
+                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .foregroundStyle(meals == 0 ? Palette.secondary : Palette.ink)
+                .contentTransition(.numericText())
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text("of \(snapshot.calorieGoal.formatted()) kcal today")
+                .font(.system(size: 10.5)).foregroundStyle(Palette.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            Group {
+                if meals == 0 {
+                    Text("Nothing logged yet").fontWeight(.semibold).foregroundStyle(Palette.food)
+                } else {
+                    Text(meals == 1 ? "1 meal logged" : "\(meals) meals logged").foregroundStyle(Palette.secondary)
+                }
+            }
+            .font(.system(size: 10.5))
+            .lineLimit(1).minimumScaleFactor(0.75)
+            .padding(.top, 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
