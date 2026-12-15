@@ -16,7 +16,7 @@ struct ProfileView: View {
                 Section {
                     LabeledContent("Calories", value: "\(plan.calories.formatted()) kcal a day")
                     LabeledContent("Protein · Carbs · Fat", value: "\(plan.protein) · \(plan.carbs) · \(plan.fat) g")
-                    LabeledContent("Steps", value: "\(plan.steps.formatted()) a day")
+                    LabeledContent("Walking", value: "\(formatMeters(plan.walkMeters)) a day")
                     LabeledContent("Sleep", value: Coach.formatHours(plan.sleepHours))
                     if state.focusSleep {
                         LabeledContent("Workouts", value: "\(plan.weeklyActiveMinutes) min a week")
@@ -32,7 +32,7 @@ struct ProfileView: View {
                     Text("Your goals")
                 } footer: {
                     Text(state.focusSleep
-                         ? "Busy week is on, so steps and workouts are lower and sleep is longer. Switch it off from Home."
+                         ? "Busy week is on, so walking and workouts are lower and sleep is longer. Switch it off from Home."
                          : "Worked out from the details below. Workouts you can set yourself.")
                 }
 
@@ -51,7 +51,7 @@ struct ProfileView: View {
                 } header: {
                     Text("About you")
                 } footer: {
-                    Text("How active you are sets your calories and step goal.")
+                    Text("How active you are sets your calories and walking goal.")
                 }
 
                 Section {
@@ -153,7 +153,7 @@ struct ProfileView: View {
                 } header: {
                     Text("Data")
                 } footer: {
-                    Text("Sleep, steps and workouts come from Apple Health. AI estimates sends your food descriptions to OpenAI. Start over erases everything on this iPhone.")
+                    Text("Sleep, walking distance and workouts come from Apple Health. AI estimates sends your food descriptions to OpenAI. Start over erases everything on this iPhone.")
                 }
             }
             .navigationTitle("You")

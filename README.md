@@ -1,16 +1,16 @@
 # Vita
 
-A minimalist, proactive health companion for iOS: tell it what you ate by voice, it reads your steps and sleep from Apple Health, and it tells you what to do next (what to eat before each meal, when to move, when to go to bed). A "busy period" mode shifts the focus to sleep.
+A minimalist, proactive health companion for iOS: tell it what you ate by voice, it reads your walking distance and sleep from Apple Health, and it tells you what to do next (what to eat before each meal, when to move, when to go to bed). A "busy period" mode shifts the focus to sleep.
 
 ## Features
-- One-question-per-screen onboarding (sex, age, height, weight, goal, pace, workouts, daily schedule, focus) → personal plan (kcal + macros, steps, sleep window)
-- **Today**: "Next up" coach card, calories + macros, steps and sleep rings, today's meals
+- One-question-per-screen onboarding (sex, age, height, weight, goal, pace, workouts, daily schedule, focus) → personal plan (kcal + macros, daily km walked, sleep window)
+- **Today**: "Next up" coach card, calories + macros, walking (km) and sleep rings, today's meals
 - **Voice food logging** with **Vita Pro** (on-device speech → AI estimate of calories and macros, several meals at once). Without Pro, meals can be typed and are matched against a built-in food list.
 - **Vita Score**: one 0–100 number for the day from sleep, activity and food (sleep counts double in a busy period), with a trend vs your week
-- **Proactive reminders** that react to what actually happened: meal reminders disappear once that meal is logged or skipped, the step nudge only fires when you're behind, wind-down comes earlier after a short night. Actions: *Log by voice*, *Skip this meal*, *Remind me later*. Meal times adapt to when you actually log.
-- **Background updates**: Apple Health background delivery (steps hourly, sleep immediately) and iOS background refresh re-plan reminders and refresh widgets without opening the app
-- **Busy period**: earlier bedtime, lower step goal, no calorie cut
-- **Stats**: a "Focus this week" card naming the one thing to work on (sleep, walking and food first, workouts once those are on track), then Sleep (average, nights on goal, sleep debt), Walking (steps a day, days on goal, best day), Workouts (this week vs your weekly goal, streak), Food (calories on fully logged days, protein days, logging streak), how sleep shapes your next day, best/worst day, and week / month Trends charts
+- **Proactive reminders** that react to what actually happened: meal reminders disappear once that meal is logged or skipped, the walking nudge only fires when you're behind, wind-down comes earlier after a short night. Actions: *Log by voice*, *Skip this meal*, *Remind me later*. Meal times adapt to when you actually log.
+- **Background updates**: Apple Health background delivery (walking distance hourly, sleep immediately) and iOS background refresh re-plan reminders and refresh widgets without opening the app
+- **Busy period**: earlier bedtime, lower walking goal, no calorie cut
+- **Stats**: a "Focus this week" card naming the one thing to work on (sleep, walking and food first, workouts once those are on track), then Sleep (average, nights on goal, sleep debt), Walking (km a day, days on goal, best day), Workouts (this week vs your weekly goal, streak), Food (calories on fully logged days, protein days, logging streak), how sleep shapes your next day, best/worst day, and week / month Trends charts
 - **Dark mode**: You → Display → Appearance (System, the default, Light or Dark). The widgets follow the same setting
 - **Widgets**: Vita Score (small, medium, lock-screen circular) and Today (small, medium, lock screen circular/rectangular/inline)
 
@@ -31,7 +31,7 @@ Dictating meals and AI estimates are only available with Vita Pro (`com.lucaspon
 Server: `supabase start && supabase functions serve analyze-meal --env-file supabase/functions/.env` locally; deploy with `supabase db push` and `supabase functions deploy analyze-meal`, secrets `OPENAI_API_KEY` (required), `APP_APPLE_ID` (required for App Store / TestFlight-production receipts), `ALLOW_XCODE_PURCHASES=true` only on a dev project (Xcode StoreKit transactions are unsigned, so this lets anyone claim Pro).
 
 ### Launch arguments
-- `-demo` — seeds 30 days of sample meals, steps and sleep (useful in the Simulator, which has no Health data)
+- `-demo` — seeds 30 days of sample meals, walking and sleep (useful in the Simulator, which has no Health data)
 - `-reset` — wipes stored data and shows onboarding again
 - `-appearance dark` / `light` — forces an appearance for this launch without changing the saved setting (screenshots)
-- `-nudgeTest` — sends a meal and a steps reminder within ~10 s to check notification actions
+- `-nudgeTest` — sends a meal and a walking reminder within ~10 s to check notification actions

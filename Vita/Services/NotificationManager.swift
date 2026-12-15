@@ -2,13 +2,13 @@ import Foundation
 import UserNotifications
 
 /// Vita sends at most one notification a day: an optional check-in at a time the user picks.
-/// Off by default. Everything else (sleep, steps, workouts) is assumed or read from Health,
+/// Off by default. Everything else (sleep, walking, workouts) is assumed or read from Health,
 /// and adjusted from the widgets.
 struct CheckInInput {
     var enabled: Bool
     /// Minutes after midnight.
     var minutes: Int
-    /// Today's summary, e.g. "7,200 steps · Gym 30 min · slept 7h 30m".
+    /// Today's summary, e.g. "5.4 km walked · Gym 30 min · slept 7h 30m".
     var todaySummary: String
     var now: Date = .now
 }

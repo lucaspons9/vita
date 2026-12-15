@@ -5,7 +5,8 @@ struct Plan: Equatable {
     var protein: Int
     var carbs: Int
     var fat: Int
-    var steps: Int
+    /// Daily walking goal in meters.
+    var walkMeters: Int
     var sleepHours: Double
     /// Active minutes from workouts per week (WHO recommends 150).
     var weeklyActiveMinutes: Int
@@ -36,15 +37,16 @@ struct Plan: Equatable {
         let fat = kcal * 0.28 / 9
         let carbs = max(0, (kcal - protein * 4 - fat * 9) / 4)
 
-        var steps: Int
+        // Walking goal in meters (about 0.75 m a step: 7,000 steps ≈ 5 km).
+        var walk: Int
         switch p.activity {
-        case .low: steps = 7000
-        case .medium: steps = 8500
-        case .high: steps = 10000
+        case .low: walk = 5000
+        case .medium: walk = 6000
+        case .high: walk = 7500
         }
-        if p.goal == .lose { steps += 1500 }
-        if p.priority == .activity { steps += 1000 }
-        if focusSleep { steps = min(steps, 6000) }
+        if p.goal == .lose { walk += 1000 }
+        if p.priority == .activity { walk += 750 }
+        if focusSleep { walk = min(walk, 4500) }
 
         var sleep: Double = p.age < 18 ? 9 : 8
         if focusSleep { sleep += 0.5 }
@@ -56,7 +58,7 @@ struct Plan: Equatable {
                     protein: Int(protein.rounded()),
                     carbs: Int(carbs.rounded()),
                     fat: Int(fat.rounded()),
-                    steps: steps,
+                    walkMeters: walk,
                     sleepHours: sleep,
                     weeklyActiveMinutes: active)
     }
