@@ -373,7 +373,7 @@ struct HealthStep: View {
 
     var body: some View {
         OnboardingScaffold(title: "Connect to Apple Health",
-                           subtitle: "Vita reads your steps and sleep so you never have to log them.",
+                           subtitle: "Vita reads your walking distance and sleep so you never have to log them.",
                            progress: progress, buttonTitle: "Connect Apple Health",
                            back: back,
                            next: { Task { await state.connectHealth(); next() } },
@@ -406,7 +406,7 @@ struct HealthIllustration: View {
                 .foregroundStyle(Palette.ink, Palette.onInk)
                 .scaleEffect(appear ? 1 : 0.3)
                 .opacity(appear ? 1 : 0)
-            chip("Steps").offset(x: -90, y: -110)
+            chip("Walking").offset(x: -90, y: -110)
             chip("Sleep").offset(x: 95, y: 105)
             chip("Workouts").offset(x: -80, y: 110)
         }
@@ -425,7 +425,7 @@ struct BuildingPlanStep: View {
     var done: () -> Void
     @State private var progress = 0.0
 
-    private let checks = ["Calories & macros", "Daily steps", "Sleep window", "Meal reminders"]
+    private let checks = ["Calories & macros", "Daily walking", "Sleep window", "Meal reminders"]
 
     var body: some View {
         VStack(spacing: 32) {
@@ -482,7 +482,7 @@ struct PlanReadyStep: View {
             VStack(spacing: 12) {
                 row("fork.knife", Palette.food, "\(plan.calories.formatted()) kcal",
                     "\(plan.protein)g protein · \(plan.carbs)g carbs · \(plan.fat)g fat")
-                row("figure.walk", Palette.steps, "\(plan.steps.formatted()) steps", "About \(plan.steps / 100) minutes of walking")
+                row("figure.walk", Palette.steps, formatMeters(plan.walkMeters), "About \(plan.walkMeters * 12 / 1000) minutes of walking")
                 row("figure.run", Palette.steps, "\(plan.weeklyActiveMinutes) min of workouts", "Per week, any sport counts")
                 row("moon.fill", Palette.sleep, "\(Coach.formatHours(plan.sleepHours)) of sleep",
                     "Bed at \(bed.clockString), up at \(state.profile.wakeMinutes.clockString)")

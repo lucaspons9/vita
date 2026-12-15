@@ -404,10 +404,10 @@ private struct DayCard: View {
 
     private var move: some View {
         let presets = Array(state.activityPresets.prefix(2))
-        let steps = Int(state.stepsHistory.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value ?? 0)
+        let walked = Int(state.walkHistory.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value ?? 0)
         let minutes = state.workoutMinutes(on: day)
-        return row(.move, value: "\(steps.formatted()) steps",
-                   detail: "of \(state.plan.steps.formatted())" + (minutes > 0 ? " · \(minutes) min" : "")) {
+        return row(.move, value: formatMeters(walked),
+                   detail: "of \(formatMeters(state.plan.walkMeters))" + (minutes > 0 ? " · \(minutes) min" : "")) {
             if presets.isEmpty {
                 pill("Log workout", color: Palette.steps, action: onWorkout)
             } else {
@@ -512,7 +512,7 @@ struct FocusSheet: View {
                        selected: state.focusSleep) { state.focusSleep = true; dismiss() }
             VStack(alignment: .leading, spacing: 8) {
                 Text("A busy week changes").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.secondary)
-                change("figure.walk", "Steps", normal.steps.formatted(), busy.steps.formatted(), normal.steps != busy.steps)
+                change("figure.walk", "Walking", formatMeters(normal.walkMeters), formatMeters(busy.walkMeters), normal.walkMeters != busy.walkMeters)
                 change("dumbbell.fill", "Workouts", "\(normal.weeklyActiveMinutes) min", "\(busy.weeklyActiveMinutes) min",
                        normal.weeklyActiveMinutes != busy.weeklyActiveMinutes)
                 change("bed.double.fill", "Sleep", Coach.formatHours(normal.sleepHours), Coach.formatHours(busy.sleepHours), true)

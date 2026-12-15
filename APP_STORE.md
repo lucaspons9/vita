@@ -4,29 +4,29 @@
 
 **Promotional text**
 
-Tell Vita what you ate, and let it read your steps and sleep. It shows you what to do next, from your next meal to your bedtime.
+Tell Vita what you ate, and let it read your walking distance and sleep. It shows you what to do next, from your next meal to your bedtime.
 
 **Description**
 
 ```
-Vita is a minimalist health companion that puts food, sleep and steps in one place and tells you what to do next.
+Vita is a minimalist health companion that puts food, sleep and walking in one place and tells you what to do next.
 
 TODAY AT A GLANCE
 • A "Next up" card: what to eat, when to move, when to go to bed
 • Calories and macros against your own plan
-• Steps and sleep from Apple Health
+• Kilometers walked and sleep from Apple Health
 
 ONE SCORE FOR YOUR DAY
 The Vita Score (0 to 100) combines sleep, activity and food, and compares today with your week.
 
 REMINDERS THAT ADAPT
-Meal reminders disappear once you log the meal, the step nudge only arrives when you're behind, and wind-down comes earlier after a short night.
+Meal reminders disappear once you log the meal, the walking nudge only arrives when you're behind, and wind-down comes earlier after a short night.
 
 SEE YOUR PROGRESS
 Sleep, walking, workouts and food stats, weekly and monthly trends, and one thing to focus on this week.
 
 BUSY PERIOD
-Exams or a heavy week? Vita puts sleep first: earlier bedtime, lower step goal, no calorie cut.
+Exams or a heavy week? Vita puts sleep first: earlier bedtime, lower walking goal, no calorie cut.
 
 ALSO
 • Home Screen and Lock Screen widgets
@@ -35,7 +35,7 @@ ALSO
 • No account, no ads
 
 APPLE HEALTH
-With your permission, Vita reads your steps, sleep and workouts, and can save the meals you log as dietary energy.
+With your permission, Vita reads your walking distance, sleep and workouts, and can save the meals you log as dietary energy.
 
 VITA PRO (optional subscription)
 Log meals by voice and get AI estimates of calories and macros, several meals at once. Without Pro you can type meals and Vita matches them against its built-in food list.
@@ -68,7 +68,7 @@ Sign-in required: **No**. Add your own name, phone and email as contact.
 
 ```
 No account or login is needed. Complete the short onboarding to reach the app.
-Apple Health access is optional; it is used for steps, sleep, workouts and saving dietary energy.
+Apple Health access is optional; it is used for walking distance, sleep, workouts and saving dietary energy.
 Vita Pro (com.lucaspons.vita.pro.monthly) unlocks voice logging and AI calorie estimates. To see the paywall, finish onboarding and try to log a meal by voice.
 Before any food text is sent to our server and OpenAI, the app asks for permission. It can be turned off in You.
 Without Pro, meals can be typed and are matched against a built-in food list.

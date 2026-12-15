@@ -10,7 +10,7 @@ final class HealthManager {
     func requestAuthorization() async -> Bool {
         guard isAvailable else { return false }
         let read: Set<HKObjectType> = [
-            HKQuantityType(.stepCount),
+            HKQuantityType(.distanceWalkingRunning),
             HKQuantityType(.activeEnergyBurned),
             HKCategoryType(.sleepAnalysis),
             HKObjectType.workoutType(),
@@ -24,14 +24,14 @@ final class HealthManager {
         }
     }
 
-    /// Daily step totals for the last `days` days (oldest first, today last).
-    func dailySteps(days: Int) async -> [DayStat] {
+    /// Daily walking + running distance in meters for the last `days` days (oldest first, today last).
+    func dailyDistance(days: Int) async -> [DayStat] {
         guard isAvailable else { return [] }
         let cal = Calendar.current
         let end = Date()
         guard let start = cal.date(byAdding: .day, value: -(days - 1), to: cal.startOfDay(for: end)) else { return [] }
         let predicate = HKSamplePredicate.quantitySample(
-            type: HKQuantityType(.stepCount),
+            type: HKQuantityType(.distanceWalkingRunning),
             predicate: HKQuery.predicateForSamples(withStart: start, end: end)
         )
         let descriptor = HKStatisticsCollectionQueryDescriptor(
@@ -44,7 +44,7 @@ final class HealthManager {
             let collection = try await descriptor.result(for: store)
             var out: [DayStat] = []
             collection.enumerateStatistics(from: start, to: end) { stats, _ in
-                out.append(DayStat(date: stats.startDate, value: stats.sumQuantity()?.doubleValue(for: .count()) ?? 0))
+                out.append(DayStat(date: stats.startDate, value: stats.sumQuantity()?.doubleValue(for: .meter()) ?? 0))
             }
             return out
         } catch {
@@ -90,12 +90,12 @@ final class HealthManager {
         }
     }
 
-    /// Wakes the app when new steps or sleep land in Health, even when it isn't open.
+    /// Wakes the app when new walking distance or sleep land in Health, even when it isn't open.
     func observeChanges(_ onChange: @escaping @Sendable () async -> Void) {
         guard isAvailable, !observing else { return }
         observing = true
         let types: [(HKSampleType, HKUpdateFrequency)] = [
-            (HKQuantityType(.stepCount), .hourly),
+            (HKQuantityType(.distanceWalkingRunning), .hourly),
             (HKCategoryType(.sleepAnalysis), .immediate),
             (HKObjectType.workoutType(), .immediate),
         ]

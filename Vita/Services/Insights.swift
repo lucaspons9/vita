@@ -6,7 +6,8 @@ struct DaySummary: Equatable {
     /// nil when nothing was recorded that day.
     var score: VitaScore?
     var sleepHours: Double = 0
-    var steps: Int = 0
+    /// Walking + running distance, in meters.
+    var walkMeters: Int = 0
     var workoutMinutes: Int = 0
     var calories: Int = 0
     var protein: Int = 0
@@ -15,7 +16,8 @@ struct DaySummary: Equatable {
 
 struct InsightGoals: Equatable {
     var sleepHours: Double
-    var steps: Int
+    /// Daily walking goal, in meters.
+    var walkMeters: Int
     var calories: Int
     var protein: Int
     var weeklyWorkoutMinutes: Int
@@ -49,13 +51,13 @@ enum Insights {
         var food: Mark
     }
 
-    /// Sleep: within 15 min of the goal. Move: the step goal (95%) or any workout.
+    /// Sleep: within 15 min of the goal. Move: the walking goal (95%) or any workout.
     /// Food: within 10% of the calorie goal, on days with at least two meals; today stays open unless already over.
     static func marks(_ d: DaySummary, goals: InsightGoals, today: Date, calendar cal: Calendar = .vita) -> DayMarks {
         let isToday = cal.isDate(d.date, inSameDayAs: today)
         let sleep: Mark = d.sleepHours <= 0 ? .noData : d.sleepHours >= goals.sleepHours - 0.25 ? .met : .missed
-        let moved = d.workoutMinutes > 0 || (goals.steps > 0 && Double(d.steps) >= Double(goals.steps) * 0.95)
-        let move: Mark = moved ? .met : isToday ? .pending : d.steps > 0 ? .missed : .noData
+        let moved = d.workoutMinutes > 0 || (goals.walkMeters > 0 && Double(d.walkMeters) >= Double(goals.walkMeters) * 0.95)
+        let move: Mark = moved ? .met : isToday ? .pending : d.walkMeters > 0 ? .missed : .noData
         let goal = Double(goals.calories)
         let food: Mark
         if isToday {
@@ -117,8 +119,8 @@ enum Insights {
         var sleepAverage: Double?
         var nights = 0
         var nightsOnGoal = 0
-        /// Finished days with steps, and their average.
-        var stepsAverage: Double?
+        /// Finished days with walking recorded, and their average distance in meters.
+        var walkMetersAverage: Double?
         var walkDays = 0
         var walkDaysOnGoal = 0
         /// Workout minutes per week (a month is scaled to a 7-day week).
@@ -148,10 +150,10 @@ enum Insights {
             p.nightsOnGoal = nights.filter { $0 >= goals.sleepHours - 0.25 }.count
             p.sleepAverage = nights.isEmpty ? nil : nights.reduce(0, +) / Double(nights.count)
 
-            let walks = finished.map(\.steps).filter { $0 > 0 }
+            let walks = finished.map(\.walkMeters).filter { $0 > 0 }
             p.walkDays = walks.count
-            p.walkDaysOnGoal = walks.filter { Double($0) >= Double(goals.steps) * 0.95 }.count
-            p.stepsAverage = walks.isEmpty ? nil : Double(walks.reduce(0, +)) / Double(walks.count)
+            p.walkDaysOnGoal = walks.filter { Double($0) >= Double(goals.walkMeters) * 0.95 }.count
+            p.walkMetersAverage = walks.isEmpty ? nil : Double(walks.reduce(0, +)) / Double(walks.count)
 
             p.workoutMinutes = inPeriod.reduce(0) { $0 + $1.workoutMinutes }
             let length = unit == .week ? 7.0 : Double(cal.range(of: .day, in: .month, for: interval.start)?.count ?? 30)
@@ -211,24 +213,26 @@ enum Insights {
 
     // MARK: Walking
 
-    struct StepStats: Equatable {
-        /// Finished days with steps in the last 7 (today isn't over, so it's left out).
+    struct WalkStats: Equatable {
+        /// Finished days with walking recorded in the last 7 (today isn't over, so it's left out).
         var days: Int
+        /// Average distance a day, in meters.
         var average: Int?
         var previousAverage: Int?
         /// Days within 5% of the goal.
         var daysOnGoal: Int
         var best: DaySummary?
+        /// Daily goal, in meters.
         var goal: Int
     }
 
-    static func steps(_ days: [DaySummary], goals: InsightGoals, today: Date, calendar cal: Calendar = .current) -> StepStats {
-        let this = window(days, 1, 7, today: today, calendar: cal).filter { $0.steps > 0 }
-        let last = window(days, 8, 14, today: today, calendar: cal).filter { $0.steps > 0 }
-        func avg(_ ds: [DaySummary]) -> Int? { mean(ds.map { Double($0.steps) }).map { Int($0.rounded()) } }
-        return StepStats(days: this.count, average: avg(this), previousAverage: avg(last),
-                         daysOnGoal: this.filter { Double($0.steps) >= Double(goals.steps) * 0.95 }.count,
-                         best: this.max { $0.steps < $1.steps }, goal: goals.steps)
+    static func walking(_ days: [DaySummary], goals: InsightGoals, today: Date, calendar cal: Calendar = .current) -> WalkStats {
+        let this = window(days, 1, 7, today: today, calendar: cal).filter { $0.walkMeters > 0 }
+        let last = window(days, 8, 14, today: today, calendar: cal).filter { $0.walkMeters > 0 }
+        func avg(_ ds: [DaySummary]) -> Int? { mean(ds.map { Double($0.walkMeters) }).map { Int($0.rounded()) } }
+        return WalkStats(days: this.count, average: avg(this), previousAverage: avg(last),
+                         daysOnGoal: this.filter { Double($0.walkMeters) >= Double(goals.walkMeters) * 0.95 }.count,
+                         best: this.max { $0.walkMeters < $1.walkMeters }, goal: goals.walkMeters)
     }
 
     // MARK: Food
@@ -273,7 +277,7 @@ enum Insights {
     /// Ties go to sleep, then walking: what the app cares about most. Nil without enough data.
     static func focus(_ days: [DaySummary], goals: InsightGoals, today: Date, calendar cal: Calendar = .current) -> Focus? {
         let s = sleep(days, goals: goals, today: today, calendar: cal)
-        let st = steps(days, goals: goals, today: today, calendar: cal)
+        let st = walking(days, goals: goals, today: today, calendar: cal)
         let f = food(days, goals: goals, today: today, calendar: cal)
         let workoutMinutes = window(days, 0, 6, today: today, calendar: cal).reduce(0) { $0 + $1.workoutMinutes }
 
@@ -303,9 +307,10 @@ enum Insights {
                          detail: "\(s.nightsOnGoal) of \(s.nights) nights reached \(formatHours(s.goal)), \(formatHours(s.debtHours)) short this week. Going to bed \(earlier) min earlier would close most of it.")
         case .walking:
             let gap = max(st.goal - (st.average ?? 0), 0)
-            let minutes = max(10, Int((Double(gap) / 100 / 5).rounded()) * 5)
+            // About 12 min a km.
+            let minutes = max(10, Int((Double(gap) / 1000 * 12 / 5).rounded()) * 5)
             return Focus(pillar: .walking, title: "Walk more",
-                         detail: "\(st.daysOnGoal) of \(st.days) days reached \(st.goal.formatted()) steps, averaging \((st.average ?? 0).formatted()). A \(minutes) min walk a day closes the gap.")
+                         detail: "\(st.daysOnGoal) of \(st.days) days reached \(formatMeters(st.goal)), averaging \(formatMeters(st.average ?? 0)). A \(minutes) min walk a day closes the gap.")
         case .food:
             if f.loggedDays < 3 || f.completeDays < 2 {
                 return Focus(pillar: .food, title: "Log your meals",
@@ -334,10 +339,10 @@ enum Insights {
         let rested = recent.filter { $0.sleepHours >= threshold }, short = recent.filter { $0.sleepHours < threshold }
         var out: [String] = []
 
-        let rs = rested.filter { $0.steps > 0 }.map { Double($0.steps) }, ss = short.filter { $0.steps > 0 }.map { Double($0.steps) }
-        if rs.count >= 3, ss.count >= 3, let a = mean(rs), let b = mean(ss), abs(a - b) >= 500 {
-            let diff = Int((abs(a - b) / 100).rounded()) * 100
-            out.append("After nights of \(formatHours(threshold))+, you walk \(diff.formatted()) \(a > b ? "more" : "fewer") steps (\(Int(a.rounded()).formatted()) vs \(Int(b.rounded()).formatted())).")
+        let rs = rested.filter { $0.walkMeters > 0 }.map { Double($0.walkMeters) }, ss = short.filter { $0.walkMeters > 0 }.map { Double($0.walkMeters) }
+        if rs.count >= 3, ss.count >= 3, let a = mean(rs), let b = mean(ss), abs(a - b) >= 400 {
+            let diff = (abs(a - b) / 100).rounded() * 100
+            out.append("After nights of \(formatHours(threshold))+, you walk \(formatMeters(diff)) \(a > b ? "more" : "less") (\(formatMeters(a)) vs \(formatMeters(b))).")
         }
         let rc = rested.filter { $0.mealCount >= 2 }.map { Double($0.calories) }, sc = short.filter { $0.mealCount >= 2 }.map { Double($0.calories) }
         if rc.count >= 3, sc.count >= 3, let a = mean(rc), let b = mean(sc), abs(a - b) >= 100 {
@@ -439,7 +444,7 @@ enum Insights {
         if score.weakest == nil { return "Still a solid day" }
         switch low.0 {
         case .sleep: return "Short sleep: \(formatHours(d.sleepHours))"
-        case .activity: return d.workoutMinutes > 0 ? "Little movement: \(d.steps.formatted()) steps" : "Little movement: \(d.steps.formatted()) steps, no workout"
+        case .activity: return d.workoutMinutes > 0 ? "Little movement: \(formatMeters(d.walkMeters)) walked" : "Little movement: \(formatMeters(d.walkMeters)) walked, no workout"
         case .food:
             let diff = d.calories - goals.calories
             if abs(diff) >= 100 { return "Food off plan: \(d.calories.formatted()) kcal, \(abs(diff).formatted()) \(diff > 0 ? "over" : "under")" }
@@ -450,7 +455,7 @@ enum Insights {
     private static func detail(_ part: VitaScore.Part, _ d: DaySummary, goals: InsightGoals) -> String {
         switch part {
         case .sleep: "slept \(formatHours(d.sleepHours))"
-        case .activity: d.workoutMinutes > 0 ? "\(d.workoutMinutes) min workout" : "\(d.steps.formatted()) steps"
+        case .activity: d.workoutMinutes > 0 ? "\(d.workoutMinutes) min workout" : "\(formatMeters(d.walkMeters)) walked"
         case .food: "\(d.calories.formatted()) kcal, on plan"
         }
     }

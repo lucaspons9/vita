@@ -81,7 +81,7 @@ enum TrendArea: String, CaseIterable, Identifiable {
     var caption: String {
         switch self {
         case .sleep: "avg a night"
-        case .walking: "avg steps a day"
+        case .walking: "avg a day"
         case .workouts: "min a week"
         case .food: "avg kcal a day"
         }
@@ -90,7 +90,7 @@ enum TrendArea: String, CaseIterable, Identifiable {
     func value(_ p: Insights.Period) -> Double? {
         switch self {
         case .sleep: p.sleepAverage
-        case .walking: p.stepsAverage
+        case .walking: p.walkMetersAverage.map { $0 / 1000 }
         case .workouts: Double(p.workoutMinutesPerWeek)
         case .food: p.caloriesAverage
         }
@@ -99,7 +99,7 @@ enum TrendArea: String, CaseIterable, Identifiable {
     func goal(_ g: InsightGoals) -> Double {
         switch self {
         case .sleep: g.sleepHours
-        case .walking: Double(g.steps)
+        case .walking: Double(g.walkMeters) / 1000
         case .workouts: Double(g.weeklyWorkoutMinutes)
         case .food: Double(g.calories)
         }
@@ -108,7 +108,7 @@ enum TrendArea: String, CaseIterable, Identifiable {
     func format(_ v: Double) -> String {
         switch self {
         case .sleep: Coach.formatHours(v)
-        case .walking: Int(v.rounded()).formatted()
+        case .walking: formatKm(v)
         case .workouts: "\(Int(v.rounded())) min"
         case .food: "\(Int(v.rounded()).formatted()) kcal"
         }
@@ -127,7 +127,7 @@ enum TrendArea: String, CaseIterable, Identifiable {
     var threshold: Double {
         switch self {
         case .sleep: 10.0 / 60
-        case .walking: 300
+        case .walking: 0.25
         case .workouts: 15
         case .food: 100
         }
@@ -216,7 +216,7 @@ private struct TrendCard: View {
                 let better = area == .food ? abs(current - goal) < abs(usual - goal) : diff > 0
                 let amount: String = switch area {
                 case .sleep: Insights.formatDuration(minutes: Int((abs(diff) * 60).rounded()))
-                case .walking: "\(Int(abs(diff).rounded()).formatted()) steps"
+                case .walking: formatKm(abs(diff))
                 case .workouts: "\(Int(abs(diff).rounded())) min"
                 case .food: "\(Int(abs(diff).rounded()).formatted()) kcal"
                 }
@@ -316,7 +316,7 @@ private struct AreaHistoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 Text(area == .workouts || area == .walking
-                     ? "Each square is a day you hit your step goal or worked out."
+                     ? "Each square is a day you hit your walking goal or worked out."
                      : area == .sleep ? "Each square is a night within 15 min of your sleep goal."
                      : "Each square is a day within 10% of your calories.")
                     .font(.system(size: 13)).foregroundStyle(Palette.secondary)

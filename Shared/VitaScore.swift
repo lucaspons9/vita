@@ -27,8 +27,9 @@ struct VitaScore: Codable, Equatable {
     struct Input {
         var sleepHours: Double
         var sleepGoal: Double
-        var steps: Int
-        var stepGoal: Int
+        /// Walking distance and goal, in meters.
+        var walkMeters: Int
+        var walkGoalMeters: Int
         var calories: Int
         var calorieGoal: Int
         var protein: Int
@@ -46,14 +47,14 @@ struct VitaScore: Codable, Equatable {
     static func make(_ i: Input) -> VitaScore {
         let sleep: Int? = i.sleepHours > 0 && i.sleepGoal > 0 ? pct(i.sleepHours / i.sleepGoal) : nil
 
-        // Steps are judged against the pace expected by now, so mornings aren't punished.
-        let expectedSteps = Double(i.stepGoal) * max(i.dayProgress, 0.15)
-        let stepActivity: Int? = i.stepGoal > 0 && (i.steps > 0 || i.dayProgress >= 0.5)
-            ? pct(Double(i.steps) / expectedSteps) : nil
-        // A gym or swim day with few steps still counts: take whichever is better.
+        // Walking is judged against the distance expected by now, so mornings aren't punished.
+        let expectedWalk = Double(i.walkGoalMeters) * max(i.dayProgress, 0.15)
+        let walkActivity: Int? = i.walkGoalMeters > 0 && (i.walkMeters > 0 || i.dayProgress >= 0.5)
+            ? pct(Double(i.walkMeters) / expectedWalk) : nil
+        // A gym or swim day with little walking still counts: take whichever is better.
         let workoutActivity: Int? = i.workoutMinutes > 0 && i.workoutTarget > 0
             ? pct(Double(i.workoutMinutes) / Double(i.workoutTarget)) : nil
-        let activity = [stepActivity, workoutActivity].compactMap { $0 }.max()
+        let activity = [walkActivity, workoutActivity].compactMap { $0 }.max()
 
         var food: Int?
         if i.calories > 0, i.calorieGoal > 0 {

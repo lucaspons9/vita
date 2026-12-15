@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct Suggestion: Identifiable, Equatable {
-    enum Kind { case meal, steps, sleep, focus, workout }
+    enum Kind { case meal, walk, sleep, focus, workout }
     var id: String { title }
     var kind: Kind
     var symbol: String
@@ -19,7 +19,8 @@ enum Coach {
         var caloriesToday: Int
         var proteinToday: Int
         var loggedTypes: Set<MealType>
-        var steps: Int
+        /// Walked today, in meters.
+        var walkMeters: Int
         var lastNightSleep: Double
         var daysWithoutWorkout: Int = 0
         var workedOutToday = false
@@ -31,7 +32,7 @@ enum Coach {
         if let meal = mealSuggestion(c) { out.append(meal) }
         if let sleep = sleepSuggestion(c) { out.append(sleep) }
         if let workout = workoutSuggestion(c) { out.append(workout) }
-        if let steps = stepsSuggestion(c) { out.append(steps) }
+        if let walk = walkSuggestion(c) { out.append(walk) }
         if out.isEmpty {
             out.append(Suggestion(kind: .focus, symbol: "checkmark.circle.fill", color: Palette.steps,
                                   title: "You're on track", detail: "Nothing to fix right now. Keep it up."))
@@ -132,27 +133,29 @@ enum Coach {
         return nil
     }
 
-    // MARK: Steps
+    // MARK: Walking
 
-    /// Steps behind the pace needed to hit today's goal, or nil when on track or outside the active window.
-    static func stepGap(steps: Int, plan: Plan, profile p: UserProfile, now date: Date) -> Int? {
+    /// Meters behind the pace needed to hit today's walking goal, or nil when on track or outside the active window.
+    static func walkGap(meters: Int, plan: Plan, profile p: UserProfile, now date: Date) -> Int? {
         let now = date.minutesSinceMidnight
         let start = p.wakeMinutes + 60
         let end = max(p.bedMinutes - 120, start + 60)
         guard now > start + 120, now < end else { return nil }
-        let expected = Double(plan.steps) * Double(now - start) / Double(end - start)
-        let behind = Int(expected) - steps
-        return behind > 1000 ? behind : nil
+        let expected = Double(plan.walkMeters) * Double(now - start) / Double(end - start)
+        let behind = Int(expected) - meters
+        return behind > 750 ? behind : nil
     }
 
-    private static func stepsSuggestion(_ c: Context) -> Suggestion? {
-        guard let behind = stepGap(steps: c.steps, plan: c.plan, profile: c.profile, now: c.now) else { return nil }
-        let minutes = max(10, Int((Double(behind) / 100).rounded(.up) / 5) * 5)
+    private static func walkSuggestion(_ c: Context) -> Suggestion? {
+        guard let behind = walkGap(meters: c.walkMeters, plan: c.plan, profile: c.profile, now: c.now) else { return nil }
+        // About 12 min a km.
+        let minutes = max(10, Int((Double(behind) / 1000 * 12 / 5).rounded(.up)) * 5)
+        let left = max(c.plan.walkMeters - c.walkMeters, behind)
         let detail = c.focusSleep
             ? "Even a 10 min walk after your next meal helps you focus and sleep."
-            : "A \(minutes) min walk closes the gap."
-        return Suggestion(kind: .steps, symbol: "figure.walk", color: Palette.steps,
-                          title: "\(behind.formatted()) steps behind", detail: detail)
+            : "\(formatMeters(left)) left today. A \(minutes) min walk closes the gap."
+        return Suggestion(kind: .walk, symbol: "figure.walk", color: Palette.steps,
+                          title: "\(formatMeters(behind)) behind on walking", detail: detail)
     }
 
     // MARK: Workouts
