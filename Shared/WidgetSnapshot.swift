@@ -39,6 +39,9 @@ struct WidgetSnapshot: Codable, Equatable {
     var mealsToday: Int = 0
     /// Calories of the last 7 days, oldest first, today last.
     var foodWeek: [Int] = []
+    /// Walking + running distance today, in km (Apple Health), and the daily goal in km.
+    var walkedKm: Double = 0
+    var walkGoalKm: Double = 6
 
     var lastNight: Double { sleepWeek.last ?? sleepHours }
 
@@ -50,6 +53,7 @@ struct WidgetSnapshot: Codable, Equatable {
 
     var calorieProgress: Double { calorieGoal > 0 ? min(Double(calories) / Double(calorieGoal), 1) : 0 }
     var stepProgress: Double { stepGoal > 0 ? min(Double(steps) / Double(stepGoal), 1) : 0 }
+    var walkProgress: Double { walkGoalKm > 0 ? min(walkedKm / walkGoalKm, 1) : 0 }
     var sleepProgress: Double { sleepGoal > 0 ? min(sleepHours / sleepGoal, 1) : 0 }
 
     static let placeholder = WidgetSnapshot(
@@ -64,7 +68,8 @@ struct WidgetSnapshot: Codable, Equatable {
         sleepWeek: [7.5, 6.8, 8.1, 7.2, 6.4, 8.0, 7.2], sleepSource: .measured,
         weekWorkoutMinutes: 75, weekWorkoutGoal: 150, weightKg: 72,
         mealsToday: 2,
-        foodWeek: [2050, 2300, 1900, 2150, 2600, 2000, 2100]
+        foodWeek: [2050, 2300, 1900, 2150, 2600, 2000, 2100],
+        walkedKm: 4.6, walkGoalKm: 6
     )
 
     private static let key = "widgetSnapshot"
