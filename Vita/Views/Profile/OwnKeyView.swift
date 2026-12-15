@@ -6,7 +6,9 @@ struct OwnKeyView: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
     /// Runs after a key is saved (the paywall closes itself).
-    var onSaved: () -> Void = {}
+    var onSaved: () -> Void
+
+    init(onSaved: @escaping () -> Void = {}) { self.onSaved = onSaved }
 
     @State private var key = ""
     @State private var checking = false
