@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// AI features with your own OpenAI API key instead of the subscription. The key stays in this iPhone's Keychain;
-/// Vita's server uses it for each request and never stores it. OpenAI bills your account directly.
+/// AI features with your own OpenAI API key instead of the subscription. The key stays in this iPhone's Keychain and
+/// the iPhone calls OpenAI directly with it (OpenAIDirect): it never reaches Vita's server. OpenAI bills your account.
 struct OwnKeyView: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
@@ -62,8 +62,9 @@ struct OwnKeyView: View {
                 OpenAI charges your account for what you use, usually well under a cent per meal; add credit in \
                 your OpenAI billing settings.
 
-                Your key is kept only in this iPhone's Keychain. It's sent to Vita's server with each AI request, \
-                used for that request and never stored. You can remove it at any time.
+                Your key is kept only in this iPhone's Keychain and goes straight to OpenAI: it never passes \
+                through Vita's server. Tip: create a separate key for Vita and set a monthly spending limit in \
+                your OpenAI account. You can remove it here at any time.
                 """)
             }
         }
@@ -81,7 +82,7 @@ struct OwnKeyView: View {
         checking = true
         error = nil
         Task {
-            let result = await VitaAPI.checkKey(candidate)
+            let result = await OpenAIDirect.checkKey(candidate)
             checking = false
             switch result {
             case .ok:

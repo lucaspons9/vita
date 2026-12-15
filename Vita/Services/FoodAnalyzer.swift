@@ -13,8 +13,9 @@ struct FoodAnalysis: Equatable, Identifiable {
     var day: Date? = nil
 }
 
-/// How this device unlocks AI features: the subscription's signed StoreKit 2 transaction (verified by the
-/// server), or the user's own OpenAI key (kept in the Keychain, sent per request, never stored by the server).
+/// How this device unlocks AI features: the subscription's signed StoreKit 2 transaction (Vita's server verifies it
+/// and calls OpenAI), or the user's own OpenAI key (kept in the Keychain; the iPhone calls OpenAI directly with it,
+/// so it never reaches Vita's server).
 struct AIAccess {
     var transaction: String?
     var ownKey: String?
@@ -61,10 +62,10 @@ enum FoodAnalyzer {
     static func estimateDish(_ name: String, access: AIAccess) async -> FoodAnalysis {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         // A broken own key shouldn't stop the free dish estimate: retry as a free user.
-        var result = await VitaAPI.analyze(trimmed, access: access, dish: true)
+        var result = await ask(trimmed, access: access, dish: true)
         switch result {
         case .invalidKey?, .keyQuota?:
-            result = await VitaAPI.analyze(trimmed, access: AIAccess(transaction: access.transaction), dish: true)
+            result = await VitaAPI.analyze(trimmed, transaction: access.transaction, dish: true)
         default: break
         }
         if case .ok(let meals)? = result, let first = meals.first {
@@ -77,7 +78,7 @@ enum FoodAnalyzer {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let offline = LocalFoodEstimator.estimateMeals(trimmed)
         guard access.unlocked else { return FoodResult(meals: offline, source: .offline, needsPro: true) }
-        switch await VitaAPI.analyze(trimmed, access: access) {
+        switch await ask(trimmed, access: access) {
         case .ok(let meals)? where !meals.isEmpty:
             return FoodResult(meals: meals, source: .vita)
         case .limitReached(let pro)?:
@@ -93,7 +94,12 @@ enum FoodAnalyzer {
 
     static func analyze(audio: Data, access: AIAccess) async -> VoiceFoodResult {
         guard access.unlocked else { return .needsPro }
-        switch await VitaAPI.analyze(audio: audio, access: access) {
+        let answer: VitaAPI.Analysis? = if let key = access.ownKey {
+            await OpenAIDirect.analyze(audio: audio, key: key)
+        } else {
+            await VitaAPI.analyze(audio: audio, transaction: access.transaction)
+        }
+        switch answer {
         case .ok(let meals)? where !meals.isEmpty: return .meals(meals)
         case .ok?, .noFood?: return .noFood
         case .limitReached(let pro)?: return pro ? .dailyLimit : .needsPro
@@ -101,6 +107,12 @@ enum FoodAnalyzer {
         case .keyQuota?: return .keyProblem(.noCredit)
         case nil: return .unavailable
         }
+    }
+
+    /// Your own key: straight to OpenAI. Otherwise Vita's server.
+    private static func ask(_ text: String, access: AIAccess, dish: Bool = false) async -> VitaAPI.Analysis? {
+        if let key = access.ownKey { return await OpenAIDirect.analyze(text, key: key, dish: dish) }
+        return await VitaAPI.analyze(text, transaction: access.transaction, dish: dish)
     }
 
     /// "2026-12-14" in the user's calendar and time zone.

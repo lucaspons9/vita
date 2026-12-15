@@ -59,7 +59,7 @@ final class AppState {
     var aiConsent: Bool { didSet { AppGroup.defaults.set(aiConsent, forKey: "aiConsent") } }
 
     /// Your own OpenAI API key: the free alternative to the subscription for AI features. Only in this iPhone's
-    /// Keychain; sent with each AI request and never stored by Vita's server.
+    /// Keychain; the iPhone calls OpenAI directly with it (OpenAIDirect), so it never reaches Vita's server.
     var ownOpenAIKey: String? {
         didSet { Keychain.set(Self.ownKeyAccount, ownOpenAIKey); ownKeyProblem = nil }
     }

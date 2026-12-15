@@ -8,7 +8,7 @@ extension View {
             Button("Allow") { state.aiConsent = true; then() }
             Button("Don't allow", role: .cancel) { then() }
         } message: {
-            Text("Vita will send what you say or type about your food (the voice recording or the text) to its server and to OpenAI, a third-party AI service, to estimate calories and macros. Recordings aren't kept. Your name and Apple Health data are not sent. You can change this in You.")
+            Text("Vita will send what you say or type about your food (the voice recording or the text) to OpenAI, a third-party AI service, to estimate calories and macros (through Vita's server, or directly if you use your own OpenAI key). Recordings aren't kept. Your name and Apple Health data are not sent. You can change this in You.")
         }
     }
 }

@@ -69,7 +69,7 @@ Sign-in required: **No**. Add your own name, phone and email as contact.
 ```
 No account or login is needed. Complete the short onboarding to reach the app.
 Apple Health access is optional; it is used for walking distance, sleep, workouts and saving dietary energy.
-AI features (voice logging and AI calorie estimates) are unlocked by the subscription com.lucaspons.vita.pro.monthly or, alternatively, by the user's own OpenAI API key (You → AI features → Your own OpenAI key). The key is stored only in the device Keychain and is used for that user's requests only; it unlocks no other content. To see the paywall, finish onboarding and try to log a meal by voice.
+AI features (voice logging and AI calorie estimates) are unlocked by the subscription com.lucaspons.vita.pro.monthly or, alternatively, by the user's own OpenAI API key (You → AI features → Your own OpenAI key). The key is stored only in the device Keychain and the app then calls OpenAI directly with it (it never reaches our server); it is used for that user's own requests only and unlocks no other content. To see the paywall, finish onboarding and try to log a meal by voice.
 Before any food text is sent to our server and OpenAI, the app asks for permission. It can be turned off in You.
 Without AI features, meals can be typed and are matched against a built-in food list.
 ```
