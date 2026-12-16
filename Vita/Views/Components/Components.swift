@@ -136,10 +136,10 @@ struct SegmentedToggle<T: Hashable>: View {
 extension View {
     /// Liquid Glass on iOS 26+, material elsewhere.
     @ViewBuilder
-    func vitaGlass<S: Shape>(in shape: S) -> some View {
+    func vitaGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            self.glassEffect(.regular, in: shape)
+            self.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
         } else {
             self.background(.ultraThinMaterial, in: shape)
         }

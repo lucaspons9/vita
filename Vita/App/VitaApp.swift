@@ -73,42 +73,33 @@ enum MainTab: Hashable {
 struct MainView: View {
     @Environment(AppState.self) private var state
     @State private var tab = MainTab.home
-    @State private var addSheet: AddSheet?
+    @State private var logSheet: LogKind?
+    @State private var showAddMenu = false
 
-    private enum AddSheet: Identifiable, Equatable {
-        case chooser
-        case log(LogKind)
-        var id: String {
-            switch self {
-            case .chooser: "chooser"
-            case .log(let kind): kind.rawValue
-            }
-        }
-    }
-
-    /// The "+" tab never becomes the selected tab: picking it opens the chooser.
+    /// The "+" tab never becomes the selected tab: picking it toggles the glass menu.
     private var selection: Binding<MainTab> {
         Binding(get: { tab }, set: { new in
-            if new == .add { addSheet = .chooser } else { tab = new }
+            if new == .add {
+                withAnimation(.bouncy(duration: 0.45, extraBounce: 0.1)) { showAddMenu.toggle() }
+            } else {
+                showAddMenu = false
+                tab = new
+            }
         })
     }
 
     var body: some View {
         tabs
-            .sensoryFeedback(trigger: addSheet) { _, new in new == nil ? nil : .impact(weight: .light) }
+            .overlay { AddGlassMenu(isOpen: $showAddMenu) { logSheet = $0 } }
+            .sensoryFeedback(trigger: showAddMenu) { _, open in open ? .impact(weight: .light) : nil }
             .sensoryFeedback(.selection, trigger: tab)
             .sensoryFeedback(.success, trigger: state.entriesLogged)
-            .sheet(item: $addSheet) { sheet in
-                switch sheet {
-                case .chooser: AddChooserSheet { addSheet = .log($0) }
-                case .log(let kind): LogSheet(kind: kind)
-                }
-            }
+            .sheet(item: $logSheet) { LogSheet(kind: $0) }
             .onChange(of: state.pendingVoiceLog) { _, request in
-                if request != nil { addSheet = nil; tab = .home }
+                if request != nil { logSheet = nil; showAddMenu = false; tab = .home }
             }
             .onChange(of: state.pendingWorkoutLog) { _, open in
-                if open { addSheet = nil; tab = .home }
+                if open { logSheet = nil; showAddMenu = false; tab = .home }
             }
     }
 

@@ -71,39 +71,78 @@ struct LogSheet: View {
     }
 }
 
-/// Tab bar "+": a small chooser, then the chosen log sheet.
-struct AddChooserSheet: View {
+/// Tab bar "+": three Liquid Glass buttons that bloom above the "+" slot, over a dimmed screen.
+struct AddGlassMenu: View {
+    @Binding var isOpen: Bool
     var onPick: (LogKind) -> Void
 
     var body: some View {
-        VStack(spacing: 10) {
-            ForEach(LogKind.allCases) { kind in
-                Button { onPick(kind) } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: kind.symbol)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(kind.color)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(kind.color.opacity(0.12)))
-                        Text(kind.title).font(.system(size: 17, weight: .semibold))
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Palette.secondary)
-                    }
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 18).fill(Palette.card))
-                }
-                .buttonStyle(PressableStyle())
+        ZStack(alignment: .bottomTrailing) {
+            if isOpen {
+                Color.black.opacity(0.28)
+                    .ignoresSafeArea()
+                    .onTapGesture { close() }
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+
+                options
+                    .padding(.trailing, 16)
+                    .padding(.bottom, 88)
+                    .transition(.scale(scale: 0.4, anchor: .bottomTrailing).combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 28)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(260)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Palette.background)
+        .animation(.bouncy(duration: 0.45, extraBounce: 0.1), value: isOpen)
+        .allowsHitTesting(isOpen)
+    }
+
+    private var options: some View {
+        glassContainer {
+            VStack(alignment: .trailing, spacing: 14) {
+                ForEach(LogKind.allCases) { kind in
+                    Button { pick(kind) } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: kind.symbol)
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(kind.color)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(kind.color.opacity(0.18)))
+                            Text(kind.title)
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(Palette.ink)
+                            Spacer(minLength: 12)
+                        }
+                        .padding(.leading, 10).padding(.trailing, 20)
+                        .frame(width: 230, height: 64)
+                        .contentShape(Capsule())
+                        .vitaGlass(in: Capsule(), interactive: true)
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel("Log \(kind.title.lowercased())")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func glassContainer<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 14) { content() }
+        } else {
+            content()
+        }
+        #else
+        content()
+        #endif
+    }
+
+    private func pick(_ kind: LogKind) {
+        close()
+        onPick(kind)
+    }
+
+    private func close() {
+        withAnimation(.bouncy(duration: 0.4)) { isOpen = false }
     }
 }
 
