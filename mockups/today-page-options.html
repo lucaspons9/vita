@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home page: day first</title>
+<style>
+:root{--page:#141416;--bg:#000;--sf:#1c1c1e;--card:#2b2b2b;--ink:#f5f5f5;--sec:#9999a3;
+--sleep:#8782ff;--steps:#40d180;--food:#ff9952;--p:#f5737d;--c:#f7b852;--f:#73a3ff}
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;padding:28px 32px 40px;-webkit-font-smoothing:antialiased}
+h1{font-size:22px;margin-bottom:4px}.lede{color:var(--sec);font-size:14px;margin-bottom:26px;max-width:1100px;line-height:1.45}
+main{display:flex;gap:34px;flex-wrap:wrap}
+section{width:390px}
+.cap{font-size:13px;font-weight:700;color:var(--sec);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.desc{font-size:14px;line-height:1.4;color:var(--sec);margin-bottom:14px;min-height:96px}
+.phone{width:390px;height:844px;border-radius:54px;background:var(--bg);overflow:hidden;position:relative;box-shadow:0 0 0 10px #2c2c2e,0 24px 50px rgba(0,0,0,.5)}
+.status{height:54px;display:flex;justify-content:space-between;align-items:center;padding:6px 36px 0 52px;font-weight:600;font-size:16px}
+.status i{font-style:normal;font-size:12px;letter-spacing:1px}
+svg{display:block}.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums}
+.tabs{position:absolute;left:14px;right:14px;bottom:20px;display:flex;gap:10px;align-items:center}
+.tabbar{flex:1;height:60px;border-radius:99px;background:#1c1c1e;border:1px solid #2e2e30;display:flex;align-items:center;justify-content:space-around;font-size:10px;font-weight:600}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 20px;border-radius:99px}.tabbar .on{background:#3a3a3c}
+.plus{width:60px;height:60px;border-radius:50%;background:#f5f5f5;color:#111;display:grid;place-items:center;font-size:30px;font-weight:300}
+
+/* header */
+.hdr{padding:8px 20px 0;display:flex;justify-content:space-between;align-items:flex-end}
+.hdr small{display:block;color:var(--sec);font-size:15px;font-weight:500}
+.hdr b{font-size:34px;font-weight:800;letter-spacing:-.5px;line-height:1.15}
+.hbtns{display:flex;gap:8px;margin-bottom:6px}
+.pillbtn{background:var(--sf);border:1px solid #2c2c2e;border-radius:99px;height:36px;padding:0 13px;font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center}
+.round{width:36px;height:36px;padding:0;justify-content:center}
+
+/* week strip 1: dots */
+.strip{margin:14px 14px 0;display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.strip .dl{font-size:11px;color:var(--sec);font-weight:600}
+.strip .dn{width:40px;height:40px;margin:5px auto 0;border-radius:14px;display:grid;place-items:center;font-size:16px;font-weight:700;color:#6a6a70}
+.strip .past .dn{color:var(--ink)}
+.strip .sel .dn{background:#f5f5f5;color:#111}
+.dots{display:flex;gap:3px;justify-content:center;margin-top:6px;height:5px}
+.dots i{width:5px;height:5px;border-radius:50%;background:#333}
+
+/* week strip 2: mini rings */
+.strip2{margin:12px 14px 0;display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.strip2 .dl{font-size:11px;color:var(--sec);font-weight:600;margin-bottom:5px}
+.strip2 .rw{position:relative;width:42px;height:42px;margin:0 auto}
+.strip2 .rw span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:700;color:#6a6a70}
+.strip2 .past .rw span{color:var(--ink)}
+.strip2 .sel .rw{background:#f5f5f5;border-radius:50%}.strip2 .sel .rw span{color:#111}
+
+/* week summary line */
+.wsum{margin:12px 20px 0;display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--sec);white-space:nowrap}
+.wsum .chip{background:var(--sf);border:1px solid #2a2a2c;border-radius:99px;padding:6px 10px;display:flex;gap:5px;align-items:center;color:var(--ink);font-weight:600}
+.wsum .lbl{font-weight:600}
+
+.body{position:absolute;left:20px;right:20px}
+/* C+D hero */
+.hero{border-radius:30px;padding:16px;position:relative;overflow:hidden}
+.ring{position:relative;flex:none}.ring svg{transform:rotate(-90deg)}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mrow{display:flex;justify-content:space-between;font-size:12px;margin-top:7px}
+.mb{height:5px;border-radius:5px;margin-top:5px;overflow:hidden}.mb i{display:block;height:100%;border-radius:5px}
+.bigbtn{height:46px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:16px}
+.sq{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tile{border-radius:26px;padding:14px 13px 12px;position:relative;overflow:hidden}
+.tile .hd{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}
+.tile b{display:block;font-size:26px;font-weight:800;margin-top:6px;letter-spacing:-.3px}
+.tile small{font-size:12px}
+.tile .acts{display:flex;gap:6px;margin-top:12px}
+.tile .ab{flex:1;height:38px;border-radius:99px;display:grid;place-items:center;font-size:14px;font-weight:700}
+.seg{display:flex;gap:3px;margin-top:9px}.seg i{height:5px;flex:1;border-radius:4px}
+/* D stack */
+.cc{border-radius:26px;padding:15px 15px 14px;position:relative;overflow:hidden;margin-bottom:10px}
+.cc .lbl{font-size:12.5px;font-weight:600;opacity:.8;display:flex;gap:6px;align-items:center}
+.cc .row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.cc .big{font-size:30px;font-weight:800;letter-spacing:-.4px;margin-top:4px}
+.cc .meta{font-size:13px;font-weight:600;opacity:.7;letter-spacing:0}
+.cc .ab{height:40px;min-width:40px;padding:0 13px;border-radius:99px;display:grid;place-items:center;font-size:14px;font-weight:700;background:rgba(255,255,255,.16);color:#fff}
+.cc .ab.solid{background:#fff}
+.cc .acts{display:flex;gap:7px}
+.glow{position:absolute;width:220px;height:220px;border-radius:50%;filter:blur(40px);opacity:.55;right:-80px;top:-110px}
+.note{position:absolute;font-size:11px;color:var(--food);font-weight:600}
+</style></head><body>
+<h1>Home: day first, week as the day picker</h1>
+<p class="lede">The week strip stays at the top, but only to <b>pick the day</b>: a slim row of days with a small sign of how each went. The page is about that day, so one title, “Today” (or “Monday”, with “Back to today”, when you pick another day), replaces “This week” + “Today”. The weekly numbers (workouts, sleep average) shrink to one line; the full week story lives in Stats. The day-detail list button moves to the header next to Busy week. Swipe the strip for other weeks.</p>
+<main id="m"></main>
+
+<svg style="display:none"><defs>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2" fill="currentColor" stroke="none"/><path d="M10 21l2-6 3 3v3M8 12l2-4 4 1 2 3 3 1M12 15l-2-4"/></symbol>
+<symbol id="fork" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="bowl" viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-18 0ZM8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4"/></symbol>
+<symbol id="run" viewBox="0 0 24 24"><circle cx="15" cy="4" r="2" fill="currentColor" stroke="none"/><path d="M5 20l4-4 3 2 1-5-4-3-3 2M13 13l3 3 3-1M9 10l3-3 4 2"/></symbol>
+<symbol id="gym" viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+</defs></svg>
+
+<script>
+const ic = (n, c = 'currentColor', s = 18) => `<svg class="ic" style="width:${s}px;height:${s}px;color:${c}" viewBox="0 0 24 24"><use href="#${n}"/></svg>`;
+const ring = (size, stroke, pct, color, track) => {
+  const r = (size - stroke) / 2, C = 2 * Math.PI * r;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${track}" stroke-width="${stroke}"/>
+  <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${C*pct} ${C}"/></svg>`;
+};
+const tint = (v, a) => `color-mix(in srgb, var(--${v}) ${a}%, transparent)`;
+const days = ['M','T','W','T','F','S','S'];
+// per-day progress (sleep, walk, food), Mon and Tue have data
+const prog = [[.9,1,1],[.79,.28,.46]];
+
+const header = (sub, title) => `<div class="hdr"><div><small>${sub}</small><b>${title}</b></div>
+  <div class="hbtns"><div class="pillbtn">${ic('moon','#f5f5f5',15)}Busy week</div><div class="pillbtn round">${ic('list','#f5f5f5',17)}</div></div></div>`;
+
+const strip1 = () => `<div class="strip">${days.map((d,i)=>{
+  const p = prog[i];
+  const dots = p ? `<i style="background:${p[0]>=.85?'var(--sleep)':'#4a4870'}"></i><i style="background:${p[1]>=1?'var(--steps)':'#2f5a40'}"></i><i style="background:${p[2]>=.9?'var(--food)':'#6b4a33'}"></i>` : '<i></i><i></i><i></i>';
+  return `<div class="${i==0?'past':i==1?'sel':''}"><div class="dl">${d}</div><div class="dn">${14+i}</div><div class="dots">${dots}</div></div>`;
+}).join('')}</div>`;
+
+const tri = (p, sel) => {
+  const tr = sel ? '#d4d4d8' : '#2a2a2c';
+  const r = (size, st, v, col) => { const rr=(size-st)/2, C=2*Math.PI*rr; return `<circle cx="21" cy="21" r="${rr}" fill="none" stroke="${tr}" stroke-width="${st}"/>${v?`<circle cx="21" cy="21" r="${rr}" fill="none" stroke="${col}" stroke-width="${st}" stroke-linecap="round" stroke-dasharray="${C*v} ${C}"/>`:''}`; };
+  // rings drawn around the number: three thin concentric arcs
+  return `<svg width="42" height="42" viewBox="0 0 42 42" style="transform:rotate(-90deg)">
+    ${(() => { const o=[]; const rings=[[42,3,p&&p[0],'var(--sleep)'],[34,3,p&&p[1],'var(--steps)'],[26,3,p&&p[2],'var(--food)']];
+      for (const [s,st,v,col] of rings){ const rr=(s-st)/2, C=2*Math.PI*rr; o.push(`<circle cx="21" cy="21" r="${rr}" fill="none" stroke="${tr}" stroke-width="${st}"/>`); if(v) o.push(`<circle cx="21" cy="21" r="${rr}" fill="none" stroke="${col}" stroke-width="${st}" stroke-linecap="round" stroke-dasharray="${C*v} ${C}"/>`);} return o.join(''); })()}
+  </svg>`;
+};
+const strip2 = () => `<div class="strip2">${days.map((d,i)=>`<div class="${i==0?'past':i==1?'sel':''}"><div class="dl">${d}</div><div class="rw">${tri(prog[i], i==1)}<span style="opacity:0">.</span></div><div style="font-size:12px;font-weight:700;margin-top:4px;color:${i==1?'#f5f5f5':i==0?'#f5f5f5':'#6a6a70'}">${14+i}</div></div>`).join('')}</div>`;
+
+const wsum = () => `<div class="wsum"><span class="lbl">This week</span>
+  <span class="chip">${ic('gym','var(--steps)',14)}30 / 150 min</span><span class="chip">${ic('moon','var(--sleep)',13)}6h 59m avg</span></div>`;
+
+const tabs = `<div class="tabs"><div class="tabbar"><div class="on">⌂<span>Home</span></div><div>⟋<span>Stats</span></div><div>●<span>You</span></div></div><div class="plus">+</div></div>`;
+const phone = (inner) => `<div class="phone"><div class="status">9:41<i>▂▄▆ ◠ ▭</i></div>${inner}${tabs}</div>`;
+
+const macro = (name, v, goal, col, txt, track) => `<div class="mrow" style="color:${txt}"><span>${name}</span><b class="num" style="color:#fff">${v} / ${goal} g</b></div><div class="mb" style="background:${track}"><i style="width:${Math.round(v/goal*100)}%;background:${col}"></i></div>`;
+
+// Option 1: C layout, subtle (dark cards with colour glow), dots strip
+const o1 = phone(`${header('Tuesday, Dec 15','Today')}${strip1()}${wsum()}
+<div class="body" style="top:282px">
+  <div class="hero" style="background:#1c1c1e;border:1px solid #2e2e30">
+    <div class="glow" style="background:var(--food);opacity:.35"></div>
+    <div style="display:flex;gap:16px;align-items:center;position:relative">
+      <div class="ring" style="width:118px;height:118px">${ring(118,11,.46,'var(--food)','#2f2f33')}<div class="in"><b class="num" style="font-size:25px;font-weight:800">1,060</b><span style="font-size:11.5px;color:var(--sec)">of 2,300 kcal</span></div></div>
+      <div style="flex:1">${macro('Protein',52,140,'var(--p)','var(--sec)','#2f2f33')}${macro('Carbs',120,260,'var(--c)','var(--sec)','#2f2f33')}${macro('Fat',38,75,'var(--f)','var(--sec)','#2f2f33')}</div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:16px;position:relative"><div class="bigbtn" style="flex:1;background:var(--food);color:#1a0f06">${ic('mic','#1a0f06',18)}Dictate what you ate</div><div class="sq" style="background:${tint('food',16)}">${ic('bowl','var(--food)',20)}</div></div>
+  </div>
+  <div class="duo">
+    <div class="tile" style="background:#1c1c1e;border:1px solid #2e2e30"><div class="glow" style="background:var(--sleep);opacity:.35;right:-120px"></div>
+      <div class="hd" style="color:var(--sec);position:relative">${ic('moon','var(--sleep)',14)}Last night</div><b class="num" style="position:relative">6h 18m</b><small style="color:var(--sec)">of 8h · Apple Health</small>
+      <div class="acts"><div class="ab" style="background:${tint('sleep',18)};color:var(--sleep)">−30</div><div class="ab" style="background:${tint('sleep',18)};color:var(--sleep)">+30</div></div></div>
+    <div class="tile" style="background:#1c1c1e;border:1px solid #2e2e30"><div class="glow" style="background:var(--steps);opacity:.3;right:-120px"></div>
+      <div class="hd" style="color:var(--sec);position:relative">${ic('walk','var(--steps)',14)}Walked</div><b class="num" style="position:relative">1.4 km</b><small style="color:var(--sec)">of 5 km · 30 min</small>
+      <div class="acts"><div class="ab" style="background:${tint('steps',18)};color:var(--steps)">Run</div><div class="ab" style="background:var(--steps);color:#06210f">✓ Gym</div></div></div>
+  </div>
+</div>`);
+
+// Option 2: C layout in D colours (bold gradients), ring strip
+const o2 = phone(`${header('Tuesday, Dec 15','Today')}${strip2()}${wsum()}
+<div class="body" style="top:300px">
+  <div class="hero" style="background:linear-gradient(135deg,#c8692c,#6e3613)">
+    <div style="display:flex;gap:16px;align-items:center">
+      <div class="ring" style="width:112px;height:112px">${ring(112,11,.46,'#fff','rgba(255,255,255,.18)')}<div class="in"><b class="num" style="font-size:24px;font-weight:800">1,060</b><span style="font-size:11.5px;opacity:.75">of 2,300 kcal</span></div></div>
+      <div style="flex:1">${macro('Protein',52,140,'#fff','rgba(255,255,255,.75)','rgba(255,255,255,.18)')}${macro('Carbs',120,260,'#fff','rgba(255,255,255,.75)','rgba(255,255,255,.18)')}${macro('Fat',38,75,'#fff','rgba(255,255,255,.75)','rgba(255,255,255,.18)')}</div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:15px"><div class="bigbtn" style="flex:1;background:#fff;color:#6e3613">${ic('mic','#6e3613',18)}Dictate what you ate</div><div class="sq" style="background:rgba(255,255,255,.18)">${ic('bowl','#fff',20)}</div></div>
+  </div>
+  <div class="duo">
+    <div class="tile" style="background:linear-gradient(135deg,#4540a8,#25235a)">
+      <div class="hd" style="opacity:.8">${ic('moon','#fff',14)}Last night</div><b class="num">6h 18m</b><small style="opacity:.7">of 8h</small>
+      <div class="seg">${Array.from({length:8},(_,i)=>`<i style="background:${i<6?'#fff':'rgba(255,255,255,.2)'}"></i>`).join('')}</div>
+      <div class="acts"><div class="ab" style="background:rgba(255,255,255,.16)">−30</div><div class="ab" style="background:rgba(255,255,255,.16)">+30</div></div></div>
+    <div class="tile" style="background:linear-gradient(135deg,#238a4f,#14482b)">
+      <div class="hd" style="opacity:.8">${ic('walk','#fff',14)}Walked · 30 min</div><b class="num">1.4 km</b><small style="opacity:.7">of 5 km</small>
+      <div class="seg">${Array.from({length:5},(_,i)=>`<i style="background:${i<1?'#fff':'rgba(255,255,255,.2)'}"></i>`).join('')}</div>
+      <div class="acts"><div class="ab" style="background:rgba(255,255,255,.16)">Run</div><div class="ab" style="background:#fff;color:#14482b">✓ Gym</div></div></div>
+  </div>
+</div>`);
+
+// Option 3: D stack, bigger, dots strip
+const cc = (grad, glow, icon, label, big, meta, segN, segOf, acts) => `<div class="cc" style="background:${grad}"><div class="glow" style="background:${glow}"></div>
+  <div class="lbl" style="position:relative">${ic(icon,'#fff',14)}${label}</div>
+  <div class="row" style="position:relative"><div><div class="big num">${big} <span class="meta">${meta}</span></div></div><div class="acts">${acts}</div></div>
+  <div class="seg" style="position:relative">${Array.from({length:segOf},(_,i)=>`<i style="background:${i<segN?'#fff':'rgba(255,255,255,.2)'}"></i>`).join('')}</div></div>`;
+const o3 = phone(`${header('Tuesday, Dec 15','Today')}${strip1()}${wsum()}
+<div class="body" style="top:282px">
+  ${cc('linear-gradient(135deg,#c8692c,#6e3613)','#ffb27a','fork','Food · 2 meals','1,060','of 2,300 kcal',5,10,`<div class="ab solid" style="color:#6e3613">${ic('mic','#6e3613',19)}</div><div class="ab">${ic('bowl','#fff',19)}</div>`)}
+  <div style="display:flex;gap:12px;margin:-2px 2px 12px;font-size:12px;color:var(--sec)"><span><b style="color:var(--p)">●</b> Protein 52 g</span><span><b style="color:var(--c)">●</b> Carbs 120 g</span><span><b style="color:var(--f)">●</b> Fat 38 g</span></div>
+  ${cc('linear-gradient(135deg,#4540a8,#25235a)','#a39fff','moon','Sleep · last night','6h 18m','of 8h',6,8,`<div class="ab">−30</div><div class="ab">+30</div>`)}
+  ${cc('linear-gradient(135deg,#238a4f,#14482b)','#7ff0b0','walk','Walking · 30 min workout','1.4 km','of 5 km',1,5,`<div class="ab">Run</div><div class="ab solid" style="color:#14482b">✓ Gym</div>`)}
+</div>`);
+
+const opts = [
+  ['1 · C, calm', 'Food first with a big calorie ring, macros and a wide “Dictate what you ate”. Dark cards with a soft colour glow (C’s style). Under each day in the strip, three dots light up for the goals met: sleep, walking, food.', o1],
+  ['2 · C in D colours', 'Same layout as 1, in D’s bold gradients with white rings and buttons. The strip shows three tiny rings per day (sleep, walking, food), like Apple Fitness. The most “premium”.', o2],
+  ['3 · D, food on top', 'D’s three colour cards, bigger, in the order of the day’s actions: food (mic first), sleep, walking. Macros as one quiet line under food. Simplest to scan.', o3],
+];
+document.getElementById('m').innerHTML = opts.map(([t, d, b]) => `<section><div class="cap">${t}</div><p class="desc">${d}</p>${b}</section>`).join('');
+</script>
+</body></html>
