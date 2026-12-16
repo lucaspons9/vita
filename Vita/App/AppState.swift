@@ -92,7 +92,7 @@ final class AppState {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
             Keychain.set(Self.ownKeyAccount, nil)
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
@@ -130,6 +130,7 @@ final class AppState {
         d.removeObject(forKey: "freeAILogsLeft")
         paywallShownDay = d.string(forKey: "paywallShownDay") ?? ""
         ownOpenAIKey = Keychain.get(Self.ownKeyAccount)
+        aiNextUp = d.data(forKey: "aiNextUp").flatMap { try? JSONDecoder().decode(AINextUp.self, from: $0) }
         if isDemo { seedDemo() }
         if voiceDemo { pro.demoPro = true }
     }
@@ -338,13 +339,140 @@ final class AppState {
               caloriesToday: caloriesToday, proteinToday: proteinToday,
               loggedTypes: doneMealsToday,
               walkMeters: walkMetersToday, lastNightSleep: lastNightSleep,
-              daysWithoutWorkout: daysWithoutWorkout, workedOutToday: workoutMinutes(on: .now) > 0)
+              daysWithoutWorkout: daysWithoutWorkout, workedOutToday: workoutMinutes(on: .now) > 0,
+              dishes: dishes, mealsToday: todayMeals)
     }
 
     var suggestions: [Suggestion] { Coach.suggestions(coachContext) }
 
     /// Home's "Next up" card.
     var nextUp: Suggestion { Coach.nextUp(coachContext) }
+
+    // MARK: AI next up
+
+    /// The AI's idea for Home's next meal, with what it's for and the ideas shown so far.
+    struct AINextUp: Codable, Equatable {
+        /// Day, meal and meals logged today: a new idea only when one of them changes.
+        var key: String
+        var meal: MealType
+        var idea: MealIdea
+        var shown: [String]
+    }
+
+    /// Ideas after the first one, per meal.
+    static let maxOtherIdeas = 3
+
+    private(set) var aiNextUp: AINextUp? {
+        didSet { AppGroup.defaults.set(try? JSONEncoder().encode(aiNextUp), forKey: "aiNextUp") }
+    }
+    private(set) var aiNextUpLoading = false
+
+    /// When an AI idea applies to `s`: a meal, AI features with AI permission (never asked from Home), not the demo.
+    func aiNextUpKey(for s: Suggestion) -> String? {
+        guard s.kind == .meal, let meal = s.meal, aiUnlocked, aiConsent, !isDemo || voiceDemo else { return nil }
+        return "\(Self.dayKey(.now))|\(meal.rawValue)|\(todayMeals.count)"
+    }
+
+    /// The AI idea for `s`, if there is one for it.
+    func aiIdea(for s: Suggestion) -> AINextUp? {
+        guard let key = aiNextUpKey(for: s), let ai = aiNextUp, ai.key == key else { return nil }
+        return ai
+    }
+
+    func canAskAnotherIdea(for s: Suggestion) -> Bool {
+        guard let ai = aiIdea(for: s) else { return false }
+        return ai.shown.count <= Self.maxOtherIdeas
+    }
+
+    /// Fetches the AI idea for Home's next meal when it's due (or, with `another`, a different one). Errors keep the
+    /// free suggestion, silently.
+    func loadAINextUp(another: Bool = false) async {
+        let s = nextUp
+        guard let key = aiNextUpKey(for: s), let meal = s.meal, !aiNextUpLoading else { return }
+        let current = aiNextUp?.key == key ? aiNextUp : nil
+        if another {
+            guard let current, current.shown.count <= Self.maxOtherIdeas else { return }
+        } else if current != nil {
+            return
+        }
+        aiNextUpLoading = true
+        defer { aiNextUpLoading = false }
+        let shown = current?.shown ?? []
+        let request = nextUpRequest(for: meal, exclude: Array(shown.suffix(NextUpRequest.maxExclude)))
+        let result: MealIdeaResult
+        if voiceDemo {
+            result = await Self.demoIdea(request)
+        } else {
+            result = await FoodAnalyzer.nextUp(request, access: aiAccess)
+        }
+        switch result {
+        case .ok(let idea):
+            // Still the same meal and day once it's back.
+            guard aiNextUpKey(for: nextUp) == key else { return }
+            aiNextUp = AINextUp(key: key, meal: meal, idea: idea, shown: shown + [idea.name])
+        case .keyProblem(let problem):
+            ownKeyProblem = problem
+        case .needsPro, .unavailable:
+            break
+        }
+    }
+
+    private func nextUpRequest(for meal: MealType, exclude: [String]) -> NextUpRequest {
+        let p = plan
+        let avoid = profile.avoidFoods.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }.joined(separator: ", ")
+        let remaining = max(p.calories - caloriesToday, 0)
+        let kcal = meal == .snack
+            ? min(Coach.targetCalories(for: .snack, plan: p), remaining)
+            : min(Coach.targetCalories(for: meal, plan: p), max(remaining, 200))
+        return NextUpRequest(
+            meal: meal.rawValue, kcal: kcal,
+            protein: Coach.targetProtein(for: meal, plan: p, proteinToday: proteinToday),
+            eaten: todayMeals.suffix(12).map { NextUpRequest.Eaten(title: String($0.title.prefix(60)), kcal: $0.calories) },
+            dishes: dishes.prefix(NextUpRequest.maxDishes).map { dish in
+                NextUpRequest.DishInfo(name: dish.name, meals: [dish.meal.rawValue] + (dish.alsoMeal.map { [$0.rawValue] } ?? []),
+                                       kcal: dish.calories, protein: dish.protein)
+            },
+            avoid: avoid.isEmpty ? nil : String(avoid.prefix(NextUpRequest.avoidLimit)),
+            exclude: exclude)
+    }
+
+    /// `-voiceDemo`: a fixed idea per meal, the next one for "Another idea".
+    private static func demoIdea(_ request: NextUpRequest) async -> MealIdeaResult {
+        try? await Task.sleep(for: .seconds(1.2))
+        let ideas: [MealIdea] = switch MealType(rawValue: request.meal) ?? .lunch {
+        case .breakfast: [
+            MealIdea(name: "Eggs on toast", kcal: 380, protein: 22, reason: "Protein early keeps you full until lunch", fromMyDishes: true),
+            MealIdea(name: "Oats with yogurt and berries", kcal: 420, protein: 24, reason: "Like your yogurt bowl, with more staying power", fromMyDishes: false),
+        ]
+        case .lunch: [
+            MealIdea(name: "Poke bowl", kcal: 600, protein: 32, reason: "Fits your lunch budget with plenty of protein", fromMyDishes: true),
+            MealIdea(name: "Chicken and quinoa salad", kcal: 580, protein: 42, reason: "Close to your usual chicken and rice, lighter", fromMyDishes: false),
+        ]
+        case .dinner: [
+            MealIdea(name: "Salmon with potatoes", kcal: 620, protein: 40, reason: "Covers the protein you still need today", fromMyDishes: true),
+            MealIdea(name: "Baked cod with sweet potato", kcal: 520, protein: 38, reason: "Light, and the carbs help you sleep", fromMyDishes: false),
+        ]
+        case .snack: [
+            MealIdea(name: "Greek yogurt with walnuts", kcal: 230, protein: 16, reason: "A light snack with some protein", fromMyDishes: false),
+            MealIdea(name: "Apple with peanut butter", kcal: 250, protein: 7, reason: "Keeps you going until dinner", fromMyDishes: false),
+        ]
+        }
+        let shown = Set(request.exclude.map { $0.lowercased() })
+        let fresh = ideas.filter { !shown.contains($0.name.lowercased()) }
+        return .ok(fresh.first ?? ideas[request.exclude.count % ideas.count])
+    }
+
+    /// One of your dishes with this name.
+    func dish(named name: String) -> Dish? {
+        let lower = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return dishes.first { $0.name.lowercased() == lower }
+    }
+
+    /// Logs one of your dishes as that meal today (Home's "Log it").
+    func logDish(_ dish: Dish, as type: MealType) {
+        addMeal(dish.logged(as: type, at: mealDate(type, on: .now)))
+    }
 
     func caloriesHistory(days: Int) -> [DayStat] {
         let cal = Calendar.current
@@ -740,6 +868,7 @@ final class AppState {
         aiConsent = false
         aiConsentAsked = false
         ownOpenAIKey = nil
+        aiNextUp = nil
     }
 
     /// This week (Monday → now) and last week up to the same weekday and time.

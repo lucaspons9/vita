@@ -52,6 +52,44 @@ enum VitaAPI {
         return .ok(meals)
     }
 
+    private struct NextUpBody: Encodable {
+        var purpose = "nextup"
+        var device_id: String
+        var transaction: String?
+        var today: String
+        var nextup: NextUpRequest
+    }
+
+    private struct NextUpResponse: Decodable {
+        struct Idea: Decodable {
+            var name: String
+            var kcal: Double
+            var protein: Double
+            var reason: String
+        }
+        var nextup: Idea?
+        var error: String?
+    }
+
+    /// An idea for the next meal (subscribers; counts against the daily cap like a meal log).
+    static func nextUp(_ request: NextUpRequest, transaction: String?) async -> MealIdeaResult {
+        guard let endpoint else { return .unavailable }
+        var req = URLRequest(url: endpoint)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 20
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body = NextUpBody(device_id: Keychain.deviceID, transaction: transaction,
+                              today: FoodAnalyzer.dayFormatter.string(from: .now), nextup: request)
+        req.httpBody = try? JSONEncoder().encode(body)
+        guard let (data, response) = try? await URLSession.shared.data(for: req),
+              let code = (response as? HTTPURLResponse)?.statusCode else { return .unavailable }
+        if code == 402 { return .needsPro }
+        guard code == 200, let idea = (try? JSONDecoder().decode(NextUpResponse.self, from: data))?.nextup,
+              let cleaned = MealIdea.cleaned(name: idea.name, kcal: idea.kcal, protein: idea.protein,
+                                             reason: idea.reason, request: request) else { return .unavailable }
+        return .ok(cleaned)
+    }
+
     enum DishesResult {
         case ok([Dish])
         /// Nothing that sounds like food.

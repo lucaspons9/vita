@@ -55,6 +55,54 @@ enum VoiceFoodResult {
     case keyProblem(OwnKeyProblem)
 }
 
+/// What Home's "Next up" asks the AI for: one dish for the next meal. Sent as JSON, in the same shape to Vita's server
+/// and (with your own key) to OpenAI.
+struct NextUpRequest: Encodable {
+    struct Eaten: Encodable { var title: String; var kcal: Int }
+    struct DishInfo: Encodable { var name: String; var meals: [String]; var kcal: Int; var protein: Int }
+    var meal: String
+    var kcal: Int
+    var protein: Int
+    var eaten: [Eaten]
+    var dishes: [DishInfo]
+    /// Foods you don't eat, comma-separated; left out when there are none.
+    var avoid: String?
+    /// Ideas already shown, for "Another idea".
+    var exclude: [String]
+
+    static let maxDishes = 20
+    static let maxExclude = 5
+    static let avoidLimit = 300
+}
+
+/// The AI's idea for the next meal.
+struct MealIdea: Codable, Equatable {
+    var name: String
+    var kcal: Int
+    var protein: Int
+    /// One short sentence on why it fits now.
+    var reason: String
+    var fromMyDishes: Bool
+
+    /// The same clean-up as the server's: trimmed and clamped, nil when empty or already shown. It's one of your
+    /// dishes only when the name is one of theirs.
+    static func cleaned(name: String, kcal: Double, protein: Double, reason: String, request: NextUpRequest) -> MealIdea? {
+        let name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+        guard !name.isEmpty, !request.exclude.contains(where: { $0.lowercased() == name.lowercased() }) else { return nil }
+        let mine = request.dishes.contains { $0.name.lowercased() == name.lowercased() }
+        return MealIdea(name: name, kcal: min(max(Int(kcal.rounded()), 0), 3000), protein: min(max(Int(protein.rounded()), 0), 300),
+                        reason: String(reason.trimmingCharacters(in: .whitespacesAndNewlines).prefix(90)),
+                        fromMyDishes: mine)
+    }
+}
+
+enum MealIdeaResult {
+    case ok(MealIdea)
+    case needsPro
+    case keyProblem(OwnKeyProblem)
+    case unavailable
+}
+
 enum FoodAnalyzer {
     /// With AI features (subscription or own key) meals go to the hosted AI; otherwise (or when it's unreachable)
     /// the on-device estimator.
@@ -107,6 +155,13 @@ enum FoodAnalyzer {
         case .keyQuota?: return .keyProblem(.noCredit)
         case nil: return .unavailable
         }
+    }
+
+    /// An idea for the next meal: your own key straight to OpenAI, otherwise Vita's server (subscribers).
+    static func nextUp(_ request: NextUpRequest, access: AIAccess) async -> MealIdeaResult {
+        guard access.unlocked else { return .needsPro }
+        if let key = access.ownKey { return await OpenAIDirect.nextUp(request, key: key) }
+        return await VitaAPI.nextUp(request, transaction: access.transaction)
     }
 
     /// Your own key: straight to OpenAI. Otherwise Vita's server.
