@@ -29,6 +29,7 @@ struct TodayView: View {
         let isToday = cal.isDateInToday(selected)
 
         NavigationStack {
+            GeometryReader { screen in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     header(isToday: isToday)
@@ -52,18 +53,22 @@ struct TodayView: View {
                         MoveTile(day: selected, onWorkout: { showWorkoutLog = true })
                     }
 
+                    // Plain text, no card, kept just above the tab bar.
+                    Spacer(minLength: 6)
                     if isToday {
-                        NextUpCard(suggestion: state.nextUp) { act(on: $0) }
+                        NextUpText(suggestion: state.nextUp, aiUnlocked: state.aiUnlocked) { act(on: $0) }
                     } else {
-                        DayMealsCard(day: selected) { detailDay = SelectedDay(date: selected) }
+                        DaySummaryText(day: selected) { detailDay = SelectedDay(date: selected) }
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 12)
+                .padding(.bottom, 14)
+                .frame(minHeight: screen.size.height, alignment: .top)
                 .foregroundStyle(Palette.ink)
                 .animation(.smooth(duration: 0.25), value: selected)
             }
             .scrollBounceBehavior(.basedOnSize)
+            }
             .background(Palette.background)
             .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield() }
             .toolbar(.hidden, for: .navigationBar)
@@ -385,7 +390,7 @@ private struct FoodCard: View {
                             .rotationEffect(.degrees(-90))
                         VStack(spacing: 1) {
                             Text(kcal.formatted())
-                                .font(.system(size: 23, weight: .heavy, design: .rounded))
+                                .font(.system(size: 26, weight: .heavy, design: .rounded))
                                 .contentTransition(.numericText())
                             Text("of \(plan.calories.formatted()) kcal")
                                 .font(.system(size: 11, weight: .medium))
@@ -395,7 +400,7 @@ private struct FoodCard: View {
                         .minimumScaleFactor(0.7)
                         .padding(.horizontal, 12)
                     }
-                    .frame(width: 106, height: 106)
+                    .frame(width: 124, height: 124)
                     .animation(.smooth, value: kcal)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(kcal) of \(plan.calories) calories, \(meals.count) meal\(meals.count == 1 ? "" : "s")")
@@ -409,25 +414,34 @@ private struct FoodCard: View {
 
                 HStack(spacing: 10) {
                     Button(action: onVoice) {
-                        // Dictation is an AI feature; without it the sheet opens for typing.
-                        Label(state.aiUnlocked ? "Dictate what you ate" : "Log what you ate",
-                              systemImage: state.aiUnlocked ? "mic.fill" : "square.and.pencil")
-                            .font(.system(size: 16, weight: .bold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 46)
-                            .foregroundStyle(.white)
-                            .background(Capsule().fill(Palette.food))
+                        // Dictation is an AI feature; without it the sheet opens for typing. Logs to the day shown.
+                        HStack(spacing: 10) {
+                            Image(systemName: state.aiUnlocked ? "mic.fill" : "square.and.pencil")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 28, height: 28)
+                                .background(Circle().fill(Palette.food))
+                            Text(state.aiUnlocked ? "Dictate what you ate" : "Log what you ate")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                        .padding(.trailing, 6)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        // Near-black in both light and dark mode, with a thin orange edge.
+                        .background(Capsule().fill(Color(white: 0.07)))
+                        .overlay(Capsule().stroke(Palette.food.opacity(0.55), lineWidth: 1))
                     }
                     .buttonStyle(PressableStyle())
                     .accessibilityIdentifier("log-food")
                     Button(action: onDishes) {
                         Image(systemName: "bookmark.fill")
                             .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Palette.food)
+                            .foregroundStyle(Palette.ink)
                             .frame(width: 46, height: 46)
-                            .background(Circle().fill(Palette.food.opacity(0.16)))
+                            .background(Circle().fill(Palette.ink.opacity(0.08)))
                     }
                     .buttonStyle(PressableStyle())
                     .accessibilityLabel("My dishes")
@@ -560,94 +574,131 @@ private struct MoveTile: View {
     }
 }
 
-/// What to do next (today): mostly the next meal, or sleep or a walk when food is on track. Tapping it does it.
-private struct NextUpCard: View {
+/// What to do next (today), as plain text: mostly the next meal, or sleep or a walk when food is on track.
+private struct NextUpText: View {
     var suggestion: Suggestion
+    var aiUnlocked: Bool
     var onAct: (Suggestion) -> Void
 
-    private var actionable: Bool { [.meal, .walk, .workout].contains(suggestion.kind) }
-
     var body: some View {
-        Button { if actionable { onAct(suggestion) } } label: {
-            HStack(spacing: 12) {
-                Image(systemName: suggestion.symbol)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(suggestion.color)
-                    .frame(width: 42, height: 42)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(suggestion.color.opacity(0.15)))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Next up · \(suggestion.title)")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(Palette.secondary)
-                        .lineLimit(1)
-                    Text(suggestion.detail)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.85)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 0)
-                if actionable {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.secondary)
-                }
+        let parts = lines
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: suggestion.symbol).foregroundStyle(suggestion.color)
+                Text(label)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 22).fill(Palette.surface))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Palette.stroke, lineWidth: 1))
+            .font(.system(size: 11, weight: .bold))
+            .kerning(0.7)
+            .foregroundStyle(Palette.secondary)
+
+            (Text(parts.main).foregroundStyle(Palette.ink)
+             + Text(parts.extra.isEmpty ? "" : " · " + parts.extra).foregroundStyle(Palette.secondary).fontWeight(.medium))
+                .font(.system(size: 19, weight: .semibold))
+                .lineLimit(3)
+                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let action {
+                Button { onAct(suggestion) } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: action.symbol).font(.system(size: 13, weight: .bold))
+                        Text(action.title)
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                    }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.food)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .padding(.top, 1)
+                .accessibilityIdentifier("next-up")
+            }
         }
-        .buttonStyle(PressableStyle())
-        .disabled(!actionable)
-        .accessibilityIdentifier("next-up")
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var label: String {
+        let what = suggestion.meal?.title ?? suggestion.title
+        return "NEXT UP · \(what.uppercased())"
+    }
+
+    /// Meals read "Wholegrain wrap with turkey · ~810 kcal"; the rest "Title · detail".
+    private var lines: (main: String, extra: String) {
+        if suggestion.kind == .meal, suggestion.detail.hasPrefix("~"),
+           let dot = suggestion.detail.range(of: " · ") {
+            return (String(suggestion.detail[dot.upperBound...]), String(suggestion.detail[..<dot.lowerBound]))
+        }
+        return (suggestion.title, suggestion.detail)
+    }
+
+    private var action: (title: String, symbol: String)? {
+        switch suggestion.kind {
+        case .meal:
+            let meal = (suggestion.meal ?? .snack).title.lowercased()
+            return aiUnlocked ? ("Dictate \(meal)", "mic.fill") : ("Log \(meal)", "square.and.pencil")
+        case .walk, .workout: return ("Log a workout", "figure.walk")
+        case .sleep, .focus: return nil
+        }
     }
 }
 
-/// Another day: what was eaten (the last few meals), instead of "Next up".
-private struct DayMealsCard: View {
+/// Another day: one line on what was eaten, and the way to everything logged that day.
+private struct DaySummaryText: View {
     @Environment(AppState.self) private var state
     var day: Date
     var onShowAll: () -> Void
 
     var body: some View {
-        let meals = state.meals(on: day).sorted { $0.date < $1.date }
-        Button(action: onShowAll) {
-            VStack(spacing: 0) {
+        let meals = state.meals(on: day)
+        let kcal = meals.reduce(0) { $0 + $1.calories }
+        let plan = state.plan
+        let protein = meals.reduce(0) { $0 + $1.protein }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "list.bullet")
+                Text(day.formatted(.dateTime.weekday(.wide)).uppercased())
+            }
+            .font(.system(size: 11, weight: .bold))
+            .kerning(0.7)
+            .foregroundStyle(Palette.secondary)
+
+            Group {
                 if meals.isEmpty {
-                    Text("No meals logged that day")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Palette.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 10)
+                    Text("Nothing logged").foregroundStyle(Palette.ink)
+                        + Text(" · dictate what you ate that day").foregroundStyle(Palette.secondary).fontWeight(.medium)
                 } else {
-                    ForEach(Array(meals.prefix(3).enumerated()), id: \.element.id) { i, meal in
-                        if i > 0 { Divider().overlay(Palette.stroke) }
-                        HStack {
-                            Text(meal.type.title).fontWeight(.semibold)
-                            Text("· \(meal.title)").foregroundStyle(Palette.secondary).lineLimit(1)
-                            Spacer(minLength: 6)
-                            Text(meal.calories.formatted()).fontWeight(.semibold).monospacedDigit()
-                        }
-                        .font(.system(size: 15))
-                        .padding(.vertical, 9)
-                    }
-                    if meals.count > 3 {
-                        Text("+\(meals.count - 3) more")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Palette.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.bottom, 6)
-                    }
+                    Text("\(meals.count) meal\(meals.count == 1 ? "" : "s") · \(kcal.formatted()) kcal").foregroundStyle(Palette.ink)
+                        + Text(" · " + verdict(kcal: kcal, plan: plan.calories, protein: protein, proteinGoal: plan.protein))
+                            .foregroundStyle(Palette.secondary).fontWeight(.medium)
                 }
             }
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 16).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 22).fill(Palette.surface))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Palette.stroke, lineWidth: 1))
+            .font(.system(size: 19, weight: .semibold))
+            .lineLimit(2)
+            .minimumScaleFactor(0.85)
+
+            Button(action: onShowAll) {
+                HStack(spacing: 5) {
+                    Text("See everything that day")
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .padding(.top, 1)
         }
-        .buttonStyle(PressableStyle())
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func verdict(kcal: Int, plan: Int, protein: Int, proteinGoal: Int) -> String {
+        let ratio = Double(kcal) / Double(max(plan, 1))
+        let food = ratio < 0.85 ? "under plan" : ratio > 1.1 ? "over plan" : "on plan"
+        return protein >= proteinGoal ? "\(food), protein met" : food
     }
 }
 
