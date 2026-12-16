@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Home: this week as date circles over three lanes (sleep, move, food), then the picked day with quick actions.
+/// Home: the picked day first. A slim week strip picks the day (three dots under each: sleep, walking, food), one line
+/// sums up the week, then the day's food (calorie ring, macros, dictation), sleep and walking, and at the bottom what to
+/// do next. Fits on one screen on a regular iPhone; it scrolls only when it must (small phones, large text).
 struct TodayView: View {
     @Environment(AppState.self) private var state
     @State private var showVoiceLog = false
@@ -11,7 +13,7 @@ struct TodayView: View {
     @State private var detailDay: SelectedDay?
     /// 0 is this week, -1 last week…
     @State private var weekOffset = 0
-    /// The day the card under the week shows.
+    /// The day the page shows.
     @State private var selected = Calendar.vita.startOfDay(for: .now)
     @State private var lastActive = Date.now
     @Environment(\.scenePhase) private var scenePhase
@@ -28,45 +30,38 @@ struct TodayView: View {
 
         NavigationStack {
             ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        header.id("top")
+                VStack(alignment: .leading, spacing: 12) {
+                    header(isToday: isToday)
 
-                        WeekCard(days: week, marks: marks, selected: selected,
-                                 tally: Insights.week(days, containing: week.first ?? now, goals: goals, today: now, calendar: cal),
-                                 workoutGoal: goals.weeklyWorkoutMinutes,
-                                 canGoForward: weekOffset < 0,
-                                 onPrevious: { moveWeek(-1) }, onNext: { moveWeek(1) },
-                                 onSelect: { selected = cal.startOfDay(for: $0) })
+                    WeekStrip(days: week, marks: marks, selected: selected,
+                              canGoForward: weekOffset < 0,
+                              onSelect: { selected = cal.startOfDay(for: $0) },
+                              onMoveWeek: moveWeek)
 
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(isToday ? "Today" : selected.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
-                                .font(.system(size: 20, weight: .bold))
-                                .contentTransition(.opacity)
-                            Spacer()
-                            if !isToday {
-                                Button("Back to today") { goToToday() }
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(Palette.sleep)
-                            }
-                            Button { detailDay = SelectedDay(date: selected) } label: {
-                                Image(systemName: "list.bullet")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(Palette.ink)
-                                    .frame(width: 30, height: 30)
-                                    .background(Circle().fill(Palette.card))
-                            }
-                            .accessibilityLabel("Everything logged that day")
-                        }
+                    WeekLine(title: weekTitle,
+                             tally: Insights.week(days, containing: week.first ?? now, goals: goals, today: now, calendar: cal),
+                             workoutGoal: goals.weeklyWorkoutMinutes)
+
+                    FoodCard(day: selected,
+                             onVoice: { voiceType = nil; showVoiceLog = true },
+                             onDishes: { showFoodLog = true })
                         .padding(.top, 4)
 
-                        DayCard(day: selected,
-                                onVoice: { voiceType = nil; showVoiceLog = true },
-                                onDishes: { showFoodLog = true },
-                                onWorkout: { showWorkoutLog = true })
+                    HStack(alignment: .top, spacing: 10) {
+                        SleepTile(day: selected)
+                        MoveTile(day: selected, onWorkout: { showWorkoutLog = true })
                     }
-                    .padding(.horizontal, 20)
-                    .foregroundStyle(Palette.ink)
-                    .animation(.smooth(duration: 0.25), value: selected)
+
+                    if isToday {
+                        NextUpCard(suggestion: state.nextUp) { act(on: $0) }
+                    } else {
+                        DayMealsCard(day: selected) { detailDay = SelectedDay(date: selected) }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+                .foregroundStyle(Palette.ink)
+                .animation(.smooth(duration: 0.25), value: selected)
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Palette.background)
@@ -100,7 +95,9 @@ struct TodayView: View {
     }
 
     private func moveWeek(_ delta: Int) {
-        weekOffset = min(weekOffset + delta, 0)
+        let next = min(weekOffset + delta, 0)
+        guard next != weekOffset else { return }
+        weekOffset = next
         if weekOffset == 0 {
             selected = cal.startOfDay(for: .now)
         } else if let last = weekDays.last {
@@ -111,6 +108,15 @@ struct TodayView: View {
     private func goToToday() {
         weekOffset = 0
         selected = cal.startOfDay(for: .now)
+    }
+
+    /// The "Next up" card's action: log that meal, or a workout.
+    private func act(on s: Suggestion) {
+        switch s.kind {
+        case .meal: voiceType = s.meal; showVoiceLog = true
+        case .walk, .workout: showWorkoutLog = true
+        case .sleep, .focus: break
+        }
     }
 
     private func openRequestedWorkoutLog() {
@@ -136,30 +142,50 @@ struct TodayView: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(selected.formatted(.dateTime.weekday(.wide).day().month()))
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Palette.secondary)
-                Text(weekTitle).font(.system(size: 34, weight: .bold))
-                    .contentTransition(.opacity)
-                if state.focusSleep {
-                    Text("Lighter goals, more sleep")
-                        .font(.system(size: 13, weight: .medium))
-                        .lineLimit(1)
-                        .foregroundStyle(Palette.sleep)
+    /// "Tuesday, Dec 15 / Today", or for another day "Dec 14 · Back to today / Monday". Busy week and the day's full
+    /// list on the right.
+    private func header(isToday: Bool) -> some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Text(isToday ? selected.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+                                 : selected.formatted(.dateTime.month(.abbreviated).day()))
+                        .foregroundStyle(Palette.secondary)
+                    if !isToday {
+                        Text("·").foregroundStyle(Palette.secondary)
+                        Button("Back to today") { goToToday() }
+                            .foregroundStyle(Palette.sleep)
+                    }
                 }
+                .font(.system(size: 15, weight: .medium))
+                Text(isToday ? "Today" : selected.formatted(.dateTime.weekday(.wide)))
+                    .font(.system(size: 34, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .contentTransition(.opacity)
             }
-            Spacer()
-            Button { showFocus = true } label: {
-                Label("Busy week", systemImage: state.focusSleep ? "moon.fill" : "moon")
-                    .font(.system(size: 14, weight: .semibold))
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .foregroundStyle(state.focusSleep ? .white : Palette.ink)
-                    .background(Capsule().fill(state.focusSleep ? Palette.sleep : Palette.card))
+            Spacer(minLength: 8)
+            HStack(spacing: 8) {
+                Button { showFocus = true } label: {
+                    Label("Busy week", systemImage: state.focusSleep ? "moon.fill" : "moon")
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
+                        .padding(.horizontal, 13).frame(height: 36)
+                        .foregroundStyle(state.focusSleep ? .white : Palette.ink)
+                        .background(Capsule().fill(state.focusSleep ? Palette.sleep : Palette.card))
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityValue(state.focusSleep ? "On: lighter goals, more sleep" : "Off")
+                Button { detailDay = SelectedDay(date: selected) } label: {
+                    Image(systemName: "list.bullet")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Palette.card))
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("Everything logged that day")
             }
-            .buttonStyle(PressableStyle())
+            .padding(.bottom, 6)
         }
         .padding(.top, 12)
     }
@@ -172,22 +198,6 @@ private struct SelectedDay: Identifiable {
 
 private enum Pillar: CaseIterable {
     case sleep, move, food
-
-    var symbol: String {
-        switch self {
-        case .sleep: "moon.fill"
-        case .move: "figure.walk"
-        case .food: "fork.knife"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .sleep: "Sleep"
-        case .move: "Move"
-        case .food: "Food"
-        }
-    }
 
     var color: Color {
         switch self {
@@ -204,294 +214,438 @@ private enum Pillar: CaseIterable {
         case .food: m?.food
         }
     }
-
-    func tally(_ t: Insights.WeekTally) -> Insights.Tally {
-        switch self {
-        case .sleep: t.sleep
-        case .move: t.move
-        case .food: t.food
-        }
-    }
 }
 
 // MARK: Week
 
-/// Option E: tappable date circles, then one lane per area where each segment is a day.
-private struct WeekCard: View {
+/// Seven days to pick from, each with three dots (sleep, walking, food): bright when the goal was met, faint when
+/// missed, half while today is still open. Swipe for other weeks.
+private struct WeekStrip: View {
     var days: [Date]
     var marks: [Date: Insights.DayMarks]
     var selected: Date
-    var tally: Insights.WeekTally
-    var workoutGoal: Int
     var canGoForward: Bool
-    var onPrevious: () -> Void
-    var onNext: () -> Void
     var onSelect: (Date) -> Void
+    var onMoveWeek: (Int) -> Void
 
     var body: some View {
         let cal = Calendar.vita
         let today = cal.startOfDay(for: .now)
-        Card(padding: 14) {
-            VStack(spacing: 12) {
-                HStack {
-                    arrow("chevron.left", enabled: true, action: onPrevious).accessibilityLabel("Previous week")
-                    Spacer()
-                    Text(range).font(.system(size: 15, weight: .semibold)).contentTransition(.numericText())
-                    Spacer()
-                    arrow("chevron.right", enabled: canGoForward, action: onNext).accessibilityLabel("Next week")
-                }
-
-                // Same columns as the lanes below, so each date sits right over its day.
-                HStack(spacing: 8) {
-                    Color.clear.frame(width: 18, height: 1)
-                    HStack(spacing: 4) {
-                    ForEach(Array(days.enumerated()), id: \.element) { index, day in
-                        let isToday = cal.isDate(day, inSameDayAs: today)
-                        let isSelected = cal.isDate(day, inSameDayAs: selected)
-                        let isFuture = cal.startOfDay(for: day) > today
-                        Button { onSelect(day) } label: {
-                            VStack(spacing: 5) {
-                                Text(day.formatted(.dateTime.weekday(.narrow)))
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(Palette.secondary)
-                                Text("\(cal.component(.day, from: day))")
-                                    .font(.system(size: 14, weight: isToday || isSelected ? .bold : .semibold, design: .rounded))
-                                    .foregroundStyle(isSelected ? Palette.onInk : isFuture ? Palette.secondary.opacity(0.6) : Palette.ink)
-                                    .frame(width: 32, height: 32)
-                                    .background(Circle().fill(isSelected ? Palette.ink : .clear))
-                                    .overlay(Circle().stroke(isToday && !isSelected ? Palette.ink : Palette.stroke,
-                                                             lineWidth: isToday && !isSelected ? 1.5 : 1))
+        HStack(spacing: 0) {
+            ForEach(Array(days.enumerated()), id: \.element) { index, day in
+                let isToday = cal.isDate(day, inSameDayAs: today)
+                let isSelected = cal.isDate(day, inSameDayAs: selected)
+                let isFuture = cal.startOfDay(for: day) > today
+                let m = marks[cal.startOfDay(for: day)]
+                Button { onSelect(day) } label: {
+                    VStack(spacing: 5) {
+                        Text(day.formatted(.dateTime.weekday(.narrow)))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Palette.secondary)
+                        Text("\(cal.component(.day, from: day))")
+                            .font(.system(size: 17, weight: .bold, design: .rounded))
+                            .foregroundStyle(isSelected ? Palette.onInk : isFuture ? Palette.secondary.opacity(0.6) : Palette.ink)
+                            .frame(width: 40, height: 40)
+                            .background(RoundedRectangle(cornerRadius: 13).fill(isSelected ? Palette.ink : .clear))
+                            .overlay(RoundedRectangle(cornerRadius: 13)
+                                .stroke(isToday && !isSelected ? Palette.ink : .clear, lineWidth: 1.5))
+                        HStack(spacing: 3) {
+                            ForEach(Pillar.allCases, id: \.self) { p in
+                                Circle().fill(dot(isFuture ? nil : p.mark(m), p.color)).frame(width: 5, height: 5)
                             }
-                            .frame(maxWidth: .infinity)
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(PressableStyle())
-                        .disabled(isFuture)
-                        .accessibilityIdentifier("day-\(index)")
-                        .accessibilityLabel(label(day, marks[cal.startOfDay(for: day)], isFuture: isFuture))
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
-                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
-
-                VStack(spacing: 9) {
-                    ForEach(Pillar.allCases, id: \.self) { p in lane(p, today: today) }
-                }
-
-                HStack(spacing: 14) {
-                    stat(symbol: "dumbbell.fill", color: Palette.steps, text: "Workouts \(tally.workoutMinutes) of \(workoutGoal) min")
-                    if let avg = tally.sleepAverage {
-                        stat(symbol: "moon.fill", color: Palette.sleep, text: "Sleep avg \(Coach.formatHours(avg))")
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.top, 2)
+                .buttonStyle(PressableStyle())
+                .disabled(isFuture)
+                .accessibilityIdentifier("day-\(index)")
+                .accessibilityLabel(label(day, m, isFuture: isFuture))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in
+            guard abs(v.translation.width) > abs(v.translation.height), abs(v.translation.width) > 50 else { return }
+            if v.translation.width > 0 { onMoveWeek(-1) } else if canGoForward { onMoveWeek(1) }
+        })
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Previous week") { onMoveWeek(-1) }
+        .accessibilityAction(named: "Next week") { if canGoForward { onMoveWeek(1) } }
     }
 
-    private var range: String {
-        guard let first = days.first, let last = days.last else { return "" }
-        let sameMonth = Calendar.vita.isDate(first, equalTo: last, toGranularity: .month)
-        return first.formatted(.dateTime.month(.abbreviated).day()) + " – "
-            + (sameMonth ? last.formatted(.dateTime.day()) : last.formatted(.dateTime.month(.abbreviated).day()))
-    }
-
-    private func lane(_ p: Pillar, today: Date) -> some View {
-        let cal = Calendar.vita
-        let t = p.tally(tally)
-        return HStack(spacing: 8) {
-            Image(systemName: p.symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(p.color)
-                .frame(width: 18)
-            HStack(spacing: 4) {
-                ForEach(days, id: \.self) { day in
-                    let future = cal.startOfDay(for: day) > today
-                    LaneSegment(mark: future ? nil : p.mark(marks[cal.startOfDay(for: day)]) ?? .noData, color: p.color,
-                                selected: cal.isDate(day, inSameDayAs: selected))
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(p.title): \(t.met) of \(t.of) days on goal")
-    }
-
-    private func arrow(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Palette.ink)
-                .frame(width: 30, height: 30)
-                .opacity(enabled ? 1 : 0.25)
-        }
-        .buttonStyle(PressableStyle())
-        .disabled(!enabled)
-    }
-
-    private func stat(symbol: String, color: Color, text: String) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).foregroundStyle(color)
-            Text(text).font(.system(size: 12.5, weight: .semibold))
+    private func dot(_ mark: Insights.Mark?, _ color: Color) -> Color {
+        switch mark {
+        case .met: color
+        case .missed: color.opacity(0.3)
+        case .pending: color.opacity(0.55)
+        case .noData, nil: Palette.track
         }
     }
 
     private func label(_ day: Date, _ m: Insights.DayMarks?, isFuture: Bool) -> String {
         let date = day.formatted(.dateTime.weekday(.wide).day())
         guard !isFuture, let m else { return date }
-        return "\(date). Sleep \(m.sleep.spoken), move \(m.move.spoken), food \(m.food.spoken)"
+        return "\(date). Sleep \(m.sleep.spoken), walking \(m.move.spoken), food \(m.food.spoken)"
     }
 }
 
-/// One day in a lane: bright when the goal was met, faint when missed, dashed while today is open.
-private struct LaneSegment: View {
-    var mark: Insights.Mark?
-    var color: Color
-    var selected: Bool
+/// "This week · 30 / 150 min · 6h 59m avg": the week in one line; the full story is in Stats.
+private struct WeekLine: View {
+    var title: String
+    var tally: Insights.WeekTally
+    var workoutGoal: Int
 
     var body: some View {
-        Group {
-            switch mark {
-            case .met: Capsule().fill(color)
-            case .missed: Capsule().fill(color.opacity(0.22))
-            case .pending: Capsule().strokeBorder(color, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2.5]))
-            case .noData: Capsule().fill(Palette.track)
-            case nil: Capsule().strokeBorder(Palette.stroke, lineWidth: 1)
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.secondary)
+            chip("dumbbell.fill", Palette.steps, "\(tally.workoutMinutes) / \(workoutGoal) min")
+                .accessibilityLabel("Workouts \(tally.workoutMinutes) of \(workoutGoal) minutes")
+            if let avg = tally.sleepAverage {
+                chip("moon.fill", Palette.sleep, "\(Coach.formatHours(avg)) avg")
+                    .accessibilityLabel("Sleep average \(Coach.formatHours(avg))")
             }
+            Spacer(minLength: 0)
         }
-        .frame(height: 10)
-        .frame(maxWidth: .infinity)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+
+    private func chip(_ symbol: String, _ color: Color, _ text: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).foregroundStyle(color)
+            Text(text).font(.system(size: 13, weight: .semibold))
+        }
+        .padding(.horizontal, 10).frame(height: 28)
+        .background(Capsule().fill(Palette.surface))
+        .overlay(Capsule().stroke(Palette.stroke, lineWidth: 1))
     }
 }
 
 // MARK: Day
 
-/// The picked day: its night, movement and food, with the same one-tap actions as the widgets.
-private struct DayCard: View {
+/// A card with a soft glow of its colour in the top corner.
+private struct GlowCard<Content: View>: View {
+    var color: Color
+    var padding: CGFloat = 16
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 26)
+                    .fill(Palette.surface)
+                    .overlay(RadialGradient(colors: [color.opacity(0.28), .clear], center: .topTrailing,
+                                            startRadius: 0, endRadius: 240))
+                    .clipShape(RoundedRectangle(cornerRadius: 26))
+            }
+            .overlay(RoundedRectangle(cornerRadius: 26).stroke(Palette.stroke, lineWidth: 1))
+    }
+}
+
+/// A rounded bar filled to `value` (0…1).
+private struct ProgressBar: View {
+    var value: Double
+    var color: Color
+    var height: CGFloat = 5
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Palette.track)
+                Capsule().fill(color).frame(width: max(value > 0 ? height : 0, geo.size.width * min(max(value, 0), 1)))
+            }
+        }
+        .frame(height: height)
+        .animation(.smooth, value: value)
+    }
+}
+
+/// The day's food: calorie ring, protein / carbs / fat against the plan, and the two ways to log.
+private struct FoodCard: View {
     @Environment(AppState.self) private var state
     var day: Date
     var onVoice: () -> Void
     var onDishes: () -> Void
-    var onWorkout: () -> Void
-
-    private var isToday: Bool { Calendar.current.isDateInToday(day) }
 
     var body: some View {
-        Card(padding: 14) {
-            VStack(alignment: .leading, spacing: 12) {
-                sleep
-                Divider().overlay(Palette.stroke)
-                move
-                Divider().overlay(Palette.stroke)
-                food
+        let meals = state.meals(on: day)
+        let plan = state.plan
+        let kcal = meals.reduce(0) { $0 + $1.calories }
+        GlowCard(color: Palette.food) {
+            VStack(spacing: 14) {
+                HStack(spacing: 16) {
+                    ZStack {
+                        Circle().stroke(Palette.track, lineWidth: 10)
+                        Circle()
+                            .trim(from: 0, to: min(Double(kcal) / Double(max(plan.calories, 1)), 1))
+                            .stroke(Palette.food, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        VStack(spacing: 1) {
+                            Text(kcal.formatted())
+                                .font(.system(size: 23, weight: .heavy, design: .rounded))
+                                .contentTransition(.numericText())
+                            Text("of \(plan.calories.formatted()) kcal")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Palette.secondary)
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 12)
+                    }
+                    .frame(width: 106, height: 106)
+                    .animation(.smooth, value: kcal)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(kcal) of \(plan.calories) calories, \(meals.count) meal\(meals.count == 1 ? "" : "s")")
+
+                    VStack(spacing: 7) {
+                        macro("Protein", meals.reduce(0) { $0 + $1.protein }, plan.protein, Palette.protein)
+                        macro("Carbs", meals.reduce(0) { $0 + $1.carbs }, plan.carbs, Palette.carbs)
+                        macro("Fat", meals.reduce(0) { $0 + $1.fat }, plan.fat, Palette.fat)
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    Button(action: onVoice) {
+                        // Dictation is an AI feature; without it the sheet opens for typing.
+                        Label(state.aiUnlocked ? "Dictate what you ate" : "Log what you ate",
+                              systemImage: state.aiUnlocked ? "mic.fill" : "square.and.pencil")
+                            .font(.system(size: 16, weight: .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 46)
+                            .foregroundStyle(.white)
+                            .background(Capsule().fill(Palette.food))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityIdentifier("log-food")
+                    Button(action: onDishes) {
+                        Image(systemName: "bookmark.fill")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Palette.food)
+                            .frame(width: 46, height: 46)
+                            .background(Circle().fill(Palette.food.opacity(0.16)))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel("My dishes")
+                }
             }
         }
     }
 
-    private var sleep: some View {
-        let known = state.sleepHours(for: day)
-        let source: String = switch state.sleepSource(for: day) {
-        case .saved: "adjusted by you"
-        case .measured: "Apple Health"
-        case .assumed: "your usual night"
+    private func macro(_ name: String, _ value: Int, _ goal: Int, _ color: Color) -> some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text(name).foregroundStyle(Palette.secondary)
+                Spacer(minLength: 4)
+                Text("\(value) / \(goal) g").fontWeight(.semibold).monospacedDigit()
+            }
+            .font(.system(size: 12.5))
+            .lineLimit(1)
+            ProgressBar(value: Double(value) / Double(max(goal, 1)), color: color)
         }
-        return row(.sleep, value: Coach.formatHours(known > 0 ? known : state.usualSleepHours),
-                   detail: (isToday ? "Last night · " : "Night before · ") + source) {
-            pill("−30 min", color: Palette.sleep) { state.adjustSleep(on: day, by: -30) }
-            pill("+30 min", color: Palette.sleep) { state.adjustSleep(on: day, by: 30) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name) \(value) of \(goal) grams")
+    }
+}
+
+/// Shared layout of the sleep and walking tiles: label, big value, detail, a bar to the goal and two buttons.
+private struct PillarTile<Actions: View>: View {
+    var color: Color
+    var symbol: String
+    var label: String
+    var value: String
+    var detail: String
+    var progress: Double
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        GlowCard(color: color, padding: 13) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 5) {
+                    Image(systemName: symbol).foregroundStyle(color)
+                    Text(label).foregroundStyle(Palette.secondary)
+                }
+                .font(.system(size: 12.5, weight: .semibold))
+                Text(value)
+                    .font(.system(size: 25, weight: .heavy, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .contentTransition(.numericText())
+                    .padding(.top, 4)
+                Text(detail)
+                    .font(.system(size: 12)).foregroundStyle(Palette.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                ProgressBar(value: progress, color: color).padding(.top, 9)
+                HStack(spacing: 6) { actions }.padding(.top, 10)
+            }
+            .animation(.smooth, value: value)
         }
     }
+}
 
-    private var move: some View {
+/// A half-width tile button: tinted, or filled when done.
+private func tileButton(_ text: String, color: Color, filled: Bool = false, check: Bool = false,
+                        action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+        HStack(spacing: 3) {
+            if check { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)) }
+            Text(text)
+        }
+        .font(.system(size: 14, weight: .bold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity)
+        .frame(height: 36)
+        .foregroundStyle(filled ? .white : color)
+        .background(Capsule().fill(filled ? color : color.opacity(0.16)))
+    }
+    .buttonStyle(PressableStyle())
+}
+
+private struct SleepTile: View {
+    @Environment(AppState.self) private var state
+    var day: Date
+
+    var body: some View {
+        let known = state.sleepHours(for: day)
+        let hours = known > 0 ? known : state.usualSleepHours
+        let source: String = switch state.sleepSource(for: day) {
+        case .saved: "adjusted"
+        case .measured: "Apple Health"
+        case .assumed: "your usual"
+        }
+        PillarTile(color: Palette.sleep, symbol: "moon.fill",
+                   label: Calendar.current.isDateInToday(day) ? "Last night" : "Night before",
+                   value: Coach.formatHours(hours),
+                   detail: "of \(Coach.formatHours(state.plan.sleepHours)) · \(source)",
+                   progress: hours / max(state.plan.sleepHours, 1)) {
+            tileButton("−30", color: Palette.sleep) { state.adjustSleep(on: day, by: -30) }
+                .accessibilityLabel("30 minutes less sleep")
+            tileButton("+30", color: Palette.sleep) { state.adjustSleep(on: day, by: 30) }
+                .accessibilityLabel("30 minutes more sleep")
+        }
+    }
+}
+
+private struct MoveTile: View {
+    @Environment(AppState.self) private var state
+    var day: Date
+    var onWorkout: () -> Void
+
+    var body: some View {
         let presets = Array(state.activityPresets.prefix(2))
         let walked = Int(state.walkHistory.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value ?? 0)
         let minutes = state.workoutMinutes(on: day)
-        return row(.move, value: formatMeters(walked),
-                   detail: "of \(formatMeters(state.plan.walkMeters))" + (minutes > 0 ? " · \(minutes) min" : "")) {
+        PillarTile(color: Palette.steps, symbol: "figure.walk", label: "Walked",
+                   value: formatMeters(walked),
+                   detail: "of \(formatMeters(state.plan.walkMeters))" + (minutes > 0 ? " · \(minutes) min" : ""),
+                   progress: Double(walked) / Double(max(state.plan.walkMeters, 1))) {
             if presets.isEmpty {
-                pill("Log workout", color: Palette.steps, action: onWorkout)
+                tileButton("Log workout", color: Palette.steps, action: onWorkout)
             } else {
                 ForEach(presets) { preset in
                     let done = state.presetDone(preset, on: day)
-                    Button { state.togglePreset(preset, on: day) } label: {
-                        HStack(spacing: 4) {
-                            if done { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)) }
-                            Text(preset.shortTitle)
-                        }
-                        .font(.system(size: 14, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .padding(.horizontal, 10)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 36)
-                        .foregroundStyle(done ? .white : Palette.steps)
-                        .background(Capsule().fill(done ? Palette.steps : Palette.steps.opacity(0.12)))
+                    tileButton(preset.shortTitle, color: Palette.steps, filled: done, check: done) {
+                        state.togglePreset(preset, on: day)
                     }
-                    .buttonStyle(PressableStyle())
                     .accessibilityLabel(preset.title)
                     .accessibilityValue(done ? "Done" : "Not done")
                 }
             }
         }
     }
+}
 
-    private var food: some View {
-        let meals = state.meals(on: day)
-        let kcal = meals.reduce(0) { $0 + $1.calories }
-        return row(.food, value: "\(kcal.formatted()) kcal",
-                   detail: "of \(state.plan.calories.formatted())" + (meals.isEmpty ? "" : " · \(meals.count) meal\(meals.count == 1 ? "" : "s")")) {
-            Button(action: onVoice) {
-                // Dictation is an AI feature; without it the sheet opens for typing.
-                Label(state.aiUnlocked ? "Dictate" : "Log food", systemImage: state.aiUnlocked ? "mic.fill" : "square.and.pencil")
-                    .font(.system(size: 14, weight: .semibold))
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 36)
-                    .foregroundStyle(.white)
-                    .background(Capsule().fill(Palette.food))
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(state.aiUnlocked ? "Dictate what you ate" : "Log what you ate")
-            pill("My dishes", color: Palette.food, action: onDishes)
-        }
-    }
+/// What to do next (today): mostly the next meal, or sleep or a walk when food is on track. Tapping it does it.
+private struct NextUpCard: View {
+    var suggestion: Suggestion
+    var onAct: (Suggestion) -> Void
 
-    /// The value and its detail, with the actions full width underneath.
-    private func row<Trailing: View>(_ p: Pillar, value: String, detail: String,
-                                     @ViewBuilder trailing: () -> Trailing) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: p.symbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(p.color)
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(p.color.opacity(0.12)))
+    private var actionable: Bool { [.meal, .walk, .workout].contains(suggestion.kind) }
+
+    var body: some View {
+        Button { if actionable { onAct(suggestion) } } label: {
+            HStack(spacing: 12) {
+                Image(systemName: suggestion.symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(suggestion.color)
+                    .frame(width: 42, height: 42)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(suggestion.color.opacity(0.15)))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(value).font(.system(size: 17, weight: .bold, design: .rounded))
+                    Text("Next up · \(suggestion.title)")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Palette.secondary)
                         .lineLimit(1)
+                    Text(suggestion.detail)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.85)
-                        .contentTransition(.numericText())
-                    Text(detail).font(.system(size: 12.5)).foregroundStyle(Palette.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
+                if actionable {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.secondary)
+                }
             }
-            HStack(spacing: 8) { trailing() }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 22).fill(Palette.surface))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Palette.stroke, lineWidth: 1))
         }
-        .animation(.smooth, value: value)
+        .buttonStyle(PressableStyle())
+        .disabled(!actionable)
+        .accessibilityIdentifier("next-up")
     }
+}
 
-    private func pill(_ text: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(text)
-                .font(.system(size: 14, weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .frame(height: 36)
-                .foregroundStyle(color)
-                .background(Capsule().fill(color.opacity(0.12)))
+/// Another day: what was eaten (the last few meals), instead of "Next up".
+private struct DayMealsCard: View {
+    @Environment(AppState.self) private var state
+    var day: Date
+    var onShowAll: () -> Void
+
+    var body: some View {
+        let meals = state.meals(on: day).sorted { $0.date < $1.date }
+        Button(action: onShowAll) {
+            VStack(spacing: 0) {
+                if meals.isEmpty {
+                    Text("No meals logged that day")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Palette.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 10)
+                } else {
+                    ForEach(Array(meals.prefix(3).enumerated()), id: \.element.id) { i, meal in
+                        if i > 0 { Divider().overlay(Palette.stroke) }
+                        HStack {
+                            Text(meal.type.title).fontWeight(.semibold)
+                            Text("· \(meal.title)").foregroundStyle(Palette.secondary).lineLimit(1)
+                            Spacer(minLength: 6)
+                            Text(meal.calories.formatted()).fontWeight(.semibold).monospacedDigit()
+                        }
+                        .font(.system(size: 15))
+                        .padding(.vertical, 9)
+                    }
+                    if meals.count > 3 {
+                        Text("+\(meals.count - 3) more")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Palette.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, 6)
+                    }
+                }
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 16).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 22).fill(Palette.surface))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Palette.stroke, lineWidth: 1))
         }
         .buttonStyle(PressableStyle())
     }

@@ -333,13 +333,18 @@ final class AppState {
         return todayScore.total - Int((past.reduce(0, +) / Double(past.count)).rounded())
     }
 
-    var suggestions: [Suggestion] {
-        Coach.suggestions(.init(profile: effectiveProfile, plan: plan, focusSleep: focusSleep,
-                                caloriesToday: caloriesToday, proteinToday: proteinToday,
-                                loggedTypes: doneMealsToday,
-                                walkMeters: walkMetersToday, lastNightSleep: lastNightSleep,
-                                daysWithoutWorkout: daysWithoutWorkout, workedOutToday: workoutMinutes(on: .now) > 0))
+    private var coachContext: Coach.Context {
+        .init(profile: effectiveProfile, plan: plan, focusSleep: focusSleep,
+              caloriesToday: caloriesToday, proteinToday: proteinToday,
+              loggedTypes: doneMealsToday,
+              walkMeters: walkMetersToday, lastNightSleep: lastNightSleep,
+              daysWithoutWorkout: daysWithoutWorkout, workedOutToday: workoutMinutes(on: .now) > 0)
     }
+
+    var suggestions: [Suggestion] { Coach.suggestions(coachContext) }
+
+    /// Home's "Next up" card.
+    var nextUp: Suggestion { Coach.nextUp(coachContext) }
 
     func caloriesHistory(days: Int) -> [DayStat] {
         let cal = Calendar.current

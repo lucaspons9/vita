@@ -8,6 +8,8 @@ struct Suggestion: Identifiable, Equatable {
     var color: Color
     var title: String
     var detail: String
+    /// The meal to log when acting on a meal suggestion.
+    var meal: MealType? = nil
 }
 
 /// Turns the current state into a short, prioritised list of things to do.
@@ -42,6 +44,18 @@ enum Coach {
             out.insert(out.remove(at: i), at: 0)
         }
         return out
+    }
+
+    /// The one thing for Home's "Next up": mostly food. Sleep comes first in a busy week; a meal that's due (within
+    /// two hours) next; when food is on track, more sleep, a workout or a walk; then any meal; else "on track".
+    static func nextUp(_ c: Context) -> Suggestion {
+        let all = suggestions(c)
+        if c.focusSleep, let sleep = all.first(where: { $0.kind == .sleep }) { return sleep }
+        let meal = all.first { $0.kind == .meal }
+        if let meal, let next = nextMeal(after: c.now, profile: c.profile, logged: c.loggedTypes),
+           next.1 - c.now.minutesSinceMidnight <= 120 { return meal }
+        if let other = all.first(where: { [.sleep, .workout, .walk].contains($0.kind) }) { return other }
+        return meal ?? all[0]
     }
 
     // MARK: Meals
@@ -86,7 +100,8 @@ enum Coach {
             guard left > 250, c.now.minutesSinceMidnight < c.profile.bedMinutes - 120 else { return nil }
             return Suggestion(kind: .meal, symbol: MealType.snack.symbol, color: Palette.food,
                               title: "\(left) kcal left today",
-                              detail: "A light snack works: \(idea(for: .snack, goal: c.profile.goal, focusSleep: c.focusSleep, day: day(c.now)).lowercased()).")
+                              detail: "A light snack works: \(idea(for: .snack, goal: c.profile.goal, focusSleep: c.focusSleep, day: day(c.now)).lowercased()).",
+                              meal: .snack)
         }
         let (type, minutes) = next
         let delta = minutes - c.now.minutesSinceMidnight
@@ -98,7 +113,7 @@ enum Coach {
         let target = min(targetCalories(for: type, plan: c.plan), max(remaining, 200))
         let idea = idea(for: type, goal: c.profile.goal, focusSleep: c.focusSleep, day: day(c.now))
         return Suggestion(kind: .meal, symbol: type.symbol, color: Palette.food,
-                          title: when, detail: "~\(target) kcal · \(idea)")
+                          title: when, detail: "~\(target) kcal · \(idea)", meal: type)
     }
 
     // MARK: Sleep
