@@ -1,47 +1,52 @@
 Device: iPhone 17 Pro
 Xcode 26.6
 Build version 17F113
-Result: ** TEST SUCCEEDED **
+Result: ** TEST FAILED **
 
+/Users/runner/work/vita/vita/Vita/Services/Coach.swift:155:22: error: the compiler is unable to type-check this expression in reasonable time; try breaking up the expression into distinct sub-expressions
+Testing failed:
+	Testing cancelled because the build failed.
+** TEST FAILED **
+The following build commands failed:
 
 --- last lines ---
-    t =     7.27s Added attachment named 'widgets'
-    t =     7.28s Swipe up Target Application 'com.lucaspons.vita'
-    t =     7.28s     Wait for com.lucaspons.vita to idle
-    t =     7.28s     Find the Target Application 'com.lucaspons.vita'
-    t =     7.42s     Check for interrupting elements affecting "Vita" Application
-    t =     7.51s     Synthesize event
-    t =     7.96s     Wait for com.lucaspons.vita to idle
-    t =    11.33s Added attachment named 'widgets-2'
-    t =    11.34s Swipe up Target Application 'com.lucaspons.vita'
-    t =    11.34s     Wait for com.lucaspons.vita to idle
-    t =    11.34s     Find the Target Application 'com.lucaspons.vita'
-    t =    11.43s     Check for interrupting elements affecting "Vita" Application
-    t =    11.52s     Synthesize event
-    t =    11.95s     Wait for com.lucaspons.vita to idle
-    t =    13.91s Added attachment named 'widgets-3'
-    t =    13.91s Swipe up Target Application 'com.lucaspons.vita'
-    t =    13.91s     Wait for com.lucaspons.vita to idle
-    t =    13.95s     Find the Target Application 'com.lucaspons.vita'
-    t =    14.02s     Check for interrupting elements affecting "Vita" Application
-    t =    14.09s     Synthesize event
-    t =    14.52s     Wait for com.lucaspons.vita to idle
-    t =    16.21s Added attachment named 'widgets-4'
-    t =    16.21s Tear Down
-Test Case '-[VitaUITests.ScreenshotTests testWidgets]' passed (16.449 seconds).
-Test Suite 'ScreenshotTests' passed at 2026-12-16 15:03:28.622.
-	 Executed 8 tests, with 0 failures (0 unexpected) in 363.801 (363.813) seconds
-Test Suite 'VitaUITests.xctest' passed at 2026-12-16 15:03:28.623.
-	 Executed 8 tests, with 0 failures (0 unexpected) in 363.801 (363.814) seconds
-Test Suite 'All tests' passed at 2026-12-16 15:03:28.623.
-	 Executed 8 tests, with 0 failures (0 unexpected) in 363.801 (363.817) seconds
-2026-12-16 15:03:29.888 xcodebuild[4049:17525] [MT] IDETestOperationsObserverDebug: 413.267 elapsed -- Testing started completed.
-2026-12-16 15:03:29.888 xcodebuild[4049:17525] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
-2026-12-16 15:03:29.888 xcodebuild[4049:17525] [MT] IDETestOperationsObserverDebug: 413.267 sec, +413.267 sec -- end
+SwiftCompile normal arm64 /Users/runner/work/vita/vita/Shared/WidgetIntents.swift (in target 'Vita' from project 'Vita')
+    cd /Users/runner/work/vita/vita
+    
+
+SwiftCompile normal arm64 /Users/runner/work/vita/vita/Shared/WidgetSnapshot.swift (in target 'Vita' from project 'Vita')
+    cd /Users/runner/work/vita/vita
+    
+
+SwiftCompile normal arm64 /Users/runner/work/vita/vita/Shared/WidgetViews.swift (in target 'Vita' from project 'Vita')
+    cd /Users/runner/work/vita/vita
+    
+
+SwiftCompile normal arm64 /Users/runner/work/vita/vita/Shared/Workout.swift (in target 'Vita' from project 'Vita')
+    cd /Users/runner/work/vita/vita
+    
+
+SwiftCompile normal arm64 /Users/runner/work/vita/vita/Vita/Views/Today/WorkoutLogSheet.swift (in target 'Vita' from project 'Vita')
+    cd /Users/runner/work/vita/vita
+    
+
+SwiftCompile normal arm64 /Users/runner/Library/Developer/Xcode/DerivedData/Vita-ahvsjajkmswxyuavnkantcmmgpwe/Build/Intermediates.noindex/Vita.build/Debug-iphonesimulator/Vita.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Vita' from project 'Vita')
+    cd /Users/runner/work/vita/vita
+    
+
 
 Test session results, code coverage, and logs:
-	/Users/runner/Library/Developer/Xcode/DerivedData/Vita-ahvsjajkmswxyuavnkantcmmgpwe/Logs/Test/Test-Vita-2026.12.16_14-52-47-+0000.xcresult
+	/Users/runner/Library/Developer/Xcode/DerivedData/Vita-ahvsjajkmswxyuavnkantcmmgpwe/Logs/Test/Test-Vita-2026.12.16_17-23-53-+0000.xcresult
 
-** TEST SUCCEEDED **
+Testing failed:
+	The compiler is unable to type-check this expression in reasonable time; try breaking up the expression into distinct sub-expressions
+	Testing cancelled because the build failed.
 
-Testing started
+** TEST FAILED **
+
+
+The following build commands failed:
+	SwiftCompile normal arm64 Compiling\ AIConsent.swift,\ AddMenuButton.swift,\ AppDelegate.swift,\ AppState.swift,\ AudioRecorder.swift,\ AvoidFoodsSheet.swift,\ Coach.swift,\ Components.swift,\ DayDetailView.swift,\ DayPicker.swift,\ Dish.swift,\ DishesStep.swift,\ DishesView.swift,\ Distance.swift,\ FoodAnalyzer.swift,\ HealthManager.swift,\ Insights.swift /Users/runner/work/vita/vita/Vita/Views/Components/AIConsent.swift /Users/runner/work/vita/vita/Vita/Views/Components/AddMenuButton.swift /Users/runner/work/vita/vita/Vita/App/AppDelegate.swift /Users/runner/work/vita/vita/Vita/App/AppState.swift /Users/runner/work/vita/vita/Vita/Services/AudioRecorder.swift /Users/runner/work/vita/vita/Vita/Views/Food/AvoidFoodsSheet.swift /Users/runner/work/vita/vita/Vita/Services/Coach.swift /Users/runner/work/vita/vita/Vita/Views/Components/Components.swift /Users/runner/work/vita/vita/Vita/Views/Day/DayDetailView.swift /Users/runner/work/vita/vita/Vita/Views/Components/DayPicker.swift /Users/runner/work/vita/vita/Shared/Dish.swift /Users/runner/work/vita/vita/Vita/Views/Onboarding/DishesStep.swift /Users/runner/work/vita/vita/Vita/Views/Food/DishesView.swift /Users/runner/work/vita/vita/Shared/Distance.swift /Users/runner/work/vita/vita/Vita/Services/FoodAnalyzer.swift /Users/runner/work/vita/vita/Vita/Services/HealthManager.swift /Users/runner/work/vita/vita/Vita/Services/Insights.swift (in target 'Vita' from project 'Vita')
+	SwiftCompile normal arm64 /Users/runner/work/vita/vita/Vita/Services/Coach.swift (in target 'Vita' from project 'Vita')
+	Testing project Vita with scheme Vita
+(3 failures)
