@@ -3,7 +3,8 @@
 A minimalist, proactive health companion for iOS: tell it what you ate by voice, it reads your walking distance and sleep from Apple Health, and it tells you what to do next (what to eat before each meal, when to move, when to go to bed). A "busy period" mode shifts the focus to sleep.
 
 ## Features
-- One-question-per-screen onboarding (sex, age, height, weight, goal, pace, workouts, daily schedule, focus) → personal plan (kcal + macros, daily km walked, sleep window)
+- One-question-per-screen onboarding (sex, age, height, weight, goal, pace, workouts, daily schedule, focus, "What do you usually eat?") → personal plan (kcal + macros, daily km walked, sleep window)
+- **"What do you usually eat?"** (onboarding, free, voice only, skippable): say the dishes you eat often; the server transcribes it and returns at most 20 dish cards (alternatives become one card each: "chicken with rice or salad" → two), each for the meal you said or, when you didn't, lunch and dinner. Kept cards go to My dishes (a dish can be for two meals). The server allows 5 onboardings per iPhone, 3 recordings each, and a global daily ceiling (`ONBOARDING_RUNS`, `ONBOARDING_RECORDINGS`, `ONBOARDING_GLOBAL_DAILY`; table `onboarding_dish_runs`).
 - **Today** (one screen, no scrolling on a regular iPhone): date and "Today" with Busy week and the day's full list; a week strip to pick a day, three dots under each (sleep, walking, food: bright when met, faint when missed); "This week" workout minutes and sleep average; the food card (calorie ring, protein / carbs / fat, "Dictate what you ate", which logs to the day shown, today or a past one, and My dishes); sleep (−30 / +30) and walking (your two usual activities) tiles; and "Next up" as plain text above the tab bar: mostly the next meal with a one-tap "Dictate lunch", or more sleep, a workout or a walk when food is on track (on past days, a one-line summary of that day)
 - **Voice food logging** with **AI features** (subscription, or your own OpenAI API key) (tap the mic, say everything you ate in English or Spanish, tap stop: the audio is transcribed and split by OpenAI into one card per meal with calories, protein, carbs, fat, the meal and the day, e.g. "ayer cené…" lands on yesterday; no transcript is shown). Without AI features, meals can be typed and are matched against a built-in food list.
 - **Vita Score**: one 0–100 number for the day from sleep, activity and food (sleep counts double in a busy period), with a trend vs your week
@@ -37,5 +38,6 @@ Server: `supabase start && supabase functions serve analyze-meal --env-file supa
 ### Launch arguments
 - `-demo` — seeds 30 days of sample meals, walking and sleep (useful in the Simulator, which has no Health data)
 - `-reset` — wipes stored data and shows onboarding again
+- `-onboardingStep dishes` — starts onboarding on that step (with `-voiceDemo`, sample dishes instead of the mic and the server)
 - `-appearance dark` / `light` — forces an appearance for this launch without changing the saved setting (screenshots)
 - `-nudgeTest` — sends a meal and a walking reminder within ~10 s to check notification actions

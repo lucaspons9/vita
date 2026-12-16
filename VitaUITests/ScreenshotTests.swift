@@ -34,6 +34,26 @@ final class ScreenshotTests: XCTestCase {
         (inBar.exists ? inBar : app.buttons[label].firstMatch).tap()
     }
 
+    /// Onboarding "What do you usually eat?": ask, loading, and the dish cards (`-voiceDemo`: sample dishes).
+    func testOnboardingDishes() { onboardingDishes(dark: false) }
+    func testDarkOnboardingDishes() { onboardingDishes(dark: true) }
+
+    private func onboardingDishes(dark: Bool) {
+        app = XCUIApplication()
+        app.launchArguments = ["-reset", "-onboardingStep", "dishes", "-voiceDemo"] + (dark ? ["-appearance", "dark"] : [])
+        app.launch()
+        let prefix = dark ? "dark-" : ""
+        let start = app.buttons["Start talking"].firstMatch
+        guard start.waitForExistence(timeout: 10) else { shot(prefix + "dishes-missing"); return }
+        shot(prefix + "onboarding-dishes")
+        start.tap()
+        sleep(1)
+        shot(prefix + "onboarding-dishes-loading")
+        let add = app.buttons["Add 9 to My dishes"].firstMatch
+        guard add.waitForExistence(timeout: 10) else { shot(prefix + "dishes-no-results"); return }
+        shot(prefix + "onboarding-dishes-results")
+    }
+
     func testOnboarding() {
         app = XCUIApplication()
         app.launchArguments = ["-reset"]

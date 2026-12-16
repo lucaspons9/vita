@@ -2,6 +2,8 @@
 // Voice: the app uploads the recorded audio (base64 m4a); it's transcribed with OpenAI and never stored.
 // (verified StoreKit 2 transaction), with a daily fair-use cap; everyone else gets 402 pro_required.
 // Estimating one saved dish ("purpose": "dish", a short name) is free for everyone, FREE_DISH_DAILY a day.
+// Onboarding "What do you usually eat?" ("purpose": "dishes", a recording) is free too: up to ONBOARDING_RUNS
+// onboardings per device, ONBOARDING_RECORDINGS recordings each, and at most MAX_DISHES dishes back.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Environment, SignedDataVerifier } from "npm:@apple/app-store-server-library@1.6.0";
 import { Buffer } from "node:buffer";
@@ -11,6 +13,13 @@ const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const PRO_DAILY_LOGS = Number(env("PRO_DAILY_LOGS", "60"));
 const FREE_DISH_DAILY = Number(env("FREE_DISH_DAILY", "30"));
 const DISH_MAX_CHARS = 60;
+const ONBOARDING_RUNS = Number(env("ONBOARDING_RUNS", "5"));
+const ONBOARDING_RECORDINGS = Number(env("ONBOARDING_RECORDINGS", "3"));
+/** All devices together, per day: a ceiling on what free onboarding dictation can cost. */
+const ONBOARDING_GLOBAL_DAILY = Number(env("ONBOARDING_GLOBAL_DAILY", "2000"));
+const MAX_DISHES = 20;
+/** About 2 minutes of the app's speech-quality audio. */
+const DISHES_AUDIO_MAX_B64 = 1_000_000;
 const PRO_PRODUCT_ID = env("PRO_PRODUCT_ID", "com.lucaspons.vita.pro.monthly");
 const BUNDLE_ID = env("APP_BUNDLE_ID", "com.lucaspons.vita");
 const APP_APPLE_ID = env("APP_APPLE_ID");
@@ -155,18 +164,107 @@ async function analyze(text: string, today: string): Promise<Record<string, unkn
     }));
 }
 
+const DISHES_PROMPT = [
+  "You help set up a calorie and macro tracker. The user lists the dishes they usually eat, in Spanish or English",
+  "(sometimes mixed). The text is a voice transcript: ignore filler words and keep self-corrections.",
+  `Return the distinct dishes, at most ${MAX_DISHES} in total, the ones they mention most clearly first.`,
+  "- A dish with alternatives becomes one dish per combination: \"chicken with rice or salad\" is",
+  "  \"Chicken with rice\" and \"Chicken with salad\"; \"eggs or yogurt with fruit\" is \"Eggs with fruit\" and",
+  "  \"Yogurt with fruit\". Never return more than the limit, combinations included.",
+  "- name: short, in the user's words and language, capitalised like a title (max 40 characters).",
+  '- meals: when they eat it, any of "breakfast", "lunch", "dinner", "snack". Spanish: desayuno = breakfast,',
+  "  comida/almuerzo = lunch, cena = dinner, merienda = snack. Use only what they said. If they didn't say and it's a",
+  '  main dish, return ["lunch", "dinner"]; if it is clearly breakfast food or a snack, return that one.',
+  "- calories (kcal), protein, carbs, fat (grams) for one typical adult portion (Spanish portions for Spanish dishes),",
+  "  counting cooking oil and sauces the dish usually has.",
+  "- health_score: integer 1-10.",
+  "Skip drinks with no calories and anything that isn't food. If there is no food at all, return an empty list.",
+].join("\n");
+
+const DISHES_SCHEMA = {
+  name: "dishes",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["dishes"],
+    properties: {
+      dishes: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "meals", "calories", "protein", "carbs", "fat", "health_score"],
+          properties: {
+            name: { type: "string" },
+            meals: { type: "array", items: { type: "string", enum: MEAL_TYPES } },
+            calories: { type: "number" },
+            protein: { type: "number" },
+            carbs: { type: "number" },
+            fat: { type: "number" },
+            health_score: { type: "integer" },
+          },
+        },
+      },
+    },
+  },
+};
+
+/** The dishes someone usually eats, from what they said: at most MAX_DISHES, combinations counted. */
+async function analyzeDishes(text: string): Promise<Record<string, unknown>[]> {
+  const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL,
+      response_format: { type: "json_schema", json_schema: DISHES_SCHEMA },
+      temperature: 0.2,
+      max_tokens: 2500,
+      messages: [{ role: "system", content: DISHES_PROMPT }, { role: "user", content: text }],
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`openai ${res.status}`);
+  const parsed = JSON.parse((await res.json()).choices?.[0]?.message?.content);
+  if (!Array.isArray(parsed?.dishes)) throw new Error("bad ai payload");
+  const seen = new Set<string>();
+  const num = (v: unknown) => Math.max(0, Math.round(Number(v) || 0));
+  return parsed.dishes
+    .filter((d: any) => typeof d?.name === "string" && d.name.trim())
+    .map((d: any) => {
+      const meals = [...new Set((Array.isArray(d.meals) ? d.meals : []).filter((m: string) => MEAL_TYPES.includes(m)))];
+      return {
+        name: d.name.trim().slice(0, 40),
+        meals: meals.length ? meals : ["lunch", "dinner"],
+        calories: num(d.calories),
+        protein: num(d.protein),
+        carbs: num(d.carbs),
+        fat: num(d.fat),
+        health_score: Math.min(10, Math.max(1, num(d.health_score) || 7)),
+      };
+    })
+    .filter((d: any) => {
+      const key = d.name.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, MAX_DISHES);
+}
+
+const MEALS_HINT = "Someone lists what they ate, in Spanish or English: dishes, quantities, desayuno, comida, cena, " +
+  "merienda, breakfast, lunch, dinner, ayer, yesterday.";
+const DISHES_HINT = "Someone lists the dishes they usually eat, in Spanish or English: desayuno, comida, cena, " +
+  "breakfast, lunch, dinner, con, with, o, or.";
+
 /** Speech to text with OpenAI; the audio is not kept. Spanish and English are detected automatically. */
-async function transcribe(audioB64: string): Promise<string> {
+async function transcribe(audioB64: string, hint = MEALS_HINT): Promise<string> {
   const bytes = Uint8Array.from(atob(audioB64), (c) => c.charCodeAt(0));
   const form = new FormData();
   form.append("file", new Blob([bytes], { type: "audio/mp4" }), "meal.m4a");
   form.append("model", TRANSCRIBE_MODEL);
   form.append("response_format", "json");
-  form.append(
-    "prompt",
-    "Someone lists what they ate, in Spanish or English: dishes, quantities, desayuno, comida, cena, merienda, " +
-      "breakfast, lunch, dinner, ayer, yesterday.",
-  );
+  form.append("prompt", hint);
   const res = await fetch(`${OPENAI_BASE_URL}/audio/transcriptions`, {
     method: "POST",
     headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}` },
@@ -192,6 +290,7 @@ Deno.serve(async (req) => {
     audio?: string;
     today?: string;
     transaction?: string;
+    session_id?: string;
   };
   try {
     body = await req.json();
@@ -204,6 +303,8 @@ Deno.serve(async (req) => {
 
   // free_remaining: 0 keeps older app versions (which had a free allowance) showing the paywall.
   if (body.action === "status") return json({ pro, free_remaining: 0 });
+
+  if (body.purpose === "dishes") return onboardingDishes(device, body.session_id ?? "", body.audio);
 
   const dish = body.purpose === "dish";
   // AI meal logging is a Vita Pro feature: no verified subscription, no OpenAI call. Dish estimates are free.
@@ -243,3 +344,37 @@ Deno.serve(async (req) => {
     return json({ error: "ai_unavailable" }, 502);
   }
 });
+
+/** Onboarding: a recording of the dishes you usually eat → up to MAX_DISHES dishes for My dishes. Free, capped. */
+async function onboardingDishes(device: string, session: string, audio: unknown): Promise<Response> {
+  if (!UUID.test(session)) return json({ error: "bad_session" }, 400);
+  if (typeof audio !== "string" || !audio) return json({ error: "bad_audio" }, 400);
+  if (audio.length > DISHES_AUDIO_MAX_B64) return json({ error: "audio_too_long" }, 413);
+
+  const { data: left, error } = await db.rpc("consume_onboarding_dishes", {
+    p_device: device,
+    p_session: session,
+    p_max_runs: ONBOARDING_RUNS,
+    p_max_recordings: ONBOARDING_RECORDINGS,
+    p_global_daily: ONBOARDING_GLOBAL_DAILY,
+  });
+  if (error) return json({ error: "server" }, 500);
+  if (left === -1) return json({ error: "onboarding_limit" }, 429);
+  if (left === -2) return json({ error: "recording_limit" }, 429);
+  if (left < 0) return json({ error: "busy" }, 503);
+
+  const refund = () => db.rpc("refund_onboarding_dishes", { p_device: device, p_session: session });
+  try {
+    const said = await transcribe(audio, DISHES_HINT);
+    const dishes = said ? await analyzeDishes(said) : [];
+    if (dishes.length === 0) {
+      await refund();
+      return json({ error: "no_food", transcript: said }, 422);
+    }
+    return json({ dishes, transcript: said, recordings_left: left });
+  } catch (e) {
+    console.error(e);
+    await refund();
+    return json({ error: "ai_unavailable" }, 502);
+  }
+}

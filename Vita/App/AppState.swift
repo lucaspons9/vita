@@ -692,6 +692,35 @@ final class AppState {
         ])
     }
 
+    /// This onboarding run, for the free dish dictation's per-run recording cap on the server.
+    let onboardingRun = UUID()
+
+    /// Onboarding, "What do you usually eat?": the recording → dishes (sample dishes with `-voiceDemo`).
+    func onboardingDishes(audio: Data) async -> VitaAPI.DishesResult {
+        if voiceDemo {
+            try? await Task.sleep(for: .seconds(2.5))
+            return .ok([
+                Dish(name: "Oatmeal with banana", meal: .breakfast, calories: 380, protein: 12, carbs: 64, fat: 8, healthScore: 9),
+                Dish(name: "Toast with tomato and ham", meal: .breakfast, calories: 360, protein: 18, carbs: 40, fat: 12),
+                Dish(name: "Chicken with rice", meal: .lunch, alsoMeal: .dinner, calories: 620, protein: 45, carbs: 70, fat: 14, healthScore: 8),
+                Dish(name: "Chicken with salad", meal: .lunch, alsoMeal: .dinner, calories: 420, protein: 42, carbs: 12, fat: 20, healthScore: 9),
+                Dish(name: "Lentil stew", meal: .lunch, calories: 520, protein: 26, carbs: 70, fat: 12, healthScore: 9),
+                Dish(name: "Pasta bolognese", meal: .lunch, alsoMeal: .dinner, calories: 720, protein: 34, carbs: 92, fat: 22),
+                Dish(name: "Salmon with vegetables", meal: .dinner, calories: 540, protein: 38, carbs: 18, fat: 32, healthScore: 9),
+                Dish(name: "Spanish omelette", meal: .dinner, calories: 480, protein: 20, carbs: 30, fat: 30),
+                Dish(name: "Greek yogurt with nuts", meal: .snack, calories: 260, protein: 16, carbs: 14, fat: 15, healthScore: 8),
+            ])
+        }
+        return await VitaAPI.onboardingDishes(audio: audio, session: onboardingRun)
+    }
+
+    /// Adds dishes to My dishes, skipping names you already have.
+    func addDishes(_ new: [Dish]) {
+        var names = Set(dishes.map { $0.name.lowercased() })
+        let fresh = new.filter { names.insert($0.name.lowercased()).inserted }
+        dishes += fresh
+    }
+
     func completeOnboarding() {
         hasOnboarded = true
         refreshNudges()

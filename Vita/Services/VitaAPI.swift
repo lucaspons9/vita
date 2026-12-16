@@ -52,6 +52,66 @@ enum VitaAPI {
         return .ok(meals)
     }
 
+    enum DishesResult {
+        case ok([Dish])
+        /// Nothing that sounds like food.
+        case noFood
+        /// This onboarding used all its recordings, or this iPhone all its free onboardings.
+        case recordingLimit
+        case onboardingLimit
+        case unavailable
+    }
+
+    private struct DishPayload: Decodable {
+        var name: String
+        var meals: [String]
+        var calories, protein, carbs, fat: Double
+        var health_score: Int?
+    }
+
+    private struct DishesResponse: Decodable {
+        var dishes: [DishPayload]?
+        var error: String?
+    }
+
+    /// Onboarding, "What do you usually eat?": a recording → up to 20 dishes for My dishes. Free, a few onboardings
+    /// per iPhone; `session` is this onboarding run. The audio goes to OpenAI through Vita's server and isn't kept.
+    static func onboardingDishes(audio: Data, session: UUID) async -> DishesResult {
+        guard let endpoint else { return .unavailable }
+        var req = URLRequest(url: endpoint)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 60
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: String] = [
+            "purpose": "dishes", "audio": audio.base64EncodedString(),
+            "device_id": Keychain.deviceID, "session_id": session.uuidString.lowercased(),
+        ]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        guard let (data, response) = try? await URLSession.shared.data(for: req),
+              let code = (response as? HTTPURLResponse)?.statusCode else { return .unavailable }
+        let r = try? JSONDecoder().decode(DishesResponse.self, from: data)
+        switch (code, r?.error) {
+        case (200, _):
+            let dishes = (r?.dishes ?? []).prefix(20).compactMap(Self.dish)
+            return dishes.isEmpty ? .noFood : .ok(dishes)
+        case (422, _): return .noFood
+        case (429, "onboarding_limit"): return .onboardingLimit
+        case (429, _): return .recordingLimit
+        default: return .unavailable
+        }
+    }
+
+    private static func dish(_ p: DishPayload) -> Dish? {
+        let name = p.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        let meals = p.meals.compactMap(MealType.init(rawValue:))
+        return Dish(name: String(name.prefix(Dish.nameLimit)), meal: meals.first ?? .lunch,
+                    alsoMeal: meals.count > 1 ? meals[1] : (meals.isEmpty ? .dinner : nil),
+                    calories: Int(p.calories.rounded()), protein: Int(p.protein.rounded()),
+                    carbs: Int(p.carbs.rounded()), fat: Int(p.fat.rounded()),
+                    healthScore: min(max(p.health_score ?? 7, 1), 10))
+    }
+
     private static func post(_ body: [String: String?], timeout: TimeInterval) async -> (Int, Response)? {
         guard let endpoint else { return nil }
         var req = URLRequest(url: endpoint)

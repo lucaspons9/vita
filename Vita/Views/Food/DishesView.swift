@@ -39,7 +39,7 @@ struct DishPickerView: View {
                     }
                 }
                 ForEach(MealType.allCases) { meal in
-                    let list = state.dishes.filter { $0.meal == meal }
+                    let list = state.dishes.filter { $0.fits(meal) }
                     if !list.isEmpty {
                         Section(meal.title) {
                             ForEach(list) { dish in
@@ -89,7 +89,7 @@ struct DishesView: View {
     var body: some View {
         List {
             ForEach(MealType.allCases) { meal in
-                let list = state.dishes.filter { $0.meal == meal }
+                let list = state.dishes.filter { $0.fits(meal) }
                 if !list.isEmpty {
                     Section(meal.title) {
                         ForEach(list) { dish in
@@ -151,6 +151,11 @@ struct DishEditor: View {
                         set: { dish.shortName = $0.isEmpty ? nil : String($0.prefix(Dish.shortNameLimit)) }))
                     Picker("Usually for", selection: $dish.meal) {
                         ForEach(MealType.allCases) { Text($0.title).tag($0) }
+                    }
+                    .onChange(of: dish.meal) { _, new in if dish.alsoMeal == new { dish.alsoMeal = nil } }
+                    Picker("Also for", selection: $dish.alsoMeal) {
+                        Text("Nothing else").tag(MealType?.none)
+                        ForEach(MealType.allCases.filter { $0 != dish.meal }) { Text($0.title).tag(MealType?.some($0)) }
                     }
                 } footer: {
                     Text(dish.name.count > Dish.shortNameLimit && (dish.shortName ?? "").isEmpty

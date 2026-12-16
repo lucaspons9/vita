@@ -1,12 +1,17 @@
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, sex, birth, height, weight, goal, pace, activity, workoutGoal, sleep, priority, health, building, plan
+    case welcome, sex, birth, height, weight, goal, pace, activity, workoutGoal, sleep, priority, dishes, health, building, plan
 }
 
 struct OnboardingFlow: View {
     @Environment(AppState.self) private var state
-    @State private var step: OnboardingStep = .welcome
+    // `-onboardingStep dishes` (screenshots): start on that step.
+    @State private var step: OnboardingStep = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-onboardingStep"), i + 1 < args.count else { return .welcome }
+        return OnboardingStep.allCases.first { "\($0)" == args[i + 1] } ?? .welcome
+    }()
     @State private var forward = true
 
     private var steps: [OnboardingStep] {
@@ -49,6 +54,7 @@ struct OnboardingFlow: View {
         case .workoutGoal: WorkoutGoalStep(profile: $state.profile, progress: progress, back: back, next: next)
         case .sleep: SleepScheduleStep(profile: $state.profile, progress: progress, back: back, next: next)
         case .priority: PriorityStep(profile: $state.profile, progress: progress, back: back, next: next)
+        case .dishes: DishesStep(progress: progress, back: back, next: next)
         case .health: HealthStep(progress: progress, back: back, next: next)
         default: EmptyView()
         }
