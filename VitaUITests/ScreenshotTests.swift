@@ -66,8 +66,9 @@ final class ScreenshotTests: XCTestCase {
         guard dishes.waitForExistence(timeout: 3) else { shot("my-dishes-missing"); return }
         dishes.tap()
         let avoid = app.buttons["dictate-avoid"].firstMatch
-        guard avoid.waitForExistence(timeout: 5) else { shot("avoid-missing"); return }
-        for _ in 0..<3 where !avoid.isHittable { app.swipeUp() }
+        _ = avoid.waitForExistence(timeout: 2)
+        for _ in 0..<6 where !(avoid.exists && avoid.isHittable) { app.swipeUp() }
+        guard avoid.waitForExistence(timeout: 3) else { shot("avoid-missing"); return }
         avoid.tap()
         let start = app.buttons["Start talking"].firstMatch
         guard start.waitForExistence(timeout: 5) else { return }
