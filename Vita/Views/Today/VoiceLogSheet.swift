@@ -12,6 +12,8 @@ struct VoiceLogSheet: View {
     @State private var typed = ""
     @State private var typing = false
     @State private var analyzing = false
+    /// The answer is in: the analyzing animation closes its rings before the meals appear.
+    @State private var counted = false
     @State private var results: [FoodAnalysis] = []
     /// What was sent, kept on the meals (typed text; for voice each meal keeps its own dish text).
     @State private var sentText = ""
@@ -36,12 +38,8 @@ struct VoiceLogSheet: View {
                 if !results.isEmpty {
                     MealsResultView(meals: $results, defaultDay: day) { text in await state.analyzeFood(text).0.first }
                 } else if analyzing {
-                    VStack(spacing: 16) {
-                        ProgressView().controlSize(.large)
-                        Text(typing ? "Estimating nutrition…" : "Listening back and counting…")
-                            .foregroundStyle(Palette.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    AnalyzingView(typed: typing, finished: counted)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 } else {
                     recorderView
                 }
@@ -232,9 +230,11 @@ struct VoiceLogSheet: View {
     }
 
     private func send(_ audio: Data) {
+        counted = false
         withAnimation { analyzing = true }
         Task {
             let result = await state.analyzeFood(audio: audio)
+            if case .meals = result { await finishAnimation() }
             withAnimation(.smooth) {
                 analyzing = false
                 switch result {
@@ -258,6 +258,11 @@ struct VoiceLogSheet: View {
         }
     }
 
+    private func finishAnimation() async {
+        counted = true
+        try? await Task.sleep(for: .milliseconds(950))
+    }
+
     // MARK: Typing
 
     private func analyzeTyped() {
@@ -269,9 +274,11 @@ struct VoiceLogSheet: View {
     }
 
     private func estimate(_ text: String) {
+        counted = false
         withAnimation { analyzing = true }
         Task {
             let (meals, offerPro) = await state.analyzeFood(text)
+            if !meals.isEmpty { await finishAnimation() }
             withAnimation(.smooth) {
                 sentText = text
                 show(meals)
@@ -303,6 +310,94 @@ struct VoiceLogSheet: View {
         let options: [(MealType, Int)] = [(.breakfast, p.breakfastMinutes), (.lunch, p.lunchMinutes), (.dinner, p.dinnerMinutes)]
         let closest = options.min { abs($0.1 - m) < abs($1.1 - m) }!
         return abs(closest.1 - m) <= 90 ? closest.0 : .snack
+    }
+}
+
+/// The wait for the estimate, in the style of onboarding: the welcome screen's rings (here protein, carbs and fat)
+/// fill up while the plan builder's checklist ticks off. Progress is by time and holds short of full until `finished`,
+/// when the rings close and a checkmark lands.
+private struct AnalyzingView: View {
+    var typed: Bool
+    var finished: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date.now
+    @State private var appear = false
+    @State private var step = 0
+
+    private var steps: [String] {
+        [typed ? "Reading your meal" : "Listening back", "Finding what you ate", "Counting calories", "Splitting macros"]
+    }
+
+    var body: some View {
+        VStack(spacing: 36) {
+            Spacer()
+            TimelineView(.animation(paused: finished)) { timeline in
+                let t = timeline.date.timeIntervalSince(start)
+                ZStack {
+                    ring(Palette.protein, size: 230, pace: 2.6, turn: 38, t: t)
+                    ring(Palette.carbs, size: 180, pace: 2.0, turn: -54, t: t)
+                    ring(Palette.fat, size: 130, pace: 1.5, turn: 72, t: t)
+                }
+            }
+            .overlay {
+                Image(systemName: finished ? "checkmark" : symbol)
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .contentTransition(.symbolEffect(.replace))
+                    .animation(.snappy, value: step)
+                    .animation(.snappy, value: finished)
+            }
+            .scaleEffect(finished && !reduceMotion ? 1.06 : 1)
+            .animation(.spring(duration: 0.5, bounce: 0.45), value: finished)
+            .accessibilityHidden(true)
+
+            Text(finished ? "Got it" : "Counting it up")
+                .font(.system(size: 24, weight: .bold))
+                .foregroundStyle(Palette.ink)
+                .contentTransition(.opacity)
+                .animation(.smooth, value: finished)
+
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { i, text in
+                    let done = finished || i < step
+                    HStack(spacing: 10) {
+                        Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(done ? Palette.ink : Palette.stroke)
+                            .contentTransition(.symbolEffect(.replace))
+                        Text(text).foregroundStyle(done || i == step ? Palette.ink : Palette.secondary)
+                    }
+                    .font(.system(size: 17, weight: .medium))
+                    .opacity(appear ? 1 : 0)
+                    .offset(y: appear || reduceMotion ? 0 : 10)
+                    .animation(.smooth(duration: 0.5).delay(0.15 + Double(i) * 0.09), value: appear)
+                    .animation(.snappy.delay(finished ? Double(i) * 0.07 : 0), value: done)
+                }
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sensoryFeedback(.success, trigger: finished) { _, done in done }
+        .onAppear { appear = true }
+        .task {
+            // The last step waits for the real answer.
+            while step < steps.count - 1 {
+                do { try await Task.sleep(for: .milliseconds(900)) } catch { return }
+                step += 1
+            }
+        }
+    }
+
+    private var symbol: String {
+        [typed ? "text.alignleft" : "waveform", "fork.knife", "flame.fill", "chart.pie.fill"][step]
+    }
+
+    private func ring(_ color: Color, size: CGFloat, pace: Double, turn: Double, t: Double) -> some View {
+        let filling = 0.88 * (1 - exp(-t / pace))
+        return RingView(progress: finished ? 1 : filling, color: color, lineWidth: 18)
+            .rotationEffect(.degrees(reduceMotion ? 0 : t * turn))
+            .frame(width: size, height: size)
+            .animation(.smooth(duration: 0.6), value: finished)
     }
 }
 
