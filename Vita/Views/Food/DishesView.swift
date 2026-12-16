@@ -89,6 +89,7 @@ struct DishesView: View {
     @State private var editing: Dish?
     /// "Dictate your dishes": the onboarding screen in a sheet, one server run per opening.
     @State private var dictation: DictationRun?
+    @State private var showAvoid = false
 
     var body: some View {
         List {
@@ -123,12 +124,34 @@ struct DishesView: View {
                 }
             }
             Section {
+                if !state.profile.avoidFoods.isEmpty {
+                    FlowLayout(spacing: 8) {
+                        ForEach(state.profile.avoidFoods, id: \.self) { food in
+                            FoodChip(name: food) {
+                                withAnimation { state.profile.avoidFoods.removeAll { $0 == food } }
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                Button { showAvoid = true } label: {
+                    Label(state.profile.avoidFoods.isEmpty ? "Dictate foods you don't eat" : "Add more by voice",
+                          systemImage: "mic.fill")
+                }
+                .accessibilityIdentifier("dictate-avoid")
+            } header: {
+                Text("Foods you don't eat")
+            } footer: {
+                Text("Allergies, diets or dislikes. Next up never suggests them.")
+            }
+            Section {
                 Button("Add a dish", systemImage: "plus") { editing = Dish(name: "", meal: .breakfast) }
             } footer: {
                 Text("Pick which meals and dishes the My dishes widget shows by long-pressing it and choosing Edit Widget.")
             }
         }
         .navigationTitle("My dishes")
+        .sheet(isPresented: $showAvoid) { AvoidFoodsSheet() }
         .sheet(item: $dictation) { run in
             DishesStep(progress: nil, session: run.id, skipTitle: "Not now",
                        back: { dictation = nil }, next: { dictation = nil })

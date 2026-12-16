@@ -714,6 +714,21 @@ final class AppState {
         return await VitaAPI.onboardingDishes(audio: audio, session: session ?? onboardingRun)
     }
 
+    /// "Foods you don't eat": the recording → food names (a sample with `-voiceDemo`).
+    func avoidFoods(audio: Data) async -> VitaAPI.AvoidResult {
+        if voiceDemo {
+            try? await Task.sleep(for: .seconds(1.5))
+            return .ok(["Pork", "Seafood", "Lactose", "Mushrooms"])
+        }
+        return await VitaAPI.avoidFoods(audio: audio, transaction: aiAccess.transaction)
+    }
+
+    /// Adds to the foods you don't eat, skipping ones already there.
+    func addAvoidFoods(_ new: [String]) {
+        var names = Set(profile.avoidFoods.map { $0.lowercased() })
+        profile.avoidFoods += new.filter { names.insert($0.lowercased()).inserted }
+    }
+
     /// Adds dishes to My dishes, skipping names you already have.
     func addDishes(_ new: [Dish]) {
         var names = Set(dishes.map { $0.name.lowercased() })

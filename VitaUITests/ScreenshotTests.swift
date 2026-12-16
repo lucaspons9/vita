@@ -54,6 +54,41 @@ final class ScreenshotTests: XCTestCase {
         shot(prefix + "onboarding-dishes-results")
     }
 
+    /// My dishes: "Foods you don't eat" by voice (`-voiceDemo`: a sample list), and the dish dictation sheet.
+    func testMyDishesVoice() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-voiceDemo"]
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        tab("You")
+        let dishes = app.staticTexts["My dishes"].firstMatch
+        for _ in 0..<3 where !(dishes.exists && dishes.isHittable) { app.swipeUp() }
+        guard dishes.waitForExistence(timeout: 3) else { shot("my-dishes-missing"); return }
+        dishes.tap()
+        let avoid = app.buttons["dictate-avoid"].firstMatch
+        guard avoid.waitForExistence(timeout: 5) else { shot("avoid-missing"); return }
+        for _ in 0..<3 where !avoid.isHittable { app.swipeUp() }
+        avoid.tap()
+        let start = app.buttons["Start talking"].firstMatch
+        guard start.waitForExistence(timeout: 5) else { return }
+        shot("avoid-ask")
+        start.tap()
+        let add = app.buttons["Add 4"].firstMatch
+        guard add.waitForExistence(timeout: 8) else { shot("avoid-no-results"); return }
+        shot("avoid-results")
+        add.tap()
+        sleep(1)
+        app.swipeDown()
+        shot("my-dishes-avoid")
+        let dictate = app.buttons["dictate-dishes"].firstMatch
+        for _ in 0..<3 where !(dictate.exists && dictate.isHittable) { app.swipeDown() }
+        if dictate.waitForExistence(timeout: 3) {
+            dictate.tap()
+            sleep(1)
+            shot("my-dishes-dictate")
+        }
+    }
+
     func testOnboarding() {
         app = XCUIApplication()
         app.launchArguments = ["-reset"]

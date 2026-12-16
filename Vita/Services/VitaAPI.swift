@@ -101,6 +101,38 @@ enum VitaAPI {
         }
     }
 
+    enum AvoidResult {
+        case ok([String])
+        case noFood
+        case dailyLimit
+        case unavailable
+    }
+
+    private struct AvoidResponse: Decodable { var foods: [String]? }
+
+    /// "Foods you don't eat": a recording → short food names ("Pork", "Lactose"). Free, on the daily dish counter.
+    static func avoidFoods(audio: Data, transaction: String?) async -> AvoidResult {
+        guard let endpoint else { return .unavailable }
+        var req = URLRequest(url: endpoint)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 60
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var body: [String: String] = ["purpose": "avoid", "audio": audio.base64EncodedString(), "device_id": Keychain.deviceID]
+        body["transaction"] = transaction
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        guard let (data, response) = try? await URLSession.shared.data(for: req),
+              let code = (response as? HTTPURLResponse)?.statusCode else { return .unavailable }
+        switch code {
+        case 200:
+            let foods = (try? JSONDecoder().decode(AvoidResponse.self, from: data))?.foods ?? []
+            let clean = foods.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            return clean.isEmpty ? .noFood : .ok(Array(clean.prefix(30)))
+        case 422: return .noFood
+        case 429: return .dailyLimit
+        default: return .unavailable
+        }
+    }
+
     private static func dish(_ p: DishPayload) -> Dish? {
         let name = p.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }

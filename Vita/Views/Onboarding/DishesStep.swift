@@ -162,7 +162,7 @@ struct DishesStep: View {
 }
 
 /// The big mic: still when waiting, pulsing with your voice while recording.
-private struct MicPulse: View {
+struct MicPulse: View {
     var active: Bool
     var level: Double
     var action: () -> Void

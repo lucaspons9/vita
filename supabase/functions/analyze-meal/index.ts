@@ -4,6 +4,7 @@
 // Estimating one saved dish ("purpose": "dish", a short name) is free for everyone, FREE_DISH_DAILY a day.
 // Onboarding "What do you usually eat?" ("purpose": "dishes", a recording) is free too: up to ONBOARDING_RUNS
 // onboardings per device, ONBOARDING_RECORDINGS recordings each, and at most MAX_DISHES dishes back.
+// "Foods you don't eat" ("purpose": "avoid", a recording → short food names) is free, on the daily dish counter.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Environment, SignedDataVerifier } from "npm:@apple/app-store-server-library@1.6.0";
 import { Buffer } from "node:buffer";
@@ -306,6 +307,7 @@ Deno.serve(async (req) => {
   if (body.action === "status") return json({ pro, free_remaining: 0 });
 
   if (body.purpose === "dishes") return onboardingDishes(device, body.session_id ?? "", body.audio);
+  if (body.purpose === "avoid") return avoidFoods(device, body.audio, pro);
 
   const dish = body.purpose === "dish";
   // AI meal logging is a Vita Pro feature: no verified subscription, no OpenAI call. Dish estimates are free.
@@ -373,6 +375,74 @@ async function onboardingDishes(device: string, session: string, audio: unknown)
       return json({ error: "no_food", transcript: said }, 422);
     }
     return json({ dishes, transcript: said, recordings_left: left });
+  } catch (e) {
+    console.error(e);
+    await refund();
+    return json({ error: "ai_unavailable" }, 502);
+  }
+}
+
+const MAX_AVOID = 30;
+const AVOID_PROMPT = [
+  "The user says which foods they don't eat or want to avoid (allergies, intolerances, diets, dislikes), in Spanish or",
+  "English. The text is a voice transcript: ignore filler words and keep self-corrections.",
+  `Return each food, ingredient, food group or diet as a short name, at most ${MAX_AVOID}, in the user's language,`,
+  'sentence case: "Pork", "Mushrooms", "Lactose", "Gluten", "Vegetarian", "Spicy food", "Cerdo", "Marisco".',
+  "One item per thing said; no duplicates, no explanations. If nothing like that is said, return an empty list.",
+].join("\n");
+const AVOID_SCHEMA = {
+  name: "avoid",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["foods"],
+    properties: { foods: { type: "array", items: { type: "string" } } },
+  },
+};
+const AVOID_HINT = "Someone says which foods they don't eat, in Spanish or English: no como, alergia, intolerante, " +
+  "vegetariano, I don't eat, allergic, vegetarian, pork, gluten, lactose.";
+
+/** "Foods you don't eat": a recording → short food names. Free, on the same daily counter as dish estimates. */
+async function avoidFoods(device: string, audio: unknown, pro: boolean): Promise<Response> {
+  if (typeof audio !== "string" || !audio) return json({ error: "bad_audio" }, 400);
+  if (audio.length > DISHES_AUDIO_MAX_B64) return json({ error: "audio_too_long" }, 413);
+  const { data: remaining, error } = await db.rpc("consume_log", {
+    p_device: device, p_pro: true, p_free_limit: 0, p_pro_daily: pro ? PRO_DAILY_LOGS : FREE_DISH_DAILY,
+  });
+  if (error) return json({ error: "server" }, 500);
+  if (remaining < 0) return json({ error: "daily_limit" }, 429);
+  const refund = () => db.rpc("refund_log", { p_device: device, p_pro: true });
+  try {
+    const said = await transcribe(audio, AVOID_HINT);
+    let foods: string[] = [];
+    if (said) {
+      const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: MODEL,
+          response_format: { type: "json_schema", json_schema: AVOID_SCHEMA },
+          temperature: 0,
+          max_tokens: 600,
+          messages: [{ role: "system", content: AVOID_PROMPT }, { role: "user", content: said }],
+        }),
+        signal: AbortSignal.timeout(25_000),
+      });
+      if (!res.ok) throw new Error(`openai ${res.status}`);
+      const parsed = JSON.parse((await res.json()).choices?.[0]?.message?.content);
+      const seen = new Set<string>();
+      foods = (Array.isArray(parsed?.foods) ? parsed.foods : [])
+        .filter((f: unknown): f is string => typeof f === "string" && f.trim().length > 0)
+        .map((f: string) => f.trim().slice(0, 40))
+        .filter((f: string) => !seen.has(f.toLowerCase()) && !!seen.add(f.toLowerCase()))
+        .slice(0, MAX_AVOID);
+    }
+    if (foods.length === 0) {
+      await refund();
+      return json({ error: "no_food", transcript: said }, 422);
+    }
+    return json({ foods, transcript: said });
   } catch (e) {
     console.error(e);
     await refund();
