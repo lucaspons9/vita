@@ -152,10 +152,14 @@ enum Coach {
             let short = protein > 0 ? Double(max(protein - d.protein, 0)) / Double(protein) : 0
             return kcal + short * 0.5
         }
-        let ranked = options.map { ($0, miss($0)) }.sorted { $0.1 == $1.1 ? $0.0.name < $1.0.name : $0.1 < $1.1 }
+        let scored: [(dish: Dish, miss: Double)] = options.map { (dish: $0, miss: miss($0)) }
+        let ranked = scored.sorted { a, b in
+            if a.miss != b.miss { return a.miss < b.miss }
+            return a.dish.name < b.dish.name
+        }
         // The good ones (close to the best), rotated by day.
-        let best = ranked[0].1
-        let good = ranked.prefix(3).filter { $0.1 <= best + 0.2 }.map { $0.0 }
+        let best = ranked[0].miss
+        let good: [Dish] = ranked.prefix(3).filter { $0.miss <= best + 0.2 }.map { $0.dish }
         return good[day(c.now) % good.count]
     }
 
