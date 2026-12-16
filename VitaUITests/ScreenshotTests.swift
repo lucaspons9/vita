@@ -158,8 +158,6 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments = ["-demo", "-voiceDemo"]
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
-        // Home's "Next up" with an AI idea (a sample one), when the next thing is a meal.
-        if app.buttons["next-up-another"].firstMatch.waitForExistence(timeout: 4) { shot("home-ai-next-up") }
         tab("Add")
         let food = app.buttons["Food"].firstMatch
         guard food.waitForExistence(timeout: 3) else { return }

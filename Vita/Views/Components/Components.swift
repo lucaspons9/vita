@@ -227,8 +227,10 @@ struct MetricTile: View {
 
 /// Keeps scrolled content from running under the status bar.
 struct StatusBarShield: View {
+    var color = Palette.background
+
     var body: some View {
         Color.clear.frame(height: 0)
-            .background(Palette.background.opacity(0.96), ignoresSafeAreaEdges: .top)
+            .background(color.opacity(0.96), ignoresSafeAreaEdges: .top)
     }
 }

@@ -8,6 +8,8 @@ enum Palette {
     // Neutrals
     /// Screen background.
     static let background = dynamic(light: .white, dark: .black)
+    /// Home's background, a step behind its white (or dark grey) cards. Also the fill of buttons inside them.
+    static let canvas = dynamic(light: rgb(0.949, 0.949, 0.961), dark: gray(0.045))
     /// Cards, tiles and widgets.
     static let surface = dynamic(light: .white, dark: gray(0.11))
     /// The dictate button: white in light mode, near-black in dark.
