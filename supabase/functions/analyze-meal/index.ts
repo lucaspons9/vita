@@ -308,6 +308,7 @@ Deno.serve(async (req) => {
 
   if (body.purpose === "dishes") return onboardingDishes(device, body.session_id ?? "", body.audio);
   if (body.purpose === "avoid") return avoidFoods(device, body.audio, pro);
+  if (body.purpose === "nextup") return nextUp(device, pro, (body as Record<string, unknown>).nextup);
 
   const dish = body.purpose === "dish";
   // AI meal logging is a Vita Pro feature: no verified subscription, no OpenAI call. Dish estimates are free.
@@ -446,6 +447,130 @@ async function avoidFoods(device: string, audio: unknown, pro: boolean): Promise
   } catch (e) {
     console.error(e);
     await refund();
+    return json({ error: "ai_unavailable" }, 502);
+  }
+}
+
+// MARK: Home's "Next up" ("purpose": "nextup"): one dish idea for the next meal, for subscribers, counted like a log.
+
+const NEXTUP_PROMPT = [
+  "You suggest what to eat next in a calorie and macro tracker. You get JSON: meal (breakfast, lunch, dinner or",
+  "snack), kcal and protein (grams) to aim for at that meal, eaten (what the user ate today), dishes (their usual",
+  "dishes: name, meals, kcal, protein), avoid (foods they don't eat, in their words; may be empty) and exclude",
+  "(ideas already shown).",
+  "Suggest ONE dish for that meal:",
+  "- Close to the kcal target, with at least the protein target when you can.",
+  "- Either one of their dishes that suits the meal (use its exact name, kcal and protein), or a new dish close to",
+  "  their taste: similar cuisine and ingredients. Vary from what they already ate today.",
+  "- Never anything that goes against avoid (diets, allergies, intolerances, foods they dislike). Never a name in exclude.",
+  "- name: short (max 40 characters), sentence case, in the language of their dish names (English if there are none).",
+  "- kcal and protein (grams) for the portion you suggest.",
+  "- reason: one short sentence (max 70 characters) in the same language, on why it fits now.",
+  "- from_my_dishes: true only when it is one of their dishes.",
+].join("\n");
+
+const NEXTUP_SCHEMA = {
+  name: "nextup",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["name", "kcal", "protein", "reason", "from_my_dishes"],
+    properties: {
+      name: { type: "string" },
+      kcal: { type: "number" },
+      protein: { type: "number" },
+      reason: { type: "string" },
+      from_my_dishes: { type: "boolean" },
+    },
+  },
+};
+
+type NextUpInput = {
+  meal: string;
+  kcal: number;
+  protein: number;
+  eaten: { title: string; kcal: number }[];
+  dishes: { name: string; meals: string[]; kcal: number; protein: number }[];
+  avoid: string;
+  exclude: string[];
+};
+
+const clampInt = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** The app's request, rebuilt from known fields only and trimmed to size; null when unusable. */
+function nextUpInput(raw: unknown): NextUpInput | null {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object" || !MEAL_TYPES.includes(r.meal as string)) return null;
+  const list = (v: unknown, n: number) => (Array.isArray(v) ? v.slice(0, n) : []);
+  return {
+    meal: r.meal as string,
+    kcal: clampInt(r.kcal, 3000),
+    protein: clampInt(r.protein, 300),
+    eaten: list(r.eaten, 12).map((e: any) => ({ title: str(e?.title, 60), kcal: clampInt(e?.kcal, 5000) }))
+      .filter((e) => e.title),
+    dishes: list(r.dishes, MAX_DISHES).map((d: any) => ({
+      name: str(d?.name, 40),
+      meals: list(d?.meals, 4).filter((m: unknown) => MEAL_TYPES.includes(m as string)) as string[],
+      kcal: clampInt(d?.kcal, 5000),
+      protein: clampInt(d?.protein, 300),
+    })).filter((d) => d.name),
+    avoid: str(r.avoid, 300),
+    exclude: list(r.exclude, 5).map((x: unknown) => str(x, 60)).filter(Boolean),
+  };
+}
+
+/** One dish idea for the next meal, clamped; null when the answer is unusable or already shown. */
+async function suggestNext(input: NextUpInput): Promise<Record<string, unknown> | null> {
+  const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL,
+      response_format: { type: "json_schema", json_schema: NEXTUP_SCHEMA },
+      temperature: 0.8,
+      max_tokens: 300,
+      messages: [{ role: "system", content: NEXTUP_PROMPT }, { role: "user", content: JSON.stringify(input) }],
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`openai ${res.status}`);
+  const p = JSON.parse((await res.json()).choices?.[0]?.message?.content);
+  const name = str(p?.name, 60);
+  const lower = name.toLowerCase();
+  if (!name || input.exclude.some((x) => x.toLowerCase() === lower)) return null;
+  return {
+    name,
+    kcal: clampInt(p.kcal, 3000),
+    protein: clampInt(p.protein, 300),
+    reason: str(p.reason, 90),
+    from_my_dishes: input.dishes.some((d) => d.name.toLowerCase() === lower),
+  };
+}
+
+/** Home's "Next up": one dish idea for the next meal. Subscribers only; counts against the daily cap like a log. */
+async function nextUp(device: string, pro: boolean, raw: unknown): Promise<Response> {
+  if (!pro) return json({ error: "pro_required", pro: false, free_remaining: 0 }, 402);
+  const input = nextUpInput(raw);
+  if (!input) return json({ error: "bad_request" }, 400);
+
+  const { data: remaining, error } = await db.rpc("consume_log", {
+    p_device: device, p_pro: true, p_free_limit: 0, p_pro_daily: PRO_DAILY_LOGS,
+  });
+  if (error) return json({ error: "server" }, 500);
+  if (remaining < 0) return json({ error: "daily_limit", pro }, 402);
+
+  try {
+    const idea = await suggestNext(input);
+    if (!idea) {
+      await db.rpc("refund_log", { p_device: device, p_pro: true });
+      return json({ error: "ai_unavailable" }, 502);
+    }
+    return json({ nextup: idea, pro });
+  } catch (e) {
+    console.error(e);
+    await db.rpc("refund_log", { p_device: device, p_pro: true });
     return json({ error: "ai_unavailable" }, 502);
   }
 }

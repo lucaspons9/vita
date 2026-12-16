@@ -574,13 +574,16 @@ private struct MoveTile: View {
     }
 }
 
-/// What to do next (today), as plain text: mostly the next meal, or sleep or a walk when food is on track.
+/// What to do next (today), as plain text: mostly the next meal (one of your dishes, or with AI features an AI idea),
+/// or sleep or a walk when food is on track.
 private struct NextUpText: View {
+    @Environment(AppState.self) private var state
     var suggestion: Suggestion
     var onAct: (Suggestion) -> Void
 
     var body: some View {
-        let parts = lines
+        let ai = state.aiIdea(for: suggestion)
+        let parts = lines(ai)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: suggestion.symbol).foregroundStyle(suggestion.color)
@@ -596,8 +599,15 @@ private struct NextUpText: View {
                 .lineLimit(3)
                 .minimumScaleFactor(0.85)
                 .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity)
 
-            if let action {
+            if suggestion.kind == .meal, let meal = suggestion.meal {
+                ViewThatFits(in: .horizontal) {
+                    mealLinks(meal, ai: ai, compact: false)
+                    mealLinks(meal, ai: ai, compact: true)
+                }
+                .padding(.top, 1)
+            } else if let action {
                 Button { onAct(suggestion) } label: {
                     HStack(spacing: 5) {
                         Image(systemName: action.symbol).font(.system(size: 13, weight: .bold))
@@ -616,6 +626,58 @@ private struct NextUpText: View {
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.smooth(duration: 0.25), value: ai)
+        .task(id: state.aiNextUpKey(for: suggestion)) { await state.loadAINextUp() }
+    }
+
+    /// "Log it" (one of your dishes), "Dictate lunch" and, for an AI idea, "Another idea" (just the icon when tight).
+    private func mealLinks(_ meal: MealType, ai: AppState.AINextUp?, compact: Bool) -> some View {
+        HStack(spacing: 16) {
+            if let dish = loggable(ai) {
+                link("Log it", "plus.circle.fill") { state.logDish(dish, as: meal) }
+                    .accessibilityIdentifier("next-up-log")
+            }
+            link("Dictate \(meal.title.lowercased())", "mic.fill") { onAct(suggestion) }
+                .accessibilityIdentifier("next-up")
+            if ai != nil, state.canAskAnotherIdea(for: suggestion) {
+                Button { Task { await state.loadAINextUp(another: true) } } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "sparkles")
+                            .symbolEffect(.pulse, isActive: state.aiNextUpLoading)
+                        if !compact { Text("Another idea") }
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.food)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .disabled(state.aiNextUpLoading)
+                .accessibilityLabel("Another idea")
+                .accessibilityIdentifier("next-up-another")
+            }
+        }
+        .fixedSize()
+    }
+
+    private func link(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol).font(.system(size: 13, weight: .bold))
+                Text(title)
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Palette.food)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+    }
+
+    /// The dish "Log it" logs: the AI idea when it's one of yours, else the dish picked from yours.
+    private func loggable(_ ai: AppState.AINextUp?) -> Dish? {
+        if let ai { return state.dish(named: ai.idea.name) }
+        return suggestion.dish
     }
 
     private var label: String {
@@ -631,8 +693,15 @@ private struct NextUpText: View {
         return "NEXT UP · \(what.uppercased())"
     }
 
-    /// Meals read "Wholegrain wrap with turkey · ~810 kcal"; the rest "Title · detail".
-    private var lines: (main: String, extra: String) {
+    /// An AI idea reads "Poke bowl · 600 kcal · reason"; one of your dishes "Poke bowl · 600 kcal · from your dishes";
+    /// other meals "Wholegrain wrap with turkey · ~810 kcal"; the rest "Title · detail".
+    private func lines(_ ai: AppState.AINextUp?) -> (main: String, extra: String) {
+        if let idea = ai?.idea {
+            return (idea.name, idea.reason.isEmpty ? "\(idea.kcal) kcal" : "\(idea.kcal) kcal · \(idea.reason)")
+        }
+        if suggestion.kind == .meal, let dish = suggestion.dish {
+            return (dish.name, "\(dish.calories) kcal · from your dishes")
+        }
         if suggestion.kind == .meal, suggestion.detail.hasPrefix("~"),
            let dot = suggestion.detail.range(of: " · ") {
             return (String(suggestion.detail[dot.upperBound...]), String(suggestion.detail[..<dot.lowerBound]))

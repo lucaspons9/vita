@@ -50,6 +50,47 @@ enum OpenAIDirect {
         }
     }
 
+    /// An idea for Home's "Next up": one dish for the next meal. Same instructions and clean-up as the server's.
+    static func nextUp(_ request: NextUpRequest, key: String) async -> MealIdeaResult {
+        do {
+            var req = URLRequest(url: baseURL.appending(path: "chat/completions"))
+            req.httpMethod = "POST"
+            req.timeoutInterval = 20
+            req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let input = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
+            let body: [String: Any] = [
+                "model": model,
+                "response_format": ["type": "json_schema", "json_schema": nextUpSchema],
+                "temperature": 0.8,
+                "max_tokens": 300,
+                "messages": [
+                    ["role": "system", "content": nextUpPrompt],
+                    ["role": "user", "content": input],
+                ],
+            ]
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+            struct Completion: Decodable {
+                struct Choice: Decodable { struct Message: Decodable { var content: String? }; var message: Message }
+                var choices: [Choice]
+            }
+            struct Idea: Decodable { var name: String; var kcal: Double; var protein: Double; var reason: String }
+            let completion = try JSONDecoder().decode(Completion.self, from: try await send(req))
+            guard let content = completion.choices.first?.message.content?.data(using: .utf8) else { return .unavailable }
+            let idea = try JSONDecoder().decode(Idea.self, from: content)
+            guard let cleaned = MealIdea.cleaned(name: idea.name, kcal: idea.kcal, protein: idea.protein,
+                                                 reason: idea.reason, request: request) else { return .unavailable }
+            return .ok(cleaned)
+        } catch Failure.invalidKey {
+            return .keyProblem(.invalid)
+        } catch Failure.noCredit {
+            return .keyProblem(.noCredit)
+        } catch {
+            return .unavailable
+        }
+    }
+
     // MARK: OpenAI calls
 
     private enum Failure: Error {
@@ -173,6 +214,34 @@ enum OpenAIDirect {
         If there is no food at all, return an empty meals list.
         """
     }
+
+    private static let nextUpPrompt = """
+    You suggest what to eat next in a calorie and macro tracker. You get JSON: meal (breakfast, lunch, dinner or
+    snack), kcal and protein (grams) to aim for at that meal, eaten (what the user ate today), dishes (their usual
+    dishes: name, meals, kcal, protein), avoid (foods they don't eat, in their words; may be empty) and exclude
+    (ideas already shown).
+    Suggest ONE dish for that meal:
+    - Close to the kcal target, with at least the protein target when you can.
+    - Either one of their dishes that suits the meal (use its exact name, kcal and protein), or a new dish close to
+      their taste: similar cuisine and ingredients. Vary from what they already ate today.
+    - Never anything that goes against avoid (diets, allergies, intolerances, foods they dislike). Never a name in exclude.
+    - name: short (max 40 characters), sentence case, in the language of their dish names (English if there are none).
+    - kcal and protein (grams) for the portion you suggest.
+    - reason: one short sentence (max 70 characters) in the same language, on why it fits now.
+    - from_my_dishes: true only when it is one of their dishes.
+    """
+
+    private static let nextUpSchema: [String: Any] = [
+        "name": "nextup", "strict": true,
+        "schema": [
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "kcal", "protein", "reason", "from_my_dishes"],
+            "properties": [
+                "name": ["type": "string"], "kcal": ["type": "number"], "protein": ["type": "number"],
+                "reason": ["type": "string"], "from_my_dishes": ["type": "boolean"],
+            ] as [String: Any],
+        ] as [String: Any],
+    ]
 
     private static let mealsSchema: [String: Any] = {
         func nullable(_ t: String) -> [String: Any] { ["type": [t, "null"]] }
