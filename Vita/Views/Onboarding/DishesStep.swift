@@ -2,10 +2,13 @@ import SwiftUI
 
 /// Onboarding, "What do you usually eat?": say a few dishes, Vita turns them into cards (at most 20; "chicken with
 /// rice or salad" becomes two) that go to My dishes, so Next up can suggest them and similar ones. Free, by voice
-/// only, and skippable. The server allows a few onboardings per iPhone and a few recordings in each.
+/// only, and skippable. The server allows a few onboardings per iPhone and a few recordings in each. Also opens from
+/// My dishes as a sheet (no `progress`, its own `session`), counted the same way.
 struct DishesStep: View {
     @Environment(AppState.self) private var state
-    var progress: Double
+    var progress: Double?
+    var session: UUID? = nil
+    var skipTitle = "Skip"
     var back: () -> Void
     var next: () -> Void
 
@@ -33,7 +36,7 @@ struct DishesStep: View {
 
     private var ask: some View {
         let recording = phase == .recording
-        let secondary: (String, () -> Void)? = recording ? ("Cancel", { cancel() }) : (noMoreRecordings ? nil : ("Skip", { next() }))
+        let secondary: (String, () -> Void)? = recording ? ("Cancel", { cancel() }) : (noMoreRecordings ? nil : (skipTitle, { next() }))
         return OnboardingScaffold(
             title: "What do you usually eat?",
             subtitle: "Say a few dishes you eat often. Mention lunch or dinner if you like, or don't: we'll fill it in.",
@@ -100,7 +103,7 @@ struct DishesStep: View {
     private func send(_ audio: Data) {
         withAnimation(.smooth) { phase = .loading }
         Task {
-            let result = await state.onboardingDishes(audio: audio)
+            let result = await state.onboardingDishes(audio: audio, session: session)
             withAnimation(.smooth) {
                 switch result {
                 case .ok(let dishes):

@@ -696,7 +696,7 @@ final class AppState {
     let onboardingRun = UUID()
 
     /// Onboarding, "What do you usually eat?": the recording → dishes (sample dishes with `-voiceDemo`).
-    func onboardingDishes(audio: Data) async -> VitaAPI.DishesResult {
+    func onboardingDishes(audio: Data, session: UUID? = nil) async -> VitaAPI.DishesResult {
         if voiceDemo {
             try? await Task.sleep(for: .seconds(2.5))
             return .ok([
@@ -711,7 +711,7 @@ final class AppState {
                 Dish(name: "Greek yogurt with nuts", meal: .snack, calories: 260, protein: 16, carbs: 14, fat: 15, healthScore: 8),
             ])
         }
-        return await VitaAPI.onboardingDishes(audio: audio, session: onboardingRun)
+        return await VitaAPI.onboardingDishes(audio: audio, session: session ?? onboardingRun)
     }
 
     /// Adds dishes to My dishes, skipping names you already have.

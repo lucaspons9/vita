@@ -81,13 +81,25 @@ struct DishPickerView: View {
     }
 }
 
+private struct DictationRun: Identifiable { let id = UUID() }
+
 /// You → My dishes: add, edit and remove the dishes you eat often.
 struct DishesView: View {
     @Environment(AppState.self) private var state
     @State private var editing: Dish?
+    /// "Dictate your dishes": the onboarding screen in a sheet, one server run per opening.
+    @State private var dictation: DictationRun?
 
     var body: some View {
         List {
+            Section {
+                Button { dictation = DictationRun() } label: {
+                    Label("Dictate your dishes", systemImage: "mic.fill")
+                }
+                .accessibilityIdentifier("dictate-dishes")
+            } footer: {
+                Text("Say the dishes you usually eat and we'll add them for you.")
+            }
             ForEach(MealType.allCases) { meal in
                 let list = state.dishes.filter { $0.fits(meal) }
                 if !list.isEmpty {
@@ -117,6 +129,12 @@ struct DishesView: View {
             }
         }
         .navigationTitle("My dishes")
+        .sheet(item: $dictation) { run in
+            DishesStep(progress: nil, session: run.id, skipTitle: "Not now",
+                       back: { dictation = nil }, next: { dictation = nil })
+                .padding(.top, 12)
+                .background(Palette.background)
+        }
         .sheet(item: $editing) { dish in
             DishEditor(dish: dish) { saved in
                 if let i = state.dishes.firstIndex(where: { $0.id == saved.id }) {
