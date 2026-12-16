@@ -56,7 +56,7 @@ struct TodayView: View {
                     // Plain text, no card, kept just above the tab bar.
                     Spacer(minLength: 6)
                     if isToday {
-                        NextUpText(suggestion: state.nextUp, aiUnlocked: state.aiUnlocked) { act(on: $0) }
+                        NextUpText(suggestion: state.nextUp) { act(on: $0) }
                     } else {
                         DaySummaryText(day: selected) { detailDay = SelectedDay(date: selected) }
                     }
@@ -414,24 +414,24 @@ private struct FoodCard: View {
 
                 HStack(spacing: 10) {
                     Button(action: onVoice) {
-                        // Dictation is an AI feature; without it the sheet opens for typing. Logs to the day shown.
+                        // Logs to the day shown. Without AI features the sheet offers them and lets you type instead.
                         HStack(spacing: 10) {
-                            Image(systemName: state.aiUnlocked ? "mic.fill" : "square.and.pencil")
+                            Image(systemName: "mic.fill")
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundStyle(.white)
                                 .frame(width: 28, height: 28)
                                 .background(Circle().fill(Palette.food))
-                            Text(state.aiUnlocked ? "Dictate what you ate" : "Log what you ate")
+                            Text("Dictate what you ate")
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Palette.ink)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                         }
                         .padding(.trailing, 6)
                         .frame(maxWidth: .infinity)
                         .frame(height: 46)
-                        // Near-black in both light and dark mode, with a thin orange edge.
-                        .background(Capsule().fill(Color(white: 0.07)))
+                        // White in light mode, near-black in dark, with a thin orange edge.
+                        .background(Capsule().fill(Palette.button))
                         .overlay(Capsule().stroke(Palette.food.opacity(0.55), lineWidth: 1))
                     }
                     .buttonStyle(PressableStyle())
@@ -577,7 +577,6 @@ private struct MoveTile: View {
 /// What to do next (today), as plain text: mostly the next meal, or sleep or a walk when food is on track.
 private struct NextUpText: View {
     var suggestion: Suggestion
-    var aiUnlocked: Bool
     var onAct: (Suggestion) -> Void
 
     var body: some View {
@@ -645,7 +644,7 @@ private struct NextUpText: View {
         switch suggestion.kind {
         case .meal:
             let meal = (suggestion.meal ?? .snack).title.lowercased()
-            return aiUnlocked ? ("Dictate \(meal)", "mic.fill") : ("Log \(meal)", "square.and.pencil")
+            return ("Dictate \(meal)", "mic.fill")
         case .walk, .workout: return ("Log a workout", "figure.walk")
         case .sleep, .focus: return nil
         }

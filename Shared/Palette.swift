@@ -10,6 +10,8 @@ enum Palette {
     static let background = dynamic(light: .white, dark: .black)
     /// Cards, tiles and widgets.
     static let surface = dynamic(light: .white, dark: gray(0.11))
+    /// The dictate button: white in light mode, near-black in dark.
+    static let button = dynamic(light: .white, dark: gray(0.07))
     static let inkUI = dynamicUI(light: rgb(0.11, 0.11, 0.14), dark: gray(0.96))
     static let ink = Color(inkUI)
     /// Text and icons drawn on an `ink` fill.
