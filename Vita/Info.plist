@@ -11,9 +11,7 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Vita reads your walking distance and sleep to give you daily suggestions.</string>
-	<key>NSHealthUpdateUsageDescription</key>
-	<string>Vita can save the meals you log as dietary energy in Health.</string>
+	<string>Vita reads your walking distance to count how far you walk each day.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Vita records what you say you ate, only while the mic button is on, to log your meals.</string>
 	<key>UIBackgroundModes</key>

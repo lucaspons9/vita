@@ -174,7 +174,7 @@ struct ProfileView: View {
                 } header: {
                     Text("Data")
                 } footer: {
-                    Text("Sleep, walking distance and workouts come from Apple Health. AI estimates sends your food descriptions to OpenAI. Start over erases everything on this iPhone, your OpenAI key included.")
+                    Text("Walking distance comes from Apple Health. AI estimates sends your food descriptions to OpenAI. Start over erases everything on this iPhone, your OpenAI key included.")
                 }
             }
             .navigationTitle("You")

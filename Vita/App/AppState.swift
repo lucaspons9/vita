@@ -38,7 +38,6 @@ final class AppState {
     private(set) var entriesLogged = 0
     /// Start of workout tracking, so "no workout in 3 days" doesn't fire for brand-new users.
     var activitySince: Date { didSet { persist() } }
-    private var healthWorkoutsAsked: Bool { didSet { persist() } }
     var pendingWorkoutLog = false
 
     /// Set when a notification asks to open the voice log.
@@ -106,7 +105,6 @@ final class AppState {
         workoutLogs = d.data(forKey: "workoutLogs").flatMap { try? JSONDecoder().decode([Workout].self, from: $0) } ?? []
         if d.object(forKey: "activitySince") == nil { d.set(Date.now, forKey: "activitySince") }
         activitySince = d.object(forKey: "activitySince") as? Date ?? .now
-        healthWorkoutsAsked = d.bool(forKey: "healthWorkoutsAsked")
         activityPresets = SharedStore.activityPresets
         dishes = SharedStore.dishes
         checkInMinutes = d.object(forKey: "checkInMinutes") as? Int ?? 21 * 60
@@ -492,9 +490,6 @@ final class AppState {
     func addMeal(_ meal: Meal) {
         loggedMeals.append(meal)
         entriesLogged += 1
-        if healthConnected && !isDemo {
-            Task { await health.saveMeal(calories: meal.calories, date: meal.date) }
-        }
         refreshNudges()
     }
 
@@ -544,14 +539,10 @@ final class AppState {
     func refreshHealth() async {
         if !isDemo, healthConnected {
             async let walks = health.dailyDistance(days: Self.historyDays)
-            async let sleep = health.dailySleep(days: Self.historyDays)
-            async let workouts = health.workouts(days: Self.historyDays)
             let week = Self.weekSoFar()
             async let lastWeekWalk = health.distance(from: week.lastWeekStart, to: week.sameMomentLastWeek)
             walkHistory = await walks
             walkLastWeekByNow = await lastWeekWalk
-            healthSleep = await sleep
-            healthWorkouts = await workouts
         }
         updateWidget()
     }
@@ -590,7 +581,7 @@ final class AppState {
 
     // MARK: Background
 
-    /// Health wakes the app when new walking or sleep data arrive; we re-plan reminders and refresh the widget.
+    /// Health wakes the app when new walking data arrives; we re-plan reminders and refresh the widget.
     func startBackgroundUpdates() {
         guard healthConnected, !isDemo else { return }
         health.observeChanges {
@@ -682,13 +673,6 @@ final class AppState {
     func deleteWorkout(_ workout: Workout) {
         workoutLogs.removeAll { $0.id == workout.id }
         refreshNudges()
-    }
-
-    /// Users who connected Health before workouts existed get asked once for the new permission.
-    func askForWorkoutAccessIfNeeded() async {
-        guard healthConnected, !isDemo, !healthWorkoutsAsked else { return }
-        healthWorkoutsAsked = true
-        _ = await health.requestAuthorization()
     }
 
     // MARK: Sleep check-in
@@ -937,7 +921,6 @@ final class AppState {
         defaults.set(sleepPromptedDay, forKey: "sleepPromptedDay")
         defaults.set(try? enc.encode(workoutLogs), forKey: "workoutLogs")
         defaults.set(activitySince, forKey: "activitySince")
-        defaults.set(healthWorkoutsAsked, forKey: "healthWorkoutsAsked")
         defaults.set(checkInMinutes, forKey: "checkInMinutes")
     }
 

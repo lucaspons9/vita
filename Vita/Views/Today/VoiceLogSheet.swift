@@ -316,7 +316,7 @@ struct VoiceLogSheet: View {
 /// The wait for the estimate, in the style of onboarding: the welcome screen's rings (here protein, carbs and fat)
 /// fill up while the plan builder's checklist ticks off. Progress is by time and holds short of full until `finished`,
 /// when the rings close and a checkmark lands.
-private struct AnalyzingView: View {
+struct AnalyzingView: View {
     var typed: Bool
     var finished: Bool
 

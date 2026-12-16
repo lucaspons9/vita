@@ -38,6 +38,33 @@ enum VitaAPI {
         await request(["audio": audio.base64EncodedString()], transaction: transaction, timeout: 60)
     }
 
+    enum TryResult {
+        case ok([FoodAnalysis])
+        /// Nothing that sounds like food.
+        case noFood
+        /// This onboarding used all its free recordings, or this iPhone all its free onboardings.
+        case limit
+        case unavailable
+    }
+
+    /// Onboarding, "Try it": a recording → meals, like a voice log but free. A few onboardings per iPhone, a few
+    /// recordings in each; `session` is this onboarding run.
+    static func tryLogging(audio: Data, session: UUID) async -> TryResult {
+        let body: [String: String?] = [
+            "purpose": "try", "audio": audio.base64EncodedString(), "device_id": Keychain.deviceID,
+            "session_id": session.uuidString.lowercased(), "today": FoodAnalyzer.dayFormatter.string(from: .now),
+        ]
+        guard let (code, r) = await post(body, timeout: 60) else { return .unavailable }
+        switch code {
+        case 200:
+            let meals = (r.meals ?? []).map(FoodAnalyzer.make).filter { !$0.items.isEmpty }
+            return meals.isEmpty ? .noFood : .ok(meals)
+        case 422: return .noFood
+        case 429: return .limit
+        default: return .unavailable
+        }
+    }
+
     private static func request(_ fields: [String: String?], transaction: String?, timeout: TimeInterval = 30) async -> Analysis? {
         var body = fields
         body["device_id"] = Keychain.deviceID

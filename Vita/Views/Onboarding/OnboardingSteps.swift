@@ -373,51 +373,75 @@ struct HealthStep: View {
 
     var body: some View {
         OnboardingScaffold(title: "Connect to Apple Health",
-                           subtitle: "Vita reads your walking distance and sleep so you never have to log them.",
+                           subtitle: "Only your walking distance, so you never have to log it. Apple will ask you two things:",
                            progress: progress, buttonTitle: "Connect Apple Health",
                            back: back,
                            next: { Task { await state.connectHealth(); next() } },
                            secondary: ("Not now", next)) {
-            HealthIllustration().frame(maxWidth: .infinity)
+            HealthGuide()
         }
     }
 }
 
-struct HealthIllustration: View {
-    @State private var appear = false
-
+/// What to tap in Apple's two permission screens. The second one is easy to get stuck on: its options don't look
+/// selectable, and Allow stays disabled until one is tapped.
+struct HealthGuide: View {
     var body: some View {
-        ZStack {
-            Circle().fill(Palette.card).frame(width: 260, height: 260)
-            HStack(spacing: 46) {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 44))
-                    .foregroundStyle(LinearGradient(colors: [.pink, .red], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 92, height: 92)
-                    .background(RoundedRectangle(cornerRadius: 22).fill(Palette.surface).shadow(color: .black.opacity(0.06), radius: 10, y: 4))
-                Image(systemName: "leaf.fill")
-                    .font(.system(size: 40))
-                    .foregroundStyle(Palette.onInk)
-                    .frame(width: 92, height: 92)
-                    .background(RoundedRectangle(cornerRadius: 22).fill(Palette.ink))
+        VStack(spacing: 12) {
+            step(1, "Turn on walking", "Then tap Continue") {
+                HStack {
+                    Text("Walking + Running Distance")
+                        .font(.system(size: 15))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 8)
+                    Capsule().fill(Palette.steps)
+                        .frame(width: 46, height: 28)
+                        .overlay(alignment: .trailing) {
+                            Circle().fill(.white).padding(3)
+                        }
+                }
             }
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 28))
-                .foregroundStyle(Palette.ink, Palette.onInk)
-                .scaleEffect(appear ? 1 : 0.3)
-                .opacity(appear ? 1 : 0)
-            chip("Walking").offset(x: -90, y: -110)
-            chip("Sleep").offset(x: 95, y: 105)
-            chip("Workouts").offset(x: -80, y: 110)
+            step(2, "Pick how far back", "Then tap Allow") {
+                HStack {
+                    Text("All Recorded Data and Future Data")
+                        .font(.system(size: 15, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 8)
+                    Image(systemName: "hand.tap.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(Palette.steps)
+                }
+            }
         }
-        .onAppear { withAnimation(.spring(duration: 0.6).delay(0.3)) { appear = true } }
+        .foregroundStyle(Palette.ink)
     }
 
-    private func chip(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 15, weight: .medium))
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Capsule().fill(Palette.surface).shadow(color: .black.opacity(0.06), radius: 6, y: 2))
+    private func step(_ number: Int, _ title: String, _ then: String,
+                      @ViewBuilder row: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Text("\(number)")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.onInk)
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Palette.ink))
+                Text(title).font(.system(size: 18, weight: .semibold))
+            }
+            row()
+                .padding(.horizontal, 14)
+                .frame(height: 50)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Palette.surface))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Palette.stroke, lineWidth: 1))
+                .accessibilityElement(children: .combine)
+            Text(then)
+                .font(.system(size: 14))
+                .foregroundStyle(Palette.secondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 22).fill(Palette.card))
     }
 }
 

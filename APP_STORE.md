@@ -14,7 +14,7 @@ Vita is a minimalist health companion that puts food, sleep and walking in one p
 TODAY AT A GLANCE
 • A "Next up" card: what to eat, when to move, when to go to bed
 • Calories and macros against your own plan
-• Kilometers walked and sleep from Apple Health
+• Kilometers walked, from Apple Health
 
 ONE SCORE FOR YOUR DAY
 The Vita Score (0 to 100) combines sleep, activity and food, and compares today with your week.
@@ -34,7 +34,7 @@ ALSO
 • No account, no ads
 
 APPLE HEALTH
-With your permission, Vita reads your walking distance, sleep and workouts, and can save the meals you log as dietary energy.
+With your permission, Vita reads your walking distance. Nothing else.
 
 AI FEATURES (optional)
 Log meals by voice and get AI estimates of calories and macros, several meals at once. Turn them on with a subscription, or with your own OpenAI API key (OpenAI bills your account directly). Without them you can type meals and Vita matches them against its built-in food list.
@@ -67,7 +67,7 @@ Sign-in required: **No**. Add your own name, phone and email as contact.
 
 ```
 No account or login is needed. Complete the short onboarding to reach the app.
-Apple Health access is optional; it is used for walking distance, sleep, workouts and saving dietary energy.
+Apple Health access is optional; it is only used to read walking distance.
 AI features (voice logging and AI calorie estimates) are unlocked by the subscription com.lucaspons.vita.pro.monthly or, alternatively, by the user's own OpenAI API key (You → AI features → Your own OpenAI key). The key is stored only in the device Keychain and the app then calls OpenAI directly with it (it never reaches our server); it is used for that user's own requests only and unlocks no other content. To see the paywall, finish onboarding and try to log a meal by voice.
 Before any food text is sent to our server and OpenAI, the app asks for permission. It can be turned off in You.
 Setting up your usual dishes by voice ("What do you usually eat?", in onboarding) is free: the screen says the recording goes to OpenAI and is not stored, and starting the recording is the user's choice (it can be skipped). Our server limits it per device.

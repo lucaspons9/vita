@@ -34,24 +34,21 @@ final class ScreenshotTests: XCTestCase {
         (inBar.exists ? inBar : app.buttons[label].firstMatch).tap()
     }
 
-    /// Onboarding "What do you usually eat?": ask, loading, and the dish cards (`-voiceDemo`: sample dishes).
-    func testOnboardingDishes() { onboardingDishes(dark: false) }
-    func testDarkOnboardingDishes() { onboardingDishes(dark: true) }
+    /// Onboarding "Try it": the mic, then the meals that come back (`-voiceDemo`: sample meals).
+    func testOnboardingDemo() { onboardingDemo(dark: false) }
+    func testDarkOnboardingDemo() { onboardingDemo(dark: true) }
 
-    private func onboardingDishes(dark: Bool) {
+    private func onboardingDemo(dark: Bool) {
         app = XCUIApplication()
-        app.launchArguments = ["-reset", "-onboardingStep", "dishes", "-voiceDemo"] + (dark ? ["-appearance", "dark"] : [])
+        app.launchArguments = ["-reset", "-onboardingStep", "demo", "-voiceDemo"] + (dark ? ["-appearance", "dark"] : [])
         app.launch()
         let prefix = dark ? "dark-" : ""
         let start = app.buttons["Start talking"].firstMatch
-        guard start.waitForExistence(timeout: 10) else { shot(prefix + "dishes-missing"); return }
-        shot(prefix + "onboarding-dishes")
+        guard start.waitForExistence(timeout: 10) else { shot(prefix + "demo-missing"); return }
+        shot(prefix + "onboarding-demo")
         start.tap()
-        sleep(1)
-        shot(prefix + "onboarding-dishes-loading")
-        let add = app.buttons["Add 9 to My dishes"].firstMatch
-        guard add.waitForExistence(timeout: 10) else { shot(prefix + "dishes-no-results"); return }
-        shot(prefix + "onboarding-dishes-results")
+        guard app.buttons["Add to my log"].firstMatch.waitForExistence(timeout: 10) else { shot(prefix + "demo-no-results"); return }
+        shot(prefix + "onboarding-demo-results")
     }
 
     /// You → "Foods you don't eat" by voice (`-voiceDemo`: a sample list).
@@ -82,7 +79,7 @@ final class ScreenshotTests: XCTestCase {
     /// Every onboarding step, one launch each (`-onboardingStep`), for reviewing the whole flow at once.
     func testOnboardingAllSteps() {
         let steps = ["welcome", "sex", "birth", "height", "weight", "goal", "pace", "activity", "workoutGoal",
-                     "sleep", "priority", "dishes", "health", "building", "plan"]
+                     "sleep", "priority", "demo", "health", "building", "plan"]
         for (i, step) in steps.enumerated() {
             app = XCUIApplication()
             app.launchArguments = ["-reset", "-onboardingStep", step]

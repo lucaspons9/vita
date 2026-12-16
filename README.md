@@ -1,6 +1,6 @@
 # Vita
 
-A minimalist, proactive health companion for iOS: tell it what you ate by voice, it reads your walking distance and sleep from Apple Health, and it tells you what to do next (what to eat before each meal, when to move, when to go to bed). A "busy period" mode shifts the focus to sleep.
+A minimalist, proactive health companion for iOS: tell it what you ate by voice, it reads your walking distance from Apple Health, and it tells you what to do next (what to eat before each meal, when to move, when to go to bed). A "busy period" mode shifts the focus to sleep.
 
 ## Features
 - One-question-per-screen onboarding (sex, age, height, weight, goal, pace, workouts, daily schedule, focus, "What do you usually eat?") → personal plan (kcal + macros, daily km walked, sleep window)
@@ -10,7 +10,7 @@ A minimalist, proactive health companion for iOS: tell it what you ate by voice,
 - **Voice food logging** with **AI features** (subscription, or your own OpenAI API key) (tap the mic, say everything you ate in English or Spanish, tap stop: the audio is transcribed and split by OpenAI into one card per meal with calories, protein, carbs, fat, the meal and the day, e.g. "ayer cené…" lands on yesterday; no transcript is shown). Without AI features, meals can be typed and are matched against a built-in food list.
 - **Vita Score**: one 0–100 number for the day from sleep, activity and food (sleep counts double in a busy period), with a trend vs your week
 - **Proactive reminders** that react to what actually happened: meal reminders disappear once that meal is logged or skipped, the walking nudge only fires when you're behind, wind-down comes earlier after a short night. Actions: *Log by voice*, *Skip this meal*, *Remind me later*. Meal times adapt to when you actually log.
-- **Background updates**: Apple Health background delivery (walking distance hourly, sleep immediately) and iOS background refresh re-plan reminders and refresh widgets without opening the app
+- **Background updates**: Apple Health background delivery (walking distance, hourly) and iOS background refresh re-plan reminders and refresh widgets without opening the app
 - **Busy period**: earlier bedtime, lower walking goal, no calorie cut
 - **Stats**: a "Focus this week" card naming the one thing to work on (sleep, walking and food first, workouts once those are on track), then Sleep (average, nights on goal, sleep debt), Walking (km a day, days on goal, best day), Workouts (this week vs your weekly goal, streak), Food (calories on fully logged days, protein days, logging streak), how sleep shapes your next day, best/worst day, and week / month Trends charts
 - **Dark mode**: You → Display → Appearance (System, the default, Light or Dark). The widgets follow the same setting

@@ -4,6 +4,7 @@
 // Estimating one saved dish ("purpose": "dish", a short name) is free for everyone, FREE_DISH_DAILY a day.
 // Onboarding "What do you usually eat?" ("purpose": "dishes", a recording) is free too: up to ONBOARDING_RUNS
 // onboardings per device, ONBOARDING_RECORDINGS recordings each, and at most MAX_DISHES dishes back.
+// Onboarding "Try it" ("purpose": "try", a recording → meals, like a Pro voice log) is free, on those same caps.
 // "Foods you don't eat" ("purpose": "avoid", a recording → short food names) is free, on the daily dish counter.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Environment, SignedDataVerifier } from "npm:@apple/app-store-server-library@1.6.0";
@@ -277,6 +278,14 @@ async function transcribe(audioB64: string, hint = MEALS_HINT): Promise<string> 
   return String((await res.json()).text ?? "").trim();
 }
 
+/** The user's local date, so "yesterday" means their yesterday. Allows ±1 day around the server's UTC date. */
+function localDay(claimed: unknown): string {
+  const utc = new Date().toISOString().slice(0, 10);
+  return typeof claimed === "string" && DAY.test(claimed) && claimed >= addDays(utc, -1) && claimed <= addDays(utc, 1)
+    ? claimed
+    : utc;
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -307,6 +316,7 @@ Deno.serve(async (req) => {
   if (body.action === "status") return json({ pro, free_remaining: 0 });
 
   if (body.purpose === "dishes") return onboardingDishes(device, body.session_id ?? "", body.audio);
+  if (body.purpose === "try") return onboardingTry(device, body.session_id ?? "", body.audio, body.today);
   if (body.purpose === "avoid") return avoidFoods(device, body.audio, pro);
   if (body.purpose === "nextup") return nextUp(device, pro, (body as Record<string, unknown>).nextup);
 
@@ -318,12 +328,7 @@ Deno.serve(async (req) => {
   if (audio.length > AUDIO_MAX_B64) return json({ error: "audio_too_long" }, 413);
   const text = (body.text ?? "").trim();
   if (!audio && (!text || text.length > (dish ? DISH_MAX_CHARS : 1000))) return json({ error: "bad_text" }, 400);
-  // The user's local date, so "yesterday" means their yesterday. Allow ±1 day around the server's UTC date.
-  const utc = new Date().toISOString().slice(0, 10);
-  const today = typeof body.today === "string" && DAY.test(body.today) && body.today >= addDays(utc, -1) &&
-      body.today <= addDays(utc, 1)
-    ? body.today
-    : utc;
+  const today = localDay(body.today);
 
   // Daily counter: Pro meal logs, or free dish estimates (a device without Pro never uses it for anything else).
   const { data: remaining, error } = await db.rpc("consume_log", {
@@ -376,6 +381,40 @@ async function onboardingDishes(device: string, session: string, audio: unknown)
       return json({ error: "no_food", transcript: said }, 422);
     }
     return json({ dishes, transcript: said, recordings_left: left });
+  } catch (e) {
+    console.error(e);
+    await refund();
+    return json({ error: "ai_unavailable" }, 502);
+  }
+}
+
+/** Onboarding "Try it": a recording of what you ate → meals. Free, on the onboarding caps. */
+async function onboardingTry(device: string, session: string, audio: unknown, day: unknown): Promise<Response> {
+  if (!UUID.test(session)) return json({ error: "bad_session" }, 400);
+  if (typeof audio !== "string" || !audio) return json({ error: "bad_audio" }, 400);
+  if (audio.length > DISHES_AUDIO_MAX_B64) return json({ error: "audio_too_long" }, 413);
+
+  const { data: left, error } = await db.rpc("consume_onboarding_dishes", {
+    p_device: device,
+    p_session: session,
+    p_max_runs: ONBOARDING_RUNS,
+    p_max_recordings: ONBOARDING_RECORDINGS,
+    p_global_daily: ONBOARDING_GLOBAL_DAILY,
+  });
+  if (error) return json({ error: "server" }, 500);
+  if (left === -1) return json({ error: "onboarding_limit" }, 429);
+  if (left === -2) return json({ error: "recording_limit" }, 429);
+  if (left < 0) return json({ error: "busy" }, 503);
+
+  const refund = () => db.rpc("refund_onboarding_dishes", { p_device: device, p_session: session });
+  try {
+    const said = await transcribe(audio);
+    const meals = said ? await analyze(said, localDay(day)) : [];
+    if (meals.length === 0) {
+      await refund();
+      return json({ error: "no_food", transcript: said }, 422);
+    }
+    return json({ meals, transcript: said, recordings_left: left });
   } catch (e) {
     console.error(e);
     await refund();

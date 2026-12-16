@@ -27,6 +27,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     weekHeader(week)
+                        .padding(.top, 14)
 
                     WeekStrip(days: week, marks: marks, selected: selected,
                               canGoForward: weekOffset < 0,
@@ -38,9 +39,9 @@ struct TodayView: View {
                         .padding(.top, 8)
 
                     VStack(spacing: 10) {
-                        FoodCard(day: selected, onVoice: { voiceType = nil; showVoiceLog = true })
-                        SleepCard(day: selected)
-                        MoveCard(day: selected, onWorkout: { showWorkoutLog = true })
+                        FoodCard(day: selected, week: week, onVoice: { voiceType = nil; showVoiceLog = true })
+                        SleepCard(day: selected, week: week)
+                        MoveCard(day: selected, week: week, onWorkout: { showWorkoutLog = true })
                     }
                     .padding(.top, 2)
                 }
@@ -66,7 +67,6 @@ struct TodayView: View {
                 // Coming back on a new day: start from today again.
                 if !cal.isDate(lastActive, inSameDayAs: .now) { goToToday() }
                 lastActive = .now
-                await state.askForWorkoutAccessIfNeeded()
                 state.reloadShared()
                 await state.refreshHealth()
             }
@@ -314,7 +314,48 @@ private struct ProgressBar: View {
     }
 }
 
-/// The one layout all three cards share: name, value against the goal, a bar, anything extra, then the actions.
+/// The week at a glance: one bar per day against a dashed goal line, the picked day in full colour.
+private struct WeekBars: View {
+    var values: [Double]
+    var goal: Double
+    var selectedIndex: Int?
+    var color: Color
+
+    private let height: CGFloat = 48
+
+    var body: some View {
+        let top = max(goal * 1.15, values.max() ?? 0, 1)
+        HStack(alignment: .bottom, spacing: 5) {
+            ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                Capsule()
+                    .fill(value > 0 ? color.opacity(index == selectedIndex ? 1 : 0.28) : Palette.track)
+                    .frame(width: 8, height: max(8, height * value / top))
+            }
+        }
+        .frame(height: height, alignment: .bottom)
+        .overlay(alignment: .bottom) {
+            GoalLine()
+                .stroke(Palette.secondary.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                .frame(height: 1)
+                .offset(y: -height * goal / top)
+        }
+        .animation(.smooth, value: values)
+        .animation(.smooth, value: selectedIndex)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct GoalLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        }
+    }
+}
+
+/// The one layout all three cards share: name, value against the goal and the week's bars, a progress bar, anything
+/// extra, then the actions.
 private struct PillarCard<Extra: View, Actions: View>: View {
     var color: Color
     var symbol: String
@@ -323,17 +364,22 @@ private struct PillarCard<Extra: View, Actions: View>: View {
     var value: String
     var goal: String
     var progress: Double
+    var week: [Double]
+    var target: Double
+    var selectedIndex: Int?
     @ViewBuilder var extra: Extra
     @ViewBuilder var actions: Actions
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Image(systemName: symbol).foregroundStyle(color).frame(width: 18)
                     Text(title)
-                    Spacer(minLength: 8)
-                    Text(note).fontWeight(.regular).foregroundStyle(Palette.secondary)
+                    if !note.isEmpty {
+                        Text("· \(note)").fontWeight(.regular).foregroundStyle(Palette.secondary)
+                    }
                 }
                 .font(.system(size: 14, weight: .semibold))
                 .lineLimit(1)
@@ -349,7 +395,10 @@ private struct PillarCard<Extra: View, Actions: View>: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+            WeekBars(values: week, goal: target, selectedIndex: selectedIndex, color: color)
+            }
             ProgressBar(value: progress, color: color)
             extra
             HStack(spacing: 8) { actions }
@@ -395,6 +444,7 @@ private struct CardButton: View {
 private struct FoodCard: View {
     @Environment(AppState.self) private var state
     var day: Date
+    var week: [Date]
     var onVoice: () -> Void
 
     var body: some View {
@@ -404,11 +454,14 @@ private struct FoodCard: View {
         PillarCard(color: Palette.food, symbol: "fork.knife", title: "Food",
                    note: meals.isEmpty ? "Nothing logged" : "\(meals.count) meal\(meals.count == 1 ? "" : "s")",
                    value: kcal.formatted(), goal: "of \(plan.calories.formatted()) kcal",
-                   progress: Double(kcal) / Double(max(plan.calories, 1))) {
+                   progress: Double(kcal) / Double(max(plan.calories, 1)),
+                   week: week.map { d in Double(state.meals(on: d).reduce(0) { $0 + $1.calories }) },
+                   target: Double(plan.calories),
+                   selectedIndex: week.firstIndex { Calendar.vita.isDate($0, inSameDayAs: day) }) {
             HStack(spacing: 12) {
-                macro("Protein", meals.reduce(0) { $0 + $1.protein }, plan.protein)
-                macro("Carbs", meals.reduce(0) { $0 + $1.carbs }, plan.carbs)
-                macro("Fat", meals.reduce(0) { $0 + $1.fat }, plan.fat)
+                macro("Protein", meals.reduce(0) { $0 + $1.protein }, plan.protein, Palette.protein)
+                macro("Carbs", meals.reduce(0) { $0 + $1.carbs }, plan.carbs, Palette.carbs)
+                macro("Fat", meals.reduce(0) { $0 + $1.fat }, plan.fat, Palette.fat)
             }
         } actions: {
             // Logs to the day shown. Without AI features the sheet offers them and lets you type instead.
@@ -417,12 +470,14 @@ private struct FoodCard: View {
         }
     }
 
-    private func macro(_ name: String, _ value: Int, _ goal: Int) -> some View {
+    private func macro(_ name: String, _ value: Int, _ goal: Int, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(name).font(.system(size: 12)).foregroundStyle(Palette.secondary)
             (Text("\(value)").fontWeight(.semibold) + Text(" / \(goal) g").foregroundStyle(Palette.secondary))
                 .font(.system(size: 13))
                 .monospacedDigit()
+            ProgressBar(value: Double(value) / Double(max(goal, 1)), color: color, height: 4)
+                .padding(.top, 3)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
@@ -435,6 +490,7 @@ private struct FoodCard: View {
 private struct SleepCard: View {
     @Environment(AppState.self) private var state
     var day: Date
+    var week: [Date]
 
     var body: some View {
         let known = state.sleepHours(for: day)
@@ -446,7 +502,10 @@ private struct SleepCard: View {
         }
         PillarCard(color: Palette.sleep, symbol: "moon.fill", title: "Sleep", note: source,
                    value: Coach.formatHours(hours), goal: "of \(Coach.formatHours(state.plan.sleepHours))",
-                   progress: hours / max(state.plan.sleepHours, 1)) {
+                   progress: hours / max(state.plan.sleepHours, 1),
+                   week: week.map { $0 > .now ? 0 : state.sleepHours(for: $0) },
+                   target: state.plan.sleepHours,
+                   selectedIndex: week.firstIndex { Calendar.vita.isDate($0, inSameDayAs: day) }) {
         } actions: {
             CardButton(text: "30 min", symbol: "minus", color: Palette.sleep) { state.adjustSleep(on: day, by: -30) }
                 .accessibilityLabel("30 minutes less sleep")
@@ -459,6 +518,7 @@ private struct SleepCard: View {
 private struct MoveCard: View {
     @Environment(AppState.self) private var state
     var day: Date
+    var week: [Date]
     var onWorkout: () -> Void
 
     var body: some View {
@@ -468,7 +528,10 @@ private struct MoveCard: View {
         PillarCard(color: Palette.steps, symbol: "figure.walk", title: "Walk",
                    note: minutes > 0 ? "\(minutes) min workout" : "",
                    value: formatMeters(walked), goal: "of \(formatMeters(state.plan.walkMeters))",
-                   progress: Double(walked) / Double(max(state.plan.walkMeters, 1))) {
+                   progress: Double(walked) / Double(max(state.plan.walkMeters, 1)),
+                   week: week.map { d in state.walkHistory.first { Calendar.current.isDate($0.date, inSameDayAs: d) }?.value ?? 0 },
+                   target: Double(state.plan.walkMeters),
+                   selectedIndex: week.firstIndex { Calendar.vita.isDate($0, inSameDayAs: day) }) {
         } actions: {
             if presets.isEmpty {
                 CardButton(text: "Log workout", symbol: "plus", color: Palette.steps, action: onWorkout)
