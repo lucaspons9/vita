@@ -28,7 +28,7 @@ final class AudioRecorder {
         }
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .spokenAudio, options: .duckOthers)
+            try session.setCategory(.record, mode: .default)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
             // Speech only: 16 kHz mono AAC at 32 kbps is ~4 KB a second.
             let settings: [String: Any] = [
