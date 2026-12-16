@@ -5,42 +5,42 @@ Result: ** TEST SUCCEEDED **
 
 
 --- last lines ---
-    t =     6.99s Added attachment named 'widgets'
-    t =     7.00s Swipe up Target Application 'com.lucaspons.vita'
-    t =     7.00s     Wait for com.lucaspons.vita to idle
-    t =     7.01s     Find the Target Application 'com.lucaspons.vita'
-    t =     7.14s     Check for interrupting elements affecting "Vita" Application
-    t =     7.25s     Synthesize event
-    t =     7.68s     Wait for com.lucaspons.vita to idle
-    t =    11.05s Added attachment named 'widgets-2'
-    t =    11.06s Swipe up Target Application 'com.lucaspons.vita'
-    t =    11.06s     Wait for com.lucaspons.vita to idle
-    t =    11.06s     Find the Target Application 'com.lucaspons.vita'
-    t =    11.21s     Check for interrupting elements affecting "Vita" Application
-    t =    11.32s     Synthesize event
-    t =    11.75s     Wait for com.lucaspons.vita to idle
-    t =    13.76s Added attachment named 'widgets-3'
-    t =    13.76s Swipe up Target Application 'com.lucaspons.vita'
-    t =    13.76s     Wait for com.lucaspons.vita to idle
-    t =    13.79s     Find the Target Application 'com.lucaspons.vita'
-    t =    13.86s     Check for interrupting elements affecting "Vita" Application
-    t =    13.95s     Synthesize event
-    t =    14.38s     Wait for com.lucaspons.vita to idle
-    t =    16.10s Added attachment named 'widgets-4'
-    t =    16.10s Tear Down
-Test Case '-[VitaUITests.ScreenshotTests testWidgets]' passed (16.373 seconds).
-Test Suite 'ScreenshotTests' passed at 2026-12-16 11:46:27.515.
-	 Executed 8 tests, with 0 failures (0 unexpected) in 269.805 (269.819) seconds
-Test Suite 'VitaUITests.xctest' passed at 2026-12-16 11:46:27.516.
-	 Executed 8 tests, with 0 failures (0 unexpected) in 269.805 (269.821) seconds
-Test Suite 'All tests' passed at 2026-12-16 11:46:27.516.
-	 Executed 8 tests, with 0 failures (0 unexpected) in 269.805 (269.824) seconds
-2026-12-16 11:46:28.906 xcodebuild[3376:15604] [MT] IDETestOperationsObserverDebug: 325.747 elapsed -- Testing started completed.
-2026-12-16 11:46:28.906 xcodebuild[3376:15604] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
-2026-12-16 11:46:28.906 xcodebuild[3376:15604] [MT] IDETestOperationsObserverDebug: 325.747 sec, +325.747 sec -- end
+    t =     6.77s Added attachment named 'widgets'
+    t =     6.77s Swipe up Target Application 'com.lucaspons.vita'
+    t =     6.77s     Wait for com.lucaspons.vita to idle
+    t =     6.77s     Find the Target Application 'com.lucaspons.vita'
+    t =     6.92s     Check for interrupting elements affecting "Vita" Application
+    t =     7.02s     Synthesize event
+    t =     7.44s     Wait for com.lucaspons.vita to idle
+    t =    10.94s Added attachment named 'widgets-2'
+    t =    10.94s Swipe up Target Application 'com.lucaspons.vita'
+    t =    10.94s     Wait for com.lucaspons.vita to idle
+    t =    10.95s     Find the Target Application 'com.lucaspons.vita'
+    t =    11.08s     Check for interrupting elements affecting "Vita" Application
+    t =    11.22s     Synthesize event
+    t =    11.65s     Wait for com.lucaspons.vita to idle
+    t =    13.79s Added attachment named 'widgets-3'
+    t =    13.79s Swipe up Target Application 'com.lucaspons.vita'
+    t =    13.79s     Wait for com.lucaspons.vita to idle
+    t =    13.80s     Find the Target Application 'com.lucaspons.vita'
+    t =    13.94s     Check for interrupting elements affecting "Vita" Application
+    t =    14.04s     Synthesize event
+    t =    14.48s     Wait for com.lucaspons.vita to idle
+    t =    16.21s Added attachment named 'widgets-4'
+    t =    16.21s Tear Down
+Test Case '-[VitaUITests.ScreenshotTests testWidgets]' passed (16.498 seconds).
+Test Suite 'ScreenshotTests' passed at 2026-12-16 12:36:25.181.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 287.512 (287.523) seconds
+Test Suite 'VitaUITests.xctest' passed at 2026-12-16 12:36:25.183.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 287.512 (287.525) seconds
+Test Suite 'All tests' passed at 2026-12-16 12:36:25.184.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 287.512 (287.527) seconds
+2026-12-16 12:36:27.465 xcodebuild[4412:18706] [MT] IDETestOperationsObserverDebug: 357.053 elapsed -- Testing started completed.
+2026-12-16 12:36:27.465 xcodebuild[4412:18706] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-16 12:36:27.465 xcodebuild[4412:18706] [MT] IDETestOperationsObserverDebug: 357.053 sec, +357.053 sec -- end
 
 Test session results, code coverage, and logs:
-	/Users/runner/Library/Developer/Xcode/DerivedData/Vita-ahvsjajkmswxyuavnkantcmmgpwe/Logs/Test/Test-Vita-2026.12.16_11-38-35-+0000.xcresult
+	/Users/runner/Library/Developer/Xcode/DerivedData/Vita-ahvsjajkmswxyuavnkantcmmgpwe/Logs/Test/Test-Vita-2026.12.16_12-27-16-+0000.xcresult
 
 ** TEST SUCCEEDED **
 
