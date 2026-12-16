@@ -504,7 +504,7 @@ final class AppState {
     func adjustSleep(on day: Date = .now, by minutes: Int) {
         let known = sleepHours(for: day)
         let current = known > 0 ? known : usualSleepHours
-        let hours = min(max(((current * 60 + Double(minutes)) / 15).rounded() * 15 / 60, 0), 14)
+        let hours = min(max((current * 60 + Double(minutes)).rounded() / 60, 0), 14)
         logSleep(hours: hours, quality: sleepLog(for: day)?.quality, for: day)
     }
 

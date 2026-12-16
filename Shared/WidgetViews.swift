@@ -33,8 +33,8 @@ private struct Pill: View {
 
 // MARK: Quick log
 
-/// Medium widget that replaces the separate Sleep and Activity widgets. Top: sleep and walking this week so far,
-/// each against last week at the same point (Thursday 6 pm vs last Thursday 6 pm), and today's food calories
+/// Medium widget that replaces the separate Sleep and Activity widgets. Top: last night's sleep and today's walking with this week's averages,
+/// each average against last week at the same point (Thursday 6 pm vs last Thursday 6 pm), and today's food calories
 /// against the plan, which nudges you to log when nothing is in yet. Bottom: one row of buttons:
 /// your two usual activities, −30 / +30 min for last night's sleep and the mic to dictate food.
 struct QuickLogWidgetView: View {
@@ -47,8 +47,8 @@ struct QuickLogWidgetView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
                 column("Sleep", symbol: "moon.fill", color: Palette.sleep,
-                       value: snapshot.sleepWeekAvg.map { formatHM(hours: $0) } ?? "–",
-                       detail: "avg this week",
+                       value: snapshot.lastNight > 0 ? formatHM(hours: snapshot.lastNight) : "–",
+                       detail: snapshot.sleepWeekAvg.map { "last night · \(formatHM(hours: $0)) avg" } ?? "last night",
                        delta: snapshot.sleepWeekDelta.map { Delta(value: $0 * 60, text: formatHM(minutes: Int(abs($0 * 60).rounded()))) })
                 column("Walking", symbol: "figure.walk", color: Palette.steps,
                        value: formatKm(snapshot.walkedKm),

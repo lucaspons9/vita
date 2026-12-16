@@ -56,7 +56,7 @@ enum SharedStore {
     /// −/+ on the Quick log widget: changes last night right away. Tomorrow starts again from your usual night.
     static func adjustSleep(minutes: Int, now: Date = .now) {
         guard var snapshot = WidgetSnapshot.load() else { return }
-        let hours = min(max(((snapshot.lastNight * 60 + Double(minutes)) / 15).rounded() * 15 / 60, 0), 14)
+        let hours = min(max((snapshot.lastNight * 60 + Double(minutes)).rounded() / 60, 0), 14)
         let key = dayKey(now)
         let previous = sleepLogs.first { $0.day == key }
         sleepLogs = Array(sleepLogs.filter { $0.day != key }.suffix(60)) + [SleepLog(day: key, hours: hours, quality: previous?.quality)]
