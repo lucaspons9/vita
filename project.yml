@@ -54,6 +54,7 @@ targets:
     sources:
       - VitaTests
       - Vita/Services/Insights.swift
+      - Vita/Services/MealGroups.swift
       - Shared/Meal.swift
       - Shared/VitaScore.swift
       - Shared/Distance.swift

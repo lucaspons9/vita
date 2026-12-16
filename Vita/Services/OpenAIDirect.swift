@@ -207,6 +207,9 @@ enum OpenAIDirect {
           "el lunes" = the most recent Monday). null if the user didn't say a day (it then means the day being logged).
         - dish: what they said they ate for that meal, in their words and language, tidied up.
         - title: a short meal name in the user's language.
+        - standard: the same meal as a fixed list of its main components, ALWAYS in English, lowercase, singular, plain
+          food names with no cooking methods, brands, sizes or adjectives, most important first, comma-separated
+          (e.g. "chicken, rice, salad"). The same food must always get exactly the same standard, whatever the wording.
         - items: each food with a realistic portion (use any quantity they gave; otherwise a typical adult portion,
           Spanish portions for Spanish dishes). calories in kcal; protein, carbs, fat in grams. Count cooking oil
           and sauces where the dish usually has them, and drinks with calories (beer, wine, juice, milk in coffee).
@@ -253,12 +256,13 @@ enum OpenAIDirect {
         ]
         let meal: [String: Any] = [
             "type": "object", "additionalProperties": false,
-            "required": ["type", "date", "dish", "title", "health_score", "items"],
+            "required": ["type", "date", "dish", "title", "standard", "health_score", "items"],
             "properties": [
                 "type": ["type": ["string", "null"], "enum": ["breakfast", "lunch", "dinner", "snack", NSNull()]] as [String: Any],
                 "date": nullable("string"),
                 "dish": ["type": "string"],
                 "title": ["type": "string"],
+                "standard": ["type": "string"],
                 "health_score": ["type": "integer"],
                 "items": ["type": "array", "items": item] as [String: Any],
             ] as [String: Any],

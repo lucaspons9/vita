@@ -5,6 +5,8 @@ struct FoodAnalysis: Equatable, Identifiable {
     var title: String
     var items: [FoodItem]
     var healthScore: Int
+    /// The meal's main components in a fixed form ("chicken, rice, salad"), for grouping repeats in Stats.
+    var standard = ""
     /// Meal the user named ("for lunch…"), if any.
     var type: MealType? = nil
     /// What the user said they ate for this meal, in their words.
@@ -196,6 +198,7 @@ enum FoodAnalyzer {
         var type: String?
         var dish: String?
         var date: String?
+        var standard: String?
     }
 
     static func make(_ p: Payload) -> FoodAnalysis {
@@ -206,6 +209,7 @@ enum FoodAnalyzer {
                          carbs: Int($0.carbs.rounded()), fat: Int($0.fat.rounded()))
             },
             healthScore: min(max(p.health_score, 1), 10),
+            standard: p.standard?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "",
             type: p.type.flatMap(MealType.init(rawValue:)),
             dish: p.dish ?? "",
             day: p.date.flatMap { dayFormatter.date(from: $0) }.flatMap { $0 <= .now ? $0 : nil }
@@ -366,7 +370,8 @@ enum LocalFoodEstimator {
     private static func analysis(_ items: [FoodItem], _ scores: [Int]) -> FoodAnalysis {
         let title = items.count == 1 ? items[0].name : items.prefix(2).map(\.name).joined(separator: " & ")
         let score = scores.reduce(0, +) / max(scores.count, 1)
-        return FoodAnalysis(title: title, items: items, healthScore: score)
+        return FoodAnalysis(title: title, items: items, healthScore: score,
+                            standard: items.map { $0.name.lowercased() }.joined(separator: ", "))
     }
 
     private static func matches(_ text: String) -> (items: [FoodItem], scores: [Int]) {

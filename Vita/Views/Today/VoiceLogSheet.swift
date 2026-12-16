@@ -300,7 +300,8 @@ struct VoiceLogSheet: View {
         for r in results {
             let type = r.type ?? mealType
             state.addMeal(Meal(date: state.mealDate(type, on: r.day ?? day), type: type, title: r.title,
-                               transcript: r.dish.isEmpty ? sentText : r.dish, items: r.items, healthScore: r.healthScore))
+                               transcript: r.dish.isEmpty ? sentText : r.dish, items: r.items, healthScore: r.healthScore,
+                               standard: r.standard.isEmpty ? nil : r.standard))
         }
         dismiss()
     }

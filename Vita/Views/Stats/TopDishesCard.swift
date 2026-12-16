@@ -75,18 +75,13 @@ struct TopDishesCard: View {
         }
     }
 
-    /// Meals grouped by name, most eaten first.
+    /// Meals grouped by food (see `MealGroups`), most eaten first.
     private static func rows(_ meals: [Meal]) -> [Row] {
-        let groups = Dictionary(grouping: meals) { meal in
-            meal.title.trimmingCharacters(in: .whitespaces).lowercased()
-        }
-        return groups.compactMap { key, meals -> Row? in
-            guard let first = meals.first else { return nil }
-            let name = first.title
-            guard !name.isEmpty else { return nil }
-            let calories = meals.reduce(0) { $0 + $1.calories } / meals.count
-            let type = Dictionary(grouping: meals, by: \.type).max { $0.value.count < $1.value.count }?.key ?? first.type
-            return Row(id: key, name: name, symbol: type.symbol, count: meals.count, calories: calories)
+        MealGroups.group(meals).enumerated().compactMap { i, group -> Row? in
+            guard !group.name.isEmpty else { return nil }
+            let calories = group.meals.reduce(0) { $0 + $1.calories } / group.meals.count
+            let type = Dictionary(grouping: group.meals, by: \.type).max { $0.value.count < $1.value.count }?.key ?? .lunch
+            return Row(id: "\(i)-\(group.name)", name: group.name, symbol: type.symbol, count: group.meals.count, calories: calories)
         }
         .sorted { ($0.count, $0.calories) > ($1.count, $1.calories) }
     }

@@ -173,7 +173,8 @@ struct LogDemoStep: View {
         for meal in meals {
             let type = meal.type ?? .snack
             state.addMeal(Meal(date: state.mealDate(type, on: meal.day ?? .now), type: type, title: meal.title,
-                               transcript: meal.dish, items: meal.items, healthScore: meal.healthScore))
+                               transcript: meal.dish, items: meal.items, healthScore: meal.healthScore,
+                               standard: meal.standard.isEmpty ? nil : meal.standard))
         }
         // Coming back to this page shouldn't offer to add them twice.
         meals = []

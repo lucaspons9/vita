@@ -42,6 +42,8 @@ struct Meal: Codable, Identifiable, Equatable {
     var healthScore: Int
     /// Set on meals logged from a saved dish, in older versions of the app.
     var dishID: UUID? = nil
+    /// The meal's main components in a fixed English form ("chicken, rice, salad"), from the AI; nil on older meals.
+    var standard: String? = nil
 
     var calories: Int { items.reduce(0) { $0 + $1.calories } }
     var protein: Int { items.reduce(0) { $0 + $1.protein } }
