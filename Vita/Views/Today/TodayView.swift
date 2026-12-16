@@ -26,24 +26,30 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    weekHeader(week)
-                        .padding(.top, 14)
+                    titleRow
+                        .padding(.top, 10)
 
-                    WeekStrip(days: week, marks: marks, selected: selected,
-                              canGoForward: weekOffset < 0,
-                              onSelect: { selected = cal.startOfDay(for: $0) },
-                              onMoveWeek: moveWeek)
-                        .padding(.top, 4)
-
-                    dayHeader
-                        .padding(.top, 8)
+                    HStack(spacing: 0) {
+                        arrow("chevron.left", label: "Previous week") { moveWeek(-1) }
+                        WeekStrip(days: week, marks: marks, selected: selected,
+                                  canGoForward: weekOffset < 0,
+                                  onSelect: { selected = cal.startOfDay(for: $0) },
+                                  onMoveWeek: moveWeek)
+                        arrow("chevron.right", label: "Next week") { moveWeek(1) }
+                            .disabled(weekOffset == 0)
+                            .opacity(weekOffset == 0 ? 0.25 : 1)
+                    }
+                    // The arrows sit in the screen margin, so the days keep their width.
+                    .padding(.horizontal, -14)
+                    .padding(.top, 6)
 
                     VStack(spacing: 10) {
                         FoodCard(day: selected, week: week, onVoice: { voiceType = nil; showVoiceLog = true })
                         SleepCard(day: selected, week: week)
                         MoveCard(day: selected, week: week, onWorkout: { showWorkoutLog = true })
                     }
-                    .padding(.top, 2)
+                    .background(alignment: .top) { DayNotch(index: Double(week.firstIndex { cal.isDate($0, inSameDayAs: selected) } ?? 0)).fill(Palette.surface).frame(height: 14).offset(y: -13) }
+                    .padding(.top, 18)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
@@ -110,30 +116,41 @@ struct TodayView: View {
         showVoiceLog = true
     }
 
-    private func weekTitle(_ week: [Date]) -> String {
-        switch weekOffset {
-        case 0: return "This week"
-        case -1: return "Last week"
-        default:
-            guard let first = week.first, let last = week.last else { return "" }
-            return (first..<last).formatted(.interval.day().month(.abbreviated))
-        }
-    }
-
-    /// "‹ This week ›" to move between weeks, and the busy week switch.
-    private func weekHeader(_ week: [Date]) -> some View {
-        HStack(spacing: 0) {
-            arrow("chevron.left", label: "Previous week") { moveWeek(-1) }
-            Text(weekTitle(week))
-                .font(.system(size: 15, weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(minWidth: 92)
-                .contentTransition(.opacity)
-            arrow("chevron.right", label: "Next week") { moveWeek(1) }
-                .disabled(weekOffset == 0)
-                .opacity(weekOffset == 0 ? 0.25 : 1)
-            Spacer(minLength: 8)
+    /// The day on show: "Today", or its date when another day is picked. Busy week on the right.
+    private var titleRow: some View {
+        let isToday = cal.isDateInToday(selected)
+        return HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(isToday ? "Today" : selected.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                    .font(.system(size: 32, weight: .bold))
+                    .contentTransition(.opacity)
+                if isToday {
+                    Text(selected.formatted(.dateTime.day().month(.abbreviated)))
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(Palette.secondary)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            if !isToday {
+                Button("Back to today") { goToToday() }
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(height: 44)
+            }
+            Button { detailDay = SelectedDay(date: selected) } label: {
+                Image(systemName: "list.bullet")
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(Palette.surface))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Everything logged that day")
             Button { showFocus = true } label: {
                 Image(systemName: state.focusSleep ? "moon.zzz.fill" : "moon.zzz")
                     .font(.system(size: 16, weight: .semibold))
@@ -147,48 +164,17 @@ struct TodayView: View {
             .accessibilityLabel("Busy week")
             .accessibilityValue(state.focusSleep ? "On: lighter goals, more sleep" : "Off")
         }
-        // The first arrow's glyph lines up with the cards' edge.
-        .padding(.leading, -12)
     }
 
     private func arrow(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 14, weight: .bold))
-                .frame(width: 44, height: 44)
+                .frame(width: 30, height: 64)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(label)
-    }
-
-    /// Names the day the three cards belong to, with the way to everything logged that day.
-    private var dayHeader: some View {
-        let isToday = cal.isDateInToday(selected)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(isToday ? "Today" : selected.formatted(.dateTime.weekday(.wide)))
-                .font(.system(size: 28, weight: .bold))
-                .contentTransition(.opacity)
-            Text(selected.formatted(.dateTime.day().month(.abbreviated)))
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Palette.secondary)
-            Spacer(minLength: 4)
-            if !isToday {
-                Button("Back to today") { goToToday() }
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(height: 44)
-            }
-            Button { detailDay = SelectedDay(date: selected) } label: {
-                Image(systemName: "list.bullet")
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 44, height: 44, alignment: .trailing)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel("Everything logged that day")
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
     }
 }
 
@@ -232,7 +218,7 @@ private struct WeekStrip: View {
     var body: some View {
         let cal = Calendar.vita
         let today = cal.startOfDay(for: .now)
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             ForEach(Array(days.enumerated()), id: \.element) { index, day in
                 let isToday = cal.isDate(day, inSameDayAs: today)
                 let isSelected = cal.isDate(day, inSameDayAs: selected)
@@ -593,5 +579,25 @@ struct FocusSheet: View {
             Text(differs ? to : "Same").fontWeight(.semibold)
         }
         .font(.system(size: 15))
+    }
+}
+
+/// The small point on top of the first card, under the picked day: it says whose food, sleep and walking these are.
+private struct DayNotch: Shape {
+    var index: Double
+    var animatableData: Double {
+        get { index }
+        set { index = newValue }
+    }
+    func path(in rect: CGRect) -> Path {
+        let cell = (rect.width - 32 - 12) / 7
+        let x = 16 + index * (cell + 2) + cell / 2
+        let w: CGFloat = 22, b = rect.maxY
+        var p = Path()
+        p.move(to: CGPoint(x: x - w, y: b))
+        p.addCurve(to: CGPoint(x: x, y: rect.minY), control1: CGPoint(x: x - w / 2, y: b), control2: CGPoint(x: x - w / 3, y: rect.minY))
+        p.addCurve(to: CGPoint(x: x + w, y: b), control1: CGPoint(x: x + w / 3, y: rect.minY), control2: CGPoint(x: x + w / 2, y: b))
+        p.closeSubpath()
+        return p
     }
 }
