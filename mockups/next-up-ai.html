@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Next up with AI suggestions</title>
+<style>
+:root{--page:#141416;--bg:#000;--sf:#1c1c1e;--card:#2b2b2b;--ink:#f5f5f5;--sec:#9999a3;--tr:#2f2f33;
+--sleep:#8782ff;--steps:#40d180;--food:#ff9952;--p:#f5737d;--c:#f7b852;--f:#73a3ff}
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;padding:28px 32px 40px;-webkit-font-smoothing:antialiased}
+h1{font-size:22px;margin-bottom:4px}.lede{color:var(--sec);font-size:14px;margin-bottom:26px;max-width:1180px;line-height:1.45}
+main{display:flex;gap:34px;flex-wrap:wrap}
+section{width:390px}
+.cap{font-size:13px;font-weight:700;color:var(--sec);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.desc{font-size:14px;line-height:1.4;color:var(--sec);margin-bottom:14px;min-height:96px}
+.phone{width:390px;height:844px;border-radius:54px;background:var(--bg);overflow:hidden;position:relative;box-shadow:0 0 0 10px #2c2c2e,0 24px 50px rgba(0,0,0,.5)}
+.status{height:54px;display:flex;justify-content:space-between;align-items:center;padding:6px 36px 0 52px;font-weight:600;font-size:16px}
+.status i{font-style:normal;font-size:12px;letter-spacing:1px}
+svg{display:block}.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums}
+.tabs{position:absolute;left:14px;right:14px;bottom:20px;display:flex;gap:10px;align-items:center}
+.tabbar{flex:1;height:60px;border-radius:99px;background:#1c1c1e;border:1px solid #2e2e30;display:flex;align-items:center;justify-content:space-around;font-size:10px;font-weight:600}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 20px;border-radius:99px}.tabbar .on{background:#3a3a3c}
+.plus{width:60px;height:60px;border-radius:50%;background:#f5f5f5;color:#111;display:grid;place-items:center;font-size:30px;font-weight:300}
+.hdr{padding:8px 20px 0;display:flex;justify-content:space-between;align-items:flex-end}
+.hdr small{display:block;color:var(--sec);font-size:15px;font-weight:500}
+.hdr b{font-size:34px;font-weight:800;letter-spacing:-.5px;line-height:1.15}
+.hbtns{display:flex;gap:8px;margin-bottom:6px}
+.pillbtn{background:var(--sf);border:1px solid #2c2c2e;border-radius:99px;height:36px;padding:0 13px;font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center}
+.round{width:36px;padding:0;justify-content:center}
+.strip{margin:10px 14px 0;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.strip > div{border-radius:16px;padding:6px 0 7px}
+.strip .dl{font-size:11px;color:var(--sec);font-weight:600}
+.strip .dn{font-size:17px;font-weight:700;color:#6a6a70;margin-top:1px}
+.strip .past .dn{color:var(--ink)}
+.strip .sel{background:#f5f5f5}.strip .sel .dl{color:#555}.strip .sel .dn{color:#111}
+.lines{display:flex;flex-direction:column;gap:2px;align-items:center;margin-top:5px}
+.lines i{width:22px;height:3px;border-radius:2px;background:#2c2c2e}.strip .sel .lines i{background:#d4d4d8}
+.body{position:absolute;left:20px;right:20px}
+.card{background:#1c1c1e;border:1px solid #2e2e30;border-radius:28px;padding:14px 16px;position:relative;overflow:hidden}
+.glow{position:absolute;width:240px;height:240px;border-radius:50%;filter:blur(44px);right:-90px;top:-130px;opacity:.32}
+.rel{position:relative}
+.lbl{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600;color:var(--sec)}
+.ring{position:relative;flex:none}.ring svg{transform:rotate(-90deg)}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mrow{display:flex;justify-content:space-between;font-size:12px;color:var(--sec);margin-top:6px}.mrow b{color:var(--ink)}
+.mb{height:5px;border-radius:5px;background:var(--tr);margin-top:4px;overflow:hidden}.mb i{display:block;height:100%;border-radius:5px}
+.bigbtn{height:46px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:16px}
+.sq{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tile{padding:12px 13px 12px}
+.tile b{display:block;font-size:25px;font-weight:800;margin-top:4px;letter-spacing:-.3px}
+.tile small{font-size:12px;color:var(--sec)}
+.tile .acts{display:flex;gap:6px;margin-top:10px}
+.tile .ab{flex:1;height:36px;border-radius:99px;display:grid;place-items:center;font-size:14px;font-weight:700}
+.thin{height:5px;border-radius:4px;background:var(--tr);margin-top:8px;overflow:hidden}.thin i{display:block;height:100%;border-radius:4px}
+.nx .top{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--sec);font-weight:600}
+.nx .ai{display:inline-flex;gap:4px;align-items:center;color:var(--food);font-weight:700;font-size:11.5px;background:color-mix(in srgb,var(--food) 14%,transparent);padding:3px 8px;border-radius:99px}
+.nx h3{font-size:17px;font-weight:700;margin-top:5px;line-height:1.25}
+.nx p{font-size:12.5px;color:var(--sec);margin-top:3px}
+.nx .btns{display:flex;gap:8px;margin-top:10px}
+.nx .b{height:34px;padding:0 14px;border-radius:99px;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700}
+/* onboarding */
+.ob{position:absolute;inset:54px 0 0;padding:8px 22px 0;background:#000}
+.obtop{display:flex;align-items:center;gap:20px;margin-top:8px}
+.cbtn{width:44px;height:44px;border-radius:50%;background:var(--sf);display:grid;place-items:center;font-size:20px}
+.prog{flex:1;height:4px;border-radius:4px;background:#383838}.prog i{display:block;height:100%;width:78%;background:var(--ink);border-radius:4px}
+.ob h2{font-size:34px;font-weight:700;margin-top:28px;line-height:1.1}
+.ob .sub{font-size:17px;color:var(--sec);margin-top:8px;line-height:1.35}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{padding:10px 14px;border-radius:99px;background:var(--sf);border:1px solid #2e2e30;font-size:15px;font-weight:600}
+.chip.on{background:var(--ink);color:#111;border-color:var(--ink)}
+.add{margin-top:16px;display:flex;align-items:center;gap:10px;background:var(--sf);border:1px solid #2e2e30;border-radius:18px;padding:13px 14px;color:#6a6a70;font-size:16px}
+.add .m{margin-left:auto;width:34px;height:34px;border-radius:50%;background:var(--food);display:grid;place-items:center}
+.cont{position:absolute;left:22px;right:22px;bottom:62px;height:56px;border-radius:99px;background:#f5f5f5;color:#111;display:grid;place-items:center;font-weight:600;font-size:17px}
+.skip{position:absolute;left:0;right:0;bottom:28px;text-align:center;color:var(--sec);font-size:16px;font-weight:500}
+</style></head><body>
+<h1>“Next up”: a real suggestion for your next meal</h1>
+<p class="lede">The calorie ring is back in the food card. The card at the bottom suggests what to eat next: at the right time (your usual meal times), for what’s left of your day (calories and the macro you’re short on), from food you like (a new onboarding step, plus the meals you log). With AI features it’s a proper idea, often something new in the style of what you like; without, it picks the best fit from your own dishes, and still works offline.</p>
+<main id="m"></main>
+
+<svg style="display:none"><defs>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2" fill="currentColor" stroke="none"/><path d="M10 21l2-6 3 3v3M8 12l2-4 4 1 2 3 3 1M12 15l-2-4"/></symbol>
+<symbol id="fork" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="bowl" viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-18 0ZM8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</defs></svg>
+
+<script>
+const ic = (n, c = 'currentColor', s = 18) => `<svg class="ic" style="width:${s}px;height:${s}px;color:${c}" viewBox="0 0 24 24"><use href="#${n}"/></svg>`;
+const tint = (v, a) => `color-mix(in srgb, var(--${v}) ${a}%, transparent)`;
+const ring = (size, stroke, pct, color, track) => { const r=(size-stroke)/2, C=2*Math.PI*r;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${track}" stroke-width="${stroke}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${C*pct} ${C}"/></svg>`; };
+const days = ['M','T','W','T','F','S','S'];
+const header = `<div class="hdr"><div><small>Tuesday, Dec 15</small><b>Today</b></div><div class="hbtns"><div class="pillbtn">${ic('moon','#f5f5f5',15)}Busy week</div><div class="pillbtn round">${ic('list','#f5f5f5',17)}</div></div></div>`;
+const strip = `<div class="strip">${days.map((d,i)=>`<div class="${i==0?'past':i==1?'sel':''}"><div class="dl">${d}</div><div class="dn">${14+i}</div><div class="lines">${i==0?['var(--sleep)','var(--steps)','var(--food)'].map(c=>`<i style="background:${c}"></i>`).join(''):'<i></i><i></i><i></i>'}</div></div>`).join('')}</div>`;
+const tabs = `<div class="tabs"><div class="tabbar"><div class="on">⌂<span>Home</span></div><div>⟋<span>Stats</span></div><div>●<span>You</span></div></div><div class="plus">+</div></div>`;
+const phone = (inner) => `<div class="phone"><div class="status">9:41<i>▂▄▆ ◠ ▭</i></div>${inner}${tabs}</div>`;
+const macro = (n, v, g, col) => `<div class="mrow"><span>${n}</span><b class="num">${v} / ${g} g</b></div><div class="mb"><i style="width:${Math.round(v/g*100)}%;background:var(--${col})"></i></div>`;
+
+const food = `<div class="card"><div class="glow" style="background:var(--food)"></div>
+  <div class="rel" style="display:flex;gap:16px;align-items:center">
+    <div class="ring" style="width:108px;height:108px">${ring(108,10,.46,'var(--food)','#2f2f33')}<div class="in"><b class="num" style="font-size:23px;font-weight:800">1,060</b><span style="font-size:11px;color:var(--sec)">of 2,300 kcal</span></div></div>
+    <div style="flex:1">${macro('Protein',52,140,'p')}${macro('Carbs',120,260,'c')}${macro('Fat',38,75,'f')}</div></div>
+  <div class="rel" style="display:flex;gap:10px;margin-top:13px"><div class="bigbtn" style="flex:1;background:var(--food);color:#1a0f06">${ic('mic','#1a0f06',18)}Dictate what you ate</div><div class="sq" style="background:${tint('food',16)}">${ic('bowl','var(--food)',20)}</div></div></div>`;
+const duo = `<div class="duo">
+  <div class="card tile"><div class="glow" style="background:var(--sleep);right:-140px"></div><div class="lbl rel">${ic('moon','var(--sleep)',14)}Last night</div><b class="num rel">6h 18m</b><small class="rel">of 8h · Apple Health</small><div class="thin rel"><i style="width:79%;background:var(--sleep)"></i></div>
+    <div class="acts rel"><div class="ab" style="background:${tint('sleep',18)};color:var(--sleep)">−30</div><div class="ab" style="background:${tint('sleep',18)};color:var(--sleep)">+30</div></div></div>
+  <div class="card tile"><div class="glow" style="background:var(--steps);right:-140px;opacity:.26"></div><div class="lbl rel">${ic('walk','var(--steps)',14)}Walked</div><b class="num rel">1.4 km</b><small class="rel">of 5 km · 30 min</small><div class="thin rel"><i style="width:28%;background:var(--steps)"></i></div>
+    <div class="acts rel"><div class="ab" style="background:${tint('steps',18)};color:var(--steps)">Run</div><div class="ab" style="background:var(--steps);color:#06210f">✓ Gym</div></div></div></div>`;
+
+const nextAI = `<div class="card nx" style="margin-top:10px"><div class="top"><span>Next up · Dinner around 9 pm</span><span class="ai">${ic('spark','var(--food)',11)}AI idea</span></div>
+  <h3>Salmón con arroz y ensalada</h3><p>~650 kcal · 42 g protein, what you’re short on</p>
+  <div class="btns"><div class="b" style="background:var(--food);color:#1a0f06">${ic('plus','#1a0f06',15)}Log it</div><div class="b" style="background:#2b2b2e">${ic('refresh','#f5f5f5',15)}Another idea</div></div></div>`;
+const nextFree = `<div class="card nx" style="margin-top:10px"><div class="top"><span>Next up · Dinner around 9 pm</span><span style="color:var(--sec)">1,240 kcal left</span></div>
+  <h3>Tortilla y ensalada <span style="color:var(--sec);font-weight:600;font-size:13px">from My dishes</span></h3><p>450 kcal · 15 g protein · fits what’s left today</p>
+  <div class="btns"><div class="b" style="background:var(--food);color:#1a0f06">${ic('plus','#1a0f06',15)}Log it</div><div class="b" style="background:#2b2b2e;color:var(--food)">${ic('spark','var(--food)',13)}New ideas with AI</div></div></div>`;
+
+const home = (nx) => phone(`${header}${strip}<div class="body" style="top:220px">${food}${duo}${nx}</div>`);
+
+const dishes = ['Tortilla de patatas','Pasta','Ensalada','Pollo a la plancha','Salmón','Arroz','Lentejas','Tostadas','Yogur con fruta','Sushi','Hamburguesa','Pizza','Avena','Huevos'];
+const on = new Set(['Tortilla de patatas','Ensalada','Pollo a la plancha','Salmón','Lentejas','Tostadas','Yogur con fruta']);
+const onboarding = `<div class="phone"><div class="status">9:41<i>▂▄▆ ◠ ▭</i></div><div class="ob">
+  <div class="obtop"><div class="cbtn">←</div><div class="prog"><i></i></div></div>
+  <h2>What do you like to eat?</h2><p class="sub">Pick a few. Vita suggests meals from these, and new ones like them.</p>
+  <div class="chips">${dishes.map(d=>`<span class="chip ${on.has(d)?'on':''}">${d}</span>`).join('')}</div>
+  <div class="add">${ic('plus','#6a6a70',18)}Add your own, e.g. “Poke bowl”<span class="m">${ic('mic','#1a0f06',16)}</span></div>
+  <p class="sub" style="font-size:14px;margin-top:14px">Anything you don’t eat? Say it too: “no fish”, “vegetarian”.</p>
+  </div><div class="cont">Continue</div><div class="skip">Skip</div></div>`;
+
+document.getElementById('m').innerHTML = [
+  ['With AI features', 'An AI idea for the next meal: right time, what’s left of your day, the macro you’re short on, in the style of what you like (sometimes something new). “Log it” logs it in one tap; “Another idea” asks again. Generated once per meal, not on every open.', home(nextAI)],
+  ['Without AI features', 'Same card, no AI: the best fit from your own dishes (My dishes and what you log most) for the time and what’s left. “New ideas with AI” is a soft way into the subscription / own key.', home(nextFree)],
+  ['New onboarding step', 'After the daily schedule: tap what you like, add your own (typing or voice), and say what you don’t eat. These become your first “My dishes” and the taste profile for suggestions.', onboarding],
+].map(([t, d, b]) => `<section><div class="cap">${t}</div><p class="desc">${d}</p>${b}</section>`).join('');
+</script>
+</body></html>
