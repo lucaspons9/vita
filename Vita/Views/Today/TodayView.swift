@@ -620,7 +620,15 @@ private struct NextUpText: View {
     }
 
     private var label: String {
-        let what = suggestion.meal?.title ?? suggestion.title
+        let what: String = if let meal = suggestion.meal { meal.title } else {
+            switch suggestion.kind {
+            case .sleep: "Sleep"
+            case .walk: "Walk"
+            case .workout: "Workout"
+            case .meal: "Food"
+            case .focus: "Today"
+            }
+        }
         return "NEXT UP · \(what.uppercased())"
     }
 
