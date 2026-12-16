@@ -2,6 +2,9 @@
 // Voice: the app uploads the recorded audio (base64 m4a); it's transcribed with OpenAI and never stored.
 // (verified StoreKit 2 transaction), with a daily fair-use cap; everyone else gets 402 pro_required.
 // Estimating one saved dish ("purpose": "dish", a short name) is free for everyone, FREE_DISH_DAILY a day.
+// Onboarding "What do you usually eat?" ("purpose": "dishes", a recording) is free too: up to ONBOARDING_RUNS
+// onboardings per device, ONBOARDING_RECORDINGS recordings each, and at most MAX_DISHES dishes back.
+// "Foods you don't eat" ("purpose": "avoid", a recording → short food names) is free, on the daily dish counter.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Environment, SignedDataVerifier } from "npm:@apple/app-store-server-library@1.6.0";
 import { Buffer } from "node:buffer";
@@ -11,6 +14,13 @@ const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const PRO_DAILY_LOGS = Number(env("PRO_DAILY_LOGS", "60"));
 const FREE_DISH_DAILY = Number(env("FREE_DISH_DAILY", "30"));
 const DISH_MAX_CHARS = 60;
+const ONBOARDING_RUNS = Number(env("ONBOARDING_RUNS", "5"));
+const ONBOARDING_RECORDINGS = Number(env("ONBOARDING_RECORDINGS", "3"));
+/** All devices together, per day: a ceiling on what free onboarding dictation can cost. */
+const ONBOARDING_GLOBAL_DAILY = Number(env("ONBOARDING_GLOBAL_DAILY", "2000"));
+const MAX_DISHES = 20;
+/** About 2 minutes of the app's speech-quality audio. */
+const DISHES_AUDIO_MAX_B64 = 1_000_000;
 const PRO_PRODUCT_ID = env("PRO_PRODUCT_ID", "com.lucaspons.vita.pro.monthly");
 const BUNDLE_ID = env("APP_BUNDLE_ID", "com.lucaspons.vita");
 const APP_APPLE_ID = env("APP_APPLE_ID");
@@ -155,18 +165,108 @@ async function analyze(text: string, today: string): Promise<Record<string, unkn
     }));
 }
 
+const DISHES_PROMPT = [
+  "You help set up a calorie and macro tracker. The user lists the dishes they usually eat, in Spanish or English",
+  "(sometimes mixed). The text is a voice transcript: ignore filler words and keep self-corrections.",
+  `Return the distinct dishes, at most ${MAX_DISHES} in total, the ones they mention most clearly first.`,
+  "- A dish with alternatives becomes one dish per combination: \"chicken with rice or salad\" is",
+  "  \"Chicken with rice\" and \"Chicken with salad\"; \"eggs or yogurt with fruit\" is \"Eggs with fruit\" and",
+  "  \"Yogurt with fruit\". Never return more than the limit, combinations included.",
+  "- name: short, in the user's words and language, sentence case: only the first letter capitalised, e.g.",
+  "  \"Chicken with rice\", \"Tortilla de patatas\" (max 40 characters).",
+  '- meals: when they eat it, any of "breakfast", "lunch", "dinner", "snack". Spanish: desayuno = breakfast,',
+  "  comida/almuerzo = lunch, cena = dinner, merienda = snack. Use only what they said. If they didn't say and it's a",
+  '  main dish, return ["lunch", "dinner"]; if it is clearly breakfast food or a snack, return that one.',
+  "- calories (kcal), protein, carbs, fat (grams) for one typical adult portion (Spanish portions for Spanish dishes),",
+  "  counting cooking oil and sauces the dish usually has.",
+  "- health_score: integer 1-10.",
+  "Skip drinks with no calories and anything that isn't food. If there is no food at all, return an empty list.",
+].join("\n");
+
+const DISHES_SCHEMA = {
+  name: "dishes",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["dishes"],
+    properties: {
+      dishes: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "meals", "calories", "protein", "carbs", "fat", "health_score"],
+          properties: {
+            name: { type: "string" },
+            meals: { type: "array", items: { type: "string", enum: MEAL_TYPES } },
+            calories: { type: "number" },
+            protein: { type: "number" },
+            carbs: { type: "number" },
+            fat: { type: "number" },
+            health_score: { type: "integer" },
+          },
+        },
+      },
+    },
+  },
+};
+
+/** The dishes someone usually eats, from what they said: at most MAX_DISHES, combinations counted. */
+async function analyzeDishes(text: string): Promise<Record<string, unknown>[]> {
+  const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL,
+      response_format: { type: "json_schema", json_schema: DISHES_SCHEMA },
+      temperature: 0.2,
+      max_tokens: 2500,
+      messages: [{ role: "system", content: DISHES_PROMPT }, { role: "user", content: text }],
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`openai ${res.status}`);
+  const parsed = JSON.parse((await res.json()).choices?.[0]?.message?.content);
+  if (!Array.isArray(parsed?.dishes)) throw new Error("bad ai payload");
+  const seen = new Set<string>();
+  const num = (v: unknown) => Math.max(0, Math.round(Number(v) || 0));
+  return parsed.dishes
+    .filter((d: any) => typeof d?.name === "string" && d.name.trim())
+    .map((d: any) => {
+      const meals = [...new Set((Array.isArray(d.meals) ? d.meals : []).filter((m: string) => MEAL_TYPES.includes(m)))];
+      return {
+        name: d.name.trim().slice(0, 40),
+        meals: meals.length ? meals : ["lunch", "dinner"],
+        calories: num(d.calories),
+        protein: num(d.protein),
+        carbs: num(d.carbs),
+        fat: num(d.fat),
+        health_score: Math.min(10, Math.max(1, num(d.health_score) || 7)),
+      };
+    })
+    .filter((d: any) => {
+      const key = d.name.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, MAX_DISHES);
+}
+
+const MEALS_HINT = "Someone lists what they ate, in Spanish or English: dishes, quantities, desayuno, comida, cena, " +
+  "merienda, breakfast, lunch, dinner, ayer, yesterday.";
+const DISHES_HINT = "Someone lists the dishes they usually eat, in Spanish or English: desayuno, comida, cena, " +
+  "breakfast, lunch, dinner, con, with, o, or.";
+
 /** Speech to text with OpenAI; the audio is not kept. Spanish and English are detected automatically. */
-async function transcribe(audioB64: string): Promise<string> {
+async function transcribe(audioB64: string, hint = MEALS_HINT): Promise<string> {
   const bytes = Uint8Array.from(atob(audioB64), (c) => c.charCodeAt(0));
   const form = new FormData();
   form.append("file", new Blob([bytes], { type: "audio/mp4" }), "meal.m4a");
   form.append("model", TRANSCRIBE_MODEL);
   form.append("response_format", "json");
-  form.append(
-    "prompt",
-    "Someone lists what they ate, in Spanish or English: dishes, quantities, desayuno, comida, cena, merienda, " +
-      "breakfast, lunch, dinner, ayer, yesterday.",
-  );
+  form.append("prompt", hint);
   const res = await fetch(`${OPENAI_BASE_URL}/audio/transcriptions`, {
     method: "POST",
     headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}` },
@@ -192,6 +292,7 @@ Deno.serve(async (req) => {
     audio?: string;
     today?: string;
     transaction?: string;
+    session_id?: string;
   };
   try {
     body = await req.json();
@@ -204,6 +305,10 @@ Deno.serve(async (req) => {
 
   // free_remaining: 0 keeps older app versions (which had a free allowance) showing the paywall.
   if (body.action === "status") return json({ pro, free_remaining: 0 });
+
+  if (body.purpose === "dishes") return onboardingDishes(device, body.session_id ?? "", body.audio);
+  if (body.purpose === "avoid") return avoidFoods(device, body.audio, pro);
+  if (body.purpose === "nextup") return nextUp(device, pro, (body as Record<string, unknown>).nextup);
 
   const dish = body.purpose === "dish";
   // AI meal logging is a Vita Pro feature: no verified subscription, no OpenAI call. Dish estimates are free.
@@ -243,3 +348,229 @@ Deno.serve(async (req) => {
     return json({ error: "ai_unavailable" }, 502);
   }
 });
+
+/** Onboarding: a recording of the dishes you usually eat → up to MAX_DISHES dishes for My dishes. Free, capped. */
+async function onboardingDishes(device: string, session: string, audio: unknown): Promise<Response> {
+  if (!UUID.test(session)) return json({ error: "bad_session" }, 400);
+  if (typeof audio !== "string" || !audio) return json({ error: "bad_audio" }, 400);
+  if (audio.length > DISHES_AUDIO_MAX_B64) return json({ error: "audio_too_long" }, 413);
+
+  const { data: left, error } = await db.rpc("consume_onboarding_dishes", {
+    p_device: device,
+    p_session: session,
+    p_max_runs: ONBOARDING_RUNS,
+    p_max_recordings: ONBOARDING_RECORDINGS,
+    p_global_daily: ONBOARDING_GLOBAL_DAILY,
+  });
+  if (error) return json({ error: "server" }, 500);
+  if (left === -1) return json({ error: "onboarding_limit" }, 429);
+  if (left === -2) return json({ error: "recording_limit" }, 429);
+  if (left < 0) return json({ error: "busy" }, 503);
+
+  const refund = () => db.rpc("refund_onboarding_dishes", { p_device: device, p_session: session });
+  try {
+    const said = await transcribe(audio, DISHES_HINT);
+    const dishes = said ? await analyzeDishes(said) : [];
+    if (dishes.length === 0) {
+      await refund();
+      return json({ error: "no_food", transcript: said }, 422);
+    }
+    return json({ dishes, transcript: said, recordings_left: left });
+  } catch (e) {
+    console.error(e);
+    await refund();
+    return json({ error: "ai_unavailable" }, 502);
+  }
+}
+
+const MAX_AVOID = 30;
+const AVOID_PROMPT = [
+  "The user says which foods they don't eat or want to avoid (allergies, intolerances, diets, dislikes), in Spanish or",
+  "English. The text is a voice transcript: ignore filler words and keep self-corrections.",
+  `Return each food, ingredient, food group or diet as a short name, at most ${MAX_AVOID}, in the user's language,`,
+  'sentence case: "Pork", "Mushrooms", "Lactose", "Gluten", "Vegetarian", "Spicy food", "Cerdo", "Marisco".',
+  "One item per thing said; no duplicates, no explanations. If nothing like that is said, return an empty list.",
+].join("\n");
+const AVOID_SCHEMA = {
+  name: "avoid",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["foods"],
+    properties: { foods: { type: "array", items: { type: "string" } } },
+  },
+};
+const AVOID_HINT = "Someone says which foods they don't eat, in Spanish or English: no como, alergia, intolerante, " +
+  "vegetariano, I don't eat, allergic, vegetarian, pork, gluten, lactose.";
+
+/** "Foods you don't eat": a recording → short food names. Free, on the same daily counter as dish estimates. */
+async function avoidFoods(device: string, audio: unknown, pro: boolean): Promise<Response> {
+  if (typeof audio !== "string" || !audio) return json({ error: "bad_audio" }, 400);
+  if (audio.length > DISHES_AUDIO_MAX_B64) return json({ error: "audio_too_long" }, 413);
+  const { data: remaining, error } = await db.rpc("consume_log", {
+    p_device: device, p_pro: true, p_free_limit: 0, p_pro_daily: pro ? PRO_DAILY_LOGS : FREE_DISH_DAILY,
+  });
+  if (error) return json({ error: "server" }, 500);
+  if (remaining < 0) return json({ error: "daily_limit" }, 429);
+  const refund = () => db.rpc("refund_log", { p_device: device, p_pro: true });
+  try {
+    const said = await transcribe(audio, AVOID_HINT);
+    let foods: string[] = [];
+    if (said) {
+      const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: MODEL,
+          response_format: { type: "json_schema", json_schema: AVOID_SCHEMA },
+          temperature: 0,
+          max_tokens: 600,
+          messages: [{ role: "system", content: AVOID_PROMPT }, { role: "user", content: said }],
+        }),
+        signal: AbortSignal.timeout(25_000),
+      });
+      if (!res.ok) throw new Error(`openai ${res.status}`);
+      const parsed = JSON.parse((await res.json()).choices?.[0]?.message?.content);
+      const seen = new Set<string>();
+      foods = (Array.isArray(parsed?.foods) ? parsed.foods : [])
+        .filter((f: unknown): f is string => typeof f === "string" && f.trim().length > 0)
+        .map((f: string) => f.trim().slice(0, 40))
+        .filter((f: string) => !seen.has(f.toLowerCase()) && !!seen.add(f.toLowerCase()))
+        .slice(0, MAX_AVOID);
+    }
+    if (foods.length === 0) {
+      await refund();
+      return json({ error: "no_food", transcript: said }, 422);
+    }
+    return json({ foods, transcript: said });
+  } catch (e) {
+    console.error(e);
+    await refund();
+    return json({ error: "ai_unavailable" }, 502);
+  }
+}
+
+// MARK: Home's "Next up" ("purpose": "nextup"): one dish idea for the next meal, for subscribers, counted like a log.
+
+const NEXTUP_PROMPT = [
+  "You suggest what to eat next in a calorie and macro tracker. You get JSON: meal (breakfast, lunch, dinner or",
+  "snack), kcal and protein (grams) to aim for at that meal, eaten (what the user ate today), dishes (their usual",
+  "dishes: name, meals, kcal, protein), avoid (foods they don't eat, in their words; may be empty) and exclude",
+  "(ideas already shown).",
+  "Suggest ONE dish for that meal:",
+  "- Close to the kcal target, with at least the protein target when you can.",
+  "- Either one of their dishes that suits the meal (use its exact name, kcal and protein), or a new dish close to",
+  "  their taste: similar cuisine and ingredients. Vary from what they already ate today.",
+  "- Never anything that goes against avoid (diets, allergies, intolerances, foods they dislike). Never a name in exclude.",
+  "- name: short (max 40 characters), sentence case, in the language of their dish names (English if there are none).",
+  "- kcal and protein (grams) for the portion you suggest.",
+  "- reason: one short sentence (max 70 characters) in the same language, on why it fits now.",
+  "- from_my_dishes: true only when it is one of their dishes.",
+].join("\n");
+
+const NEXTUP_SCHEMA = {
+  name: "nextup",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["name", "kcal", "protein", "reason", "from_my_dishes"],
+    properties: {
+      name: { type: "string" },
+      kcal: { type: "number" },
+      protein: { type: "number" },
+      reason: { type: "string" },
+      from_my_dishes: { type: "boolean" },
+    },
+  },
+};
+
+type NextUpInput = {
+  meal: string;
+  kcal: number;
+  protein: number;
+  eaten: { title: string; kcal: number }[];
+  dishes: { name: string; meals: string[]; kcal: number; protein: number }[];
+  avoid: string;
+  exclude: string[];
+};
+
+const clampInt = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** The app's request, rebuilt from known fields only and trimmed to size; null when unusable. */
+function nextUpInput(raw: unknown): NextUpInput | null {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object" || !MEAL_TYPES.includes(r.meal as string)) return null;
+  const list = (v: unknown, n: number) => (Array.isArray(v) ? v.slice(0, n) : []);
+  return {
+    meal: r.meal as string,
+    kcal: clampInt(r.kcal, 3000),
+    protein: clampInt(r.protein, 300),
+    eaten: list(r.eaten, 12).map((e: any) => ({ title: str(e?.title, 60), kcal: clampInt(e?.kcal, 5000) }))
+      .filter((e) => e.title),
+    dishes: list(r.dishes, MAX_DISHES).map((d: any) => ({
+      name: str(d?.name, 40),
+      meals: list(d?.meals, 4).filter((m: unknown) => MEAL_TYPES.includes(m as string)) as string[],
+      kcal: clampInt(d?.kcal, 5000),
+      protein: clampInt(d?.protein, 300),
+    })).filter((d) => d.name),
+    avoid: str(r.avoid, 300),
+    exclude: list(r.exclude, 5).map((x: unknown) => str(x, 60)).filter(Boolean),
+  };
+}
+
+/** One dish idea for the next meal, clamped; null when the answer is unusable or already shown. */
+async function suggestNext(input: NextUpInput): Promise<Record<string, unknown> | null> {
+  const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL,
+      response_format: { type: "json_schema", json_schema: NEXTUP_SCHEMA },
+      temperature: 0.8,
+      max_tokens: 300,
+      messages: [{ role: "system", content: NEXTUP_PROMPT }, { role: "user", content: JSON.stringify(input) }],
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`openai ${res.status}`);
+  const p = JSON.parse((await res.json()).choices?.[0]?.message?.content);
+  const name = str(p?.name, 60);
+  const lower = name.toLowerCase();
+  if (!name || input.exclude.some((x) => x.toLowerCase() === lower)) return null;
+  return {
+    name,
+    kcal: clampInt(p.kcal, 3000),
+    protein: clampInt(p.protein, 300),
+    reason: str(p.reason, 90),
+    from_my_dishes: input.dishes.some((d) => d.name.toLowerCase() === lower),
+  };
+}
+
+/** Home's "Next up": one dish idea for the next meal. Subscribers only; counts against the daily cap like a log. */
+async function nextUp(device: string, pro: boolean, raw: unknown): Promise<Response> {
+  if (!pro) return json({ error: "pro_required", pro: false, free_remaining: 0 }, 402);
+  const input = nextUpInput(raw);
+  if (!input) return json({ error: "bad_request" }, 400);
+
+  const { data: remaining, error } = await db.rpc("consume_log", {
+    p_device: device, p_pro: true, p_free_limit: 0, p_pro_daily: PRO_DAILY_LOGS,
+  });
+  if (error) return json({ error: "server" }, 500);
+  if (remaining < 0) return json({ error: "daily_limit", pro }, 402);
+
+  try {
+    const idea = await suggestNext(input);
+    if (!idea) {
+      await db.rpc("refund_log", { p_device: device, p_pro: true });
+      return json({ error: "ai_unavailable" }, 502);
+    }
+    return json({ nextup: idea, pro });
+  } catch (e) {
+    console.error(e);
+    await db.rpc("refund_log", { p_device: device, p_pro: true });
+    return json({ error: "ai_unavailable" }, 502);
+  }
+}

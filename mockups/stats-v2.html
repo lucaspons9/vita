@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stats v2</title>
+<style>
+:root{--page:#e9e9ee;--bg:#f2f2f7;--sf:#fff;--card:#ececf0;--ink:#111;--sec:#8a8a92;--tr:#e6e6eb;--st:#e3e3e8;
+--sleep:#6b63f5;--steps:#2fbf6c;--food:#ff8a3d;--p:#f0606c;--c:#f2a93b;--f:#5b8cff;--up:#1fa85a;--down:#e5484d}
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;padding:28px 32px 40px;-webkit-font-smoothing:antialiased}
+h1{font-size:22px;margin-bottom:4px}.lede{color:#55555d;font-size:14px;margin-bottom:24px;max-width:900px;line-height:1.45}
+main{display:flex;gap:36px}
+.cap{font-size:13px;font-weight:700;color:#6a6a72;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px}
+.phone{width:402px;height:874px;border-radius:54px;background:var(--bg);overflow:hidden;position:relative;box-shadow:0 0 0 10px #1c1c1e,0 24px 50px rgba(0,0,0,.25)}
+.status{height:54px;display:flex;justify-content:space-between;align-items:center;padding:6px 36px 0 52px;font-weight:600;font-size:16px}
+.status i{font-style:normal;font-size:12px;letter-spacing:1px}
+.page{padding:0 20px;display:flex;flex-direction:column;gap:12px}
+.num{font-variant-numeric:tabular-nums}
+.r{font-family:"SF Pro Rounded",ui-rounded,-apple-system,system-ui,sans-serif}
+svg{display:block}.ic{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hdr{padding-top:12px;display:flex;justify-content:space-between;align-items:flex-end}
+.hdr small{display:block;color:var(--sec);font-size:15px;font-weight:500}
+.hdr b{display:block;font-size:34px;font-weight:700;line-height:1.2}
+.seg{display:flex;background:var(--card);border-radius:99px;padding:3px;margin-bottom:6px}
+.seg div{padding:0 13px;height:30px;display:grid;place-items:center;font-size:14px;font-weight:600;border-radius:99px;color:var(--sec)}
+.seg .on{background:var(--sf);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.card{background:var(--sf);border-radius:24px;border:1px solid var(--st);padding:16px}
+.verdict{font-size:20px;font-weight:700;line-height:1.25}
+.verdict span{color:var(--sec);font-weight:500}
+.row{display:flex;align-items:center;gap:12px;padding:11px 0}
+.row + .row{border-top:1px solid var(--st)}
+.dot{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none}
+.row .t{flex:1}.row .t b{display:block;font-size:15px}.row .t span{font-size:12.5px;color:var(--sec)}
+.row .v{text-align:right}.row .v b{display:block;font-size:17px;font-weight:800}
+.dl{font-size:12.5px;font-weight:600}.dl.up{color:var(--up)}.dl.down{color:var(--down)}.dl.eq{color:var(--sec)}
+.mini{display:flex;gap:3px;margin-top:4px;justify-content:flex-end}.mini i{width:7px;height:7px;border-radius:2px;background:var(--tr)}
+.ttl{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.ttl b{font-size:17px;display:flex;gap:7px;align-items:center}.ttl span{font-size:13px;color:var(--sec)}
+.kc{display:flex;align-items:baseline;gap:6px}.kc b{font-size:30px;font-weight:800}.kc span{color:var(--sec);font-size:14px}
+.mac{margin-top:12px;display:flex;flex-direction:column;gap:9px}
+.mr{display:grid;grid-template-columns:62px 1fr 86px;gap:10px;align-items:center;font-size:13px}
+.mr span{color:var(--sec)}.mr b{text-align:right;font-weight:600}
+.bar{height:6px;border-radius:9px;background:var(--tr);position:relative;overflow:visible}.bar i{display:block;height:100%;border-radius:9px}
+.bar em{position:absolute;top:-3px;width:2px;height:12px;background:var(--ink);opacity:.35;border-radius:2px}
+.foot{display:flex;justify-content:space-between;font-size:12.5px;color:var(--sec);margin-top:12px}
+.dishes{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.dish{font-size:13px;font-weight:600;padding:0 10px;height:30px;border-radius:99px;background:rgba(255,138,61,.12);color:#c25a14;display:flex;align-items:center;gap:5px}
+.dish i{font-style:normal;color:var(--sec);font-weight:500}
+.chips{display:flex;gap:6px;margin-bottom:10px}
+.chip{height:30px;padding:0 11px;border-radius:99px;background:var(--card);font-size:13px;font-weight:600;display:flex;align-items:center;gap:5px;color:#55555d}
+.chip.on{background:var(--ink);color:#fff}
+.legend{display:flex;gap:14px;font-size:11.5px;color:var(--sec);margin-top:6px}
+.ins{display:flex;gap:12px;align-items:flex-start}
+.ins p{font-size:15px;line-height:1.35}.ins p b{font-weight:700}
+.tabs{position:absolute;left:14px;right:14px;bottom:20px;display:flex;gap:10px;align-items:center}
+.tabbar{flex:1;height:62px;border-radius:99px;background:rgba(255,255,255,.92);box-shadow:0 4px 18px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:space-around;font-size:10px;font-weight:600}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 20px;border-radius:99px}.tabbar .on{background:#e9e9ee}
+.plus{width:62px;height:62px;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center;font-size:30px;font-weight:300}
+.fade{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(transparent,var(--bg) 70%)}
+</style></head><body>
+<h1>Stats v2: no big sections, one summary, food in full, one chart</h1>
+<p class="lede">Left: what you see on opening Stats. Right: scrolled. Weeks/Months becomes a small switch by the title. Same data as the current build (light mode, real screen size).</p>
+<main id="m"></main>
+<script>
+const I={moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor" stroke="none"/>',
+walk:'<circle cx="13" cy="4" r="2" fill="currentColor" stroke="none"/><path d="M10 21l2-6 3 3v4M8 12l3-4 4 2 2 3M12 15l-1-5"/>',
+dumb:'<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',fork:'<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 6h3v12"/>',
+chev:'<path d="M9 6l6 6-6 6"/>',bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'};
+const ic=(n,c='currentColor',s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" class="ic" style="color:${c}">${I[n]}</svg>`;
+const tabs=`<div class="tabs"><div class="tabbar"><div>⌂<span>Home</span></div><div class="on">⟋<span>Stats</span></div><div>●<span>You</span></div></div><div class="plus">+</div></div>`;
+const phone=(inner,top=0)=>`<div class="phone"><div class="status">9:41<i>▂▄▆ ◠ ▭</i></div><div class="page" style="margin-top:${-top}px">${inner}</div><div class="fade"></div>${tabs}</div>`;
+const mini=(arr,c)=>`<div class="mini">${arr.map(v=>`<i style="background:${v===1?c:v===0?'color-mix(in srgb,'+c+' 25%,transparent)':'var(--tr)'}"></i>`).join('')}</div>`;
+const row=(icn,c,name,sub,val,dl,cls,days)=>`<div class="row"><div class="dot" style="background:color-mix(in srgb,${c} 14%,transparent)">${ic(icn,c,16)}</div><div class="t"><b>${name}</b><span>${sub}</span></div><div class="v"><b class="r num">${val}</b><div class="dl ${cls}">${dl}</div>${days?mini(days,c):''}</div></div>`;
+const hdr=`<div class="hdr"><div><small>Dec 14 – 20</small><b>This week</b></div><div class="seg"><div class="on">Week</div><div>Month</div></div></div>`;
+const summary=`<div class="card"><div class="verdict">Walking is up, sleep is short. <span>Bed by 11:15 tonight.</span></div>
+${row('moon','var(--sleep)','Sleep','avg a night · 0 of 3 on goal','6h 52m','▼ 12 min vs usual','down',[0,0,0,-1,-1,-1,-1])}
+${row('walk','var(--steps)','Walking','avg a day · 2 of 2 on goal','6.9 km','▲ 1.6 km vs usual','up',[1,1,-1,-1,-1,-1,-1])}
+${row('dumb','var(--steps)','Workouts','this week · goal 150 min','30 min','▼ 86 min vs usual','down')}
+${row('fork','var(--food)','Food','avg a day · 2 of 2 on target','2,221','about your usual','eq',[1,1,-1,-1,-1,-1,-1])}</div>`;
+const mr=(n,v,g,c)=>`<div class="mr"><span>${n}</span><div class="bar"><i style="width:${Math.min(v/g,1.15)/1.15*100}%;background:${c}"></i><em style="left:${100/1.15}%"></em></div><b class="num">${v} / ${g} g</b></div>`;
+const food=`<div class="card"><div class="ttl"><b>${ic('fork','var(--food)',16)}Food</b><span>avg a day</span></div>
+<div class="kc"><b class="r num">2,221</b><span>of 2,300 kcal</span></div>
+<div class="mac">${mr('Protein',96,115,'var(--p)')}${mr('Carbs',248,300,'var(--c)')}${mr('Fat',74,72,'var(--f)')}</div>
+<div class="foot"><span>Protein short 4 of 5 days</span><span>Health score 7.4</span></div>
+<div class="dishes"><div class="dish">Chicken, rice and salad <i>×4</i></div><div class="dish">Sandwich <i>×3</i></div><div class="dish">Poke bowl <i>×2</i></div></div></div>`;
+const pts=[[0,62],[1,58],[2,60],[3,50],[4,70],[5,44],[6,46],[7,55]];
+const path=pts.map(([x,y],i)=>`${i?'L':'M'}${16+x*46} ${y}`).join(' ');
+const chart=`<div class="card"><div class="ttl"><b>Trend</b><span>last 8 weeks</span></div>
+<div class="chips"><div class="chip on">${ic('moon','#fff',12)}Sleep</div><div class="chip">Walking</div><div class="chip">Workouts</div><div class="chip">Food</div></div>
+<svg width="100%" height="120" viewBox="0 0 360 120" preserveAspectRatio="none"><line x1="0" x2="360" y1="38" y2="38" stroke="var(--sleep)" stroke-dasharray="4 4" opacity=".5"/><line x1="0" x2="360" y1="56" y2="56" stroke="#bbb" stroke-dasharray="2 4"/>
+<path d="${path}" fill="none" stroke="var(--sleep)" stroke-width="3" stroke-linejoin="round"/>${pts.map(([x,y],i)=>`<circle cx="${16+x*46}" cy="${y}" r="${i==7?5:4}" fill="${i==7?'#fff':'var(--sleep)'}" stroke="var(--sleep)" stroke-width="2.5"/>`).join('')}
+${['Oct 26','Nov 9','Nov 23','Dec 7'].map((t,i)=>`<text x="${16+i*92+20}" y="105" font-size="11" fill="#8a8a92" text-anchor="middle">${t}</text>`).join('')}</svg>
+<div class="legend"><span>– – goal 8h</span><span>··· your usual</span><span>○ this week, so far</span></div></div>`;
+const insight=`<div class="card"><div class="ttl"><b>${ic('bulb','var(--sleep)',16)}What we noticed</b><span>30 days</span></div>
+<div class="ins"><p>After nights of <b>7h 30m+</b>, you walk <b>2 km more</b> the next day (6.9 vs 4.9 km).</p></div>
+<div class="ins" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--st)"><p>On days you log breakfast before 9, you hit your <b>protein</b> 3× more often.</p></div></div>`;
+const sec=(c,inner)=>`<section><div class="cap">${c}</div>${inner}</section>`;
+document.getElementById('m').innerHTML=sec('On opening',phone(hdr+summary+food))+sec('Scrolled',phone(hdr+summary+food+chart+insight,620));
+</script></body></html>

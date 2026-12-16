@@ -278,7 +278,7 @@ struct DishesConfiguration: WidgetConfigurationIntent {
         let setup: [(MealType, Bool, [DishEntity]?)] = [(.breakfast, showBreakfast, breakfast), (.lunch, showLunch, lunch), (.dinner, showDinner, dinner)]
         return setup.filter { $0.1 }.map { meal, _, chosen in
             let picked = (chosen ?? []).compactMap { byID[$0.id] }
-            return DishColumn(meal: meal, dishes: Array((picked.isEmpty ? dishes.filter { $0.meal == meal } : picked).prefix(5)))
+            return DishColumn(meal: meal, dishes: Array((picked.isEmpty ? dishes.filter { $0.fits(meal) } : picked).prefix(5)))
         }
     }
 }
@@ -296,7 +296,7 @@ struct DishesProvider: AppIntentTimelineProvider {
                       Dish(name: "Chicken, rice and salad", meal: .lunch, calories: 650),
                       Dish(name: "Salmon with potatoes", meal: .dinner, calories: 620)]
         return DishesEntry(date: .now, snapshot: .placeholder,
-                           columns: [.breakfast, .lunch, .dinner].map { m in DishColumn(meal: m, dishes: sample.filter { $0.meal == m }) },
+                           columns: [.breakfast, .lunch, .dinner].map { m in DishColumn(meal: m, dishes: sample.filter { $0.fits(m) }) },
                            done: [])
     }
 

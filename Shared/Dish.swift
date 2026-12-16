@@ -8,6 +8,8 @@ struct Dish: Codable, Identifiable, Equatable, Hashable {
     var shortName: String? = nil
     /// The meal it usually is; it can still be shown under (and logged as) any meal.
     var meal: MealType
+    /// A second meal it's also for, e.g. a main dish for lunch and dinner. Shown under both.
+    var alsoMeal: MealType? = nil
     var calories: Int = 0
     var protein: Int = 0
     var carbs: Int = 0
@@ -22,6 +24,12 @@ struct Dish: Codable, Identifiable, Equatable, Hashable {
         let short = shortName?.trimmingCharacters(in: .whitespaces) ?? ""
         return short.isEmpty ? name : short
     }
+
+    /// Whether it belongs under this meal (its usual one, or the second).
+    func fits(_ type: MealType) -> Bool { meal == type || alsoMeal == type }
+
+    /// "Lunch" or "Lunch · Dinner".
+    var mealsTitle: String { [meal, alsoMeal].compactMap { $0?.title }.joined(separator: " · ") }
 
     func logged(as type: MealType, at date: Date) -> Meal {
         Meal(date: date, type: type, title: name, transcript: "",

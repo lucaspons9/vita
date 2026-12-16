@@ -26,6 +26,7 @@
 
 <h2>Voice</h2>
 <p>When you log food by voice (with AI features, and AI estimates allowed), Vita records what you say only while the microphone button is on, up to two minutes. The recording is sent to Vita's server, which passes it to OpenAI to turn it into text and estimate your meals, then discards it (with your own OpenAI key, it goes straight to OpenAI instead). The recording is deleted from your iPhone right after it is sent. Neither Vita's server nor the app keeps the audio.</p>
+<p>When you set up your dishes ("What do you usually eat?", in onboarding or in My dishes, free and optional), Vita records the dishes you say only while the microphone is on. The recording is sent to Vita's server, which passes it to OpenAI to turn it into text and into a list of dishes with estimated calories and nutrients, then discards it. Only the dishes you keep are saved, on your iPhone, in My dishes. You can skip this and add dishes by hand.</p>
 
 <h2>Data that leaves your iPhone</h2>
 <p>AI estimates are optional. Vita asks for your permission before sending anything, and they are used when you log a meal with AI features (the subscription or your own OpenAI key) or estimate a saved dish (free). Then:</p>
@@ -35,7 +36,7 @@
   <li><strong>Your AI features subscription transaction</strong>, if you subscribe, so the server can confirm your subscription is active. Payments are handled by Apple; we never see your payment details.</li>
   <li><strong>Your OpenAI API key</strong>, if you chose to use your own instead of subscribing. It is kept only in your iPhone's Keychain, and your iPhone then sends your food descriptions and recordings directly to OpenAI with it: neither the key nor those requests go through Vita's server. OpenAI handles them under your own OpenAI account and bills it. Remove it at any time in You → AI features.</li>
 </ul>
-<p>Vita's server keeps only the device identifier and how many AI estimates it has used. It does not keep your recordings or the text of your food.</p>
+<p>Vita's server keeps only the device identifier and how many AI estimates and dish set-ups it has used. It does not keep your recordings or the text of your food.</p>
 <p>If you don't allow AI estimates, Vita still works: it uses a built-in food list.</p>
 
 <h2>Your choices</h2>

@@ -111,6 +111,14 @@ struct UserProfile: Codable, Equatable {
     var usesMetric: Bool = Locale.current.measurementSystem == .metric
     /// Weekly workout minutes chosen by the user; nil means the recommendation for their goal.
     var weeklyActiveGoal: Int?
+    /// Foods you don't eat (My dishes → Foods you don't eat), e.g. "Pork", "Mushrooms". Optional in storage so
+    /// profiles saved before it existed still load.
+    var avoidFoodsSaved: [String]?
+
+    var avoidFoods: [String] {
+        get { avoidFoodsSaved ?? [] }
+        set { avoidFoodsSaved = newValue.isEmpty ? nil : newValue }
+    }
 
     var age: Int {
         Calendar.current.dateComponents([.year], from: birthDate, to: .now).year ?? 30

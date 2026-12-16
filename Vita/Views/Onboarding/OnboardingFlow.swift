@@ -1,12 +1,17 @@
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, sex, birth, height, weight, goal, pace, activity, workoutGoal, sleep, priority, health, building, plan
+    case welcome, sex, birth, height, weight, goal, pace, activity, workoutGoal, sleep, priority, dishes, health, building, plan
 }
 
 struct OnboardingFlow: View {
     @Environment(AppState.self) private var state
-    @State private var step: OnboardingStep = .welcome
+    // `-onboardingStep dishes` (screenshots): start on that step.
+    @State private var step: OnboardingStep = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-onboardingStep"), i + 1 < args.count else { return .welcome }
+        return OnboardingStep.allCases.first { "\($0)" == args[i + 1] } ?? .welcome
+    }()
     @State private var forward = true
 
     private var steps: [OnboardingStep] {
@@ -49,6 +54,7 @@ struct OnboardingFlow: View {
         case .workoutGoal: WorkoutGoalStep(profile: $state.profile, progress: progress, back: back, next: next)
         case .sleep: SleepScheduleStep(profile: $state.profile, progress: progress, back: back, next: next)
         case .priority: PriorityStep(profile: $state.profile, progress: progress, back: back, next: next)
+        case .dishes: DishesStep(progress: progress, back: back, next: next)
         case .health: HealthStep(progress: progress, back: back, next: next)
         default: EmptyView()
         }
@@ -65,11 +71,12 @@ struct OnboardingFlow: View {
     }
 }
 
-/// Shared layout: back button + progress bar, big title, content, Continue pinned at the bottom.
+/// Shared layout: back button + progress bar, big title, content, Continue pinned at the bottom. Without `progress`
+/// (the same screen in a sheet) it shows a close button and no bar.
 struct OnboardingScaffold<Content: View>: View {
     var title: String
     var subtitle: String? = nil
-    var progress: Double
+    var progress: Double?
     var buttonTitle: String = "Continue"
     var canContinue: Bool = true
     var back: () -> Void
@@ -80,15 +87,19 @@ struct OnboardingScaffold<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 20) {
-                CircleIconButton(systemName: "arrow.left", action: back)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Palette.track)
-                        Capsule().fill(Palette.ink).frame(width: max(8, geo.size.width * progress))
+                CircleIconButton(systemName: progress == nil ? "xmark" : "arrow.left", action: back)
+                if let progress {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Palette.track)
+                            Capsule().fill(Palette.ink).frame(width: max(8, geo.size.width * progress))
+                        }
                     }
+                    .frame(height: 4)
+                    .animation(.smooth, value: progress)
+                } else {
+                    Spacer()
                 }
-                .frame(height: 4)
-                .animation(.smooth, value: progress)
             }
             .padding(.top, 8)
 

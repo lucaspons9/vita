@@ -39,7 +39,7 @@ struct DishPickerView: View {
                     }
                 }
                 ForEach(MealType.allCases) { meal in
-                    let list = state.dishes.filter { $0.meal == meal }
+                    let list = state.dishes.filter { $0.fits(meal) }
                     if !list.isEmpty {
                         Section(meal.title) {
                             ForEach(list) { dish in
@@ -81,15 +81,28 @@ struct DishPickerView: View {
     }
 }
 
+private struct DictationRun: Identifiable { let id = UUID() }
+
 /// You → My dishes: add, edit and remove the dishes you eat often.
 struct DishesView: View {
     @Environment(AppState.self) private var state
     @State private var editing: Dish?
+    /// "Dictate your dishes": the onboarding screen in a sheet, one server run per opening.
+    @State private var dictation: DictationRun?
+    @State private var showAvoid = false
 
     var body: some View {
         List {
+            Section {
+                Button { dictation = DictationRun() } label: {
+                    Label("Dictate your dishes", systemImage: "mic.fill")
+                }
+                .accessibilityIdentifier("dictate-dishes")
+            } footer: {
+                Text("Say the dishes you usually eat and we'll add them for you.")
+            }
             ForEach(MealType.allCases) { meal in
-                let list = state.dishes.filter { $0.meal == meal }
+                let list = state.dishes.filter { $0.fits(meal) }
                 if !list.isEmpty {
                     Section(meal.title) {
                         ForEach(list) { dish in
@@ -111,12 +124,40 @@ struct DishesView: View {
                 }
             }
             Section {
+                if !state.profile.avoidFoods.isEmpty {
+                    FlowLayout(spacing: 8) {
+                        ForEach(state.profile.avoidFoods, id: \.self) { food in
+                            FoodChip(name: food) {
+                                withAnimation { state.profile.avoidFoods.removeAll { $0 == food } }
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                Button { showAvoid = true } label: {
+                    Label(state.profile.avoidFoods.isEmpty ? "Dictate foods you don't eat" : "Add more by voice",
+                          systemImage: "mic.fill")
+                }
+                .accessibilityIdentifier("dictate-avoid")
+            } header: {
+                Text("Foods you don't eat")
+            } footer: {
+                Text("Allergies, diets or dislikes. Next up never suggests them.")
+            }
+            Section {
                 Button("Add a dish", systemImage: "plus") { editing = Dish(name: "", meal: .breakfast) }
             } footer: {
                 Text("Pick which meals and dishes the My dishes widget shows by long-pressing it and choosing Edit Widget.")
             }
         }
         .navigationTitle("My dishes")
+        .sheet(isPresented: $showAvoid) { AvoidFoodsSheet() }
+        .sheet(item: $dictation) { run in
+            DishesStep(progress: nil, session: run.id, skipTitle: "Not now",
+                       back: { dictation = nil }, next: { dictation = nil })
+                .padding(.top, 12)
+                .background(Palette.background)
+        }
         .sheet(item: $editing) { dish in
             DishEditor(dish: dish) { saved in
                 if let i = state.dishes.firstIndex(where: { $0.id == saved.id }) {
@@ -151,6 +192,11 @@ struct DishEditor: View {
                         set: { dish.shortName = $0.isEmpty ? nil : String($0.prefix(Dish.shortNameLimit)) }))
                     Picker("Usually for", selection: $dish.meal) {
                         ForEach(MealType.allCases) { Text($0.title).tag($0) }
+                    }
+                    .onChange(of: dish.meal) { _, new in if dish.alsoMeal == new { dish.alsoMeal = nil } }
+                    Picker("Also for", selection: $dish.alsoMeal) {
+                        Text("Nothing else").tag(MealType?.none)
+                        ForEach(MealType.allCases.filter { $0 != dish.meal }) { Text($0.title).tag(MealType?.some($0)) }
                     }
                 } footer: {
                     Text(dish.name.count > Dish.shortNameLimit && (dish.shortName ?? "").isEmpty

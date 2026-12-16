@@ -10,6 +10,8 @@ struct Suggestion: Identifiable, Equatable {
     var detail: String
     /// The meal to log when acting on a meal suggestion.
     var meal: MealType? = nil
+    /// One of your dishes picked for that meal, logged in one tap from Home.
+    var dish: Dish? = nil
 }
 
 /// Turns the current state into a short, prioritised list of things to do.
@@ -27,6 +29,10 @@ enum Coach {
         var daysWithoutWorkout: Int = 0
         var workedOutToday = false
         var now: Date = .now
+        /// Your dishes, picked from for meal ideas.
+        var dishes: [Dish] = []
+        /// Meals logged today, so an idea isn't something you already ate.
+        var mealsToday: [Meal] = []
     }
 
     static func suggestions(_ c: Context) -> [Suggestion] {
@@ -98,6 +104,11 @@ enum Coach {
         guard let next = nextMeal(after: c.now, profile: c.profile, logged: c.loggedTypes) else {
             let left = c.plan.calories - c.caloriesToday
             guard left > 250, c.now.minutesSinceMidnight < c.profile.bedMinutes - 120 else { return nil }
+            if let dish = pickDish(for: .snack, target: min(targetCalories(for: .snack, plan: c.plan), left), c) {
+                return Suggestion(kind: .meal, symbol: MealType.snack.symbol, color: Palette.food,
+                                  title: "\(left) kcal left today", detail: "~\(dish.calories) kcal · \(dish.name)",
+                                  meal: .snack, dish: dish)
+            }
             return Suggestion(kind: .meal, symbol: MealType.snack.symbol, color: Palette.food,
                               title: "\(left) kcal left today",
                               detail: "A light snack works: \(idea(for: .snack, goal: c.profile.goal, focusSleep: c.focusSleep, day: day(c.now)).lowercased()).",
@@ -111,9 +122,45 @@ enum Coach {
 
         let remaining = max(c.plan.calories - c.caloriesToday, 0)
         let target = min(targetCalories(for: type, plan: c.plan), max(remaining, 200))
+        if let dish = pickDish(for: type, target: target, c) {
+            return Suggestion(kind: .meal, symbol: type.symbol, color: Palette.food,
+                              title: when, detail: "~\(dish.calories) kcal · \(dish.name)", meal: type, dish: dish)
+        }
         let idea = idea(for: type, goal: c.profile.goal, focusSleep: c.focusSleep, day: day(c.now))
         return Suggestion(kind: .meal, symbol: type.symbol, color: Palette.food,
                           title: when, detail: "~\(target) kcal · \(idea)", meal: type)
+    }
+
+    /// Protein to aim for at this meal: its share of the day's, but no more than what's still missing.
+    static func targetProtein(for type: MealType, plan: Plan, proteinToday: Int) -> Int {
+        min(Int((Double(plan.protein) * type.share).rounded()), max(plan.protein - proteinToday, 0))
+    }
+
+    /// One of your dishes for this meal: calories close to `target`, enough protein when you're short on it, a
+    /// different one from day to day, and never one you already ate today. nil when none fits.
+    static func pickDish(for type: MealType, target: Int, _ c: Context) -> Dish? {
+        let eatenIDs = Set(c.mealsToday.compactMap(\.dishID))
+        let eatenTitles = Set(c.mealsToday.map { $0.title.lowercased() })
+        let options = c.dishes.filter {
+            $0.fits(type) && $0.calories > 0 && !eatenIDs.contains($0.id) && !eatenTitles.contains($0.name.lowercased())
+        }
+        guard !options.isEmpty else { return nil }
+        let protein = targetProtein(for: type, plan: c.plan, proteinToday: c.proteinToday)
+        // Lower is better: the share the calories are off by, plus half the share of protein missing.
+        func miss(_ d: Dish) -> Double {
+            let kcal = Double(abs(d.calories - target)) / Double(max(target, 100))
+            let short = protein > 0 ? Double(max(protein - d.protein, 0)) / Double(protein) : 0
+            return kcal + short * 0.5
+        }
+        let scored: [(dish: Dish, miss: Double)] = options.map { (dish: $0, miss: miss($0)) }
+        let ranked = scored.sorted { a, b in
+            if a.miss != b.miss { return a.miss < b.miss }
+            return a.dish.name < b.dish.name
+        }
+        // The good ones (close to the best), rotated by day.
+        let best = ranked[0].miss
+        let good: [Dish] = ranked.prefix(3).filter { $0.miss <= best + 0.2 }.map { $0.dish }
+        return good[day(c.now) % good.count]
     }
 
     // MARK: Sleep

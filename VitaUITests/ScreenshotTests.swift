@@ -34,6 +34,76 @@ final class ScreenshotTests: XCTestCase {
         (inBar.exists ? inBar : app.buttons[label].firstMatch).tap()
     }
 
+    /// Onboarding "What do you usually eat?": ask, loading, and the dish cards (`-voiceDemo`: sample dishes).
+    func testOnboardingDishes() { onboardingDishes(dark: false) }
+    func testDarkOnboardingDishes() { onboardingDishes(dark: true) }
+
+    private func onboardingDishes(dark: Bool) {
+        app = XCUIApplication()
+        app.launchArguments = ["-reset", "-onboardingStep", "dishes", "-voiceDemo"] + (dark ? ["-appearance", "dark"] : [])
+        app.launch()
+        let prefix = dark ? "dark-" : ""
+        let start = app.buttons["Start talking"].firstMatch
+        guard start.waitForExistence(timeout: 10) else { shot(prefix + "dishes-missing"); return }
+        shot(prefix + "onboarding-dishes")
+        start.tap()
+        sleep(1)
+        shot(prefix + "onboarding-dishes-loading")
+        let add = app.buttons["Add 9 to My dishes"].firstMatch
+        guard add.waitForExistence(timeout: 10) else { shot(prefix + "dishes-no-results"); return }
+        shot(prefix + "onboarding-dishes-results")
+    }
+
+    /// My dishes: "Foods you don't eat" by voice (`-voiceDemo`: a sample list), and the dish dictation sheet.
+    func testMyDishesVoice() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-voiceDemo"]
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        tab("You")
+        let dishes = app.staticTexts["My dishes"].firstMatch
+        for _ in 0..<3 where !(dishes.exists && dishes.isHittable) { app.swipeUp() }
+        guard dishes.waitForExistence(timeout: 3) else { shot("my-dishes-missing"); return }
+        dishes.tap()
+        let avoid = app.buttons["dictate-avoid"].firstMatch
+        _ = avoid.waitForExistence(timeout: 2)
+        for _ in 0..<6 where !(avoid.exists && avoid.isHittable) { app.swipeUp() }
+        guard avoid.waitForExistence(timeout: 3) else { shot("avoid-missing"); return }
+        avoid.tap()
+        let start = app.buttons["Start talking"].firstMatch
+        guard start.waitForExistence(timeout: 5) else { return }
+        shot("avoid-ask")
+        start.tap()
+        let add = app.buttons["Add 4"].firstMatch
+        guard add.waitForExistence(timeout: 8) else { shot("avoid-no-results"); return }
+        shot("avoid-results")
+        add.tap()
+        sleep(1)
+        app.swipeDown()
+        shot("my-dishes-avoid")
+        let dictate = app.buttons["dictate-dishes"].firstMatch
+        for _ in 0..<3 where !(dictate.exists && dictate.isHittable) { app.swipeDown() }
+        if dictate.waitForExistence(timeout: 3) {
+            dictate.tap()
+            sleep(1)
+            shot("my-dishes-dictate")
+        }
+    }
+
+    /// Every onboarding step, one launch each (`-onboardingStep`), for reviewing the whole flow at once.
+    func testOnboardingAllSteps() {
+        let steps = ["welcome", "sex", "birth", "height", "weight", "goal", "pace", "activity", "workoutGoal",
+                     "sleep", "priority", "dishes", "health", "building", "plan"]
+        for (i, step) in steps.enumerated() {
+            app = XCUIApplication()
+            app.launchArguments = ["-reset", "-onboardingStep", step]
+            app.launch()
+            if step != "building" { sleep(1) }
+            shot(String(format: "flow-%02d-%@", i + 1, step))
+            app.terminate()
+        }
+    }
+
     func testOnboarding() {
         app = XCUIApplication()
         app.launchArguments = ["-reset"]
@@ -88,6 +158,8 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments = ["-demo", "-voiceDemo"]
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        // Home's "Next up" with an AI idea (a sample one), when the next thing is a meal.
+        if app.buttons["next-up-another"].firstMatch.waitForExistence(timeout: 4) { shot("home-ai-next-up") }
         tab("Add")
         let food = app.buttons["Food"].firstMatch
         guard food.waitForExistence(timeout: 3) else { return }

@@ -71,6 +71,7 @@ No account or login is needed. Complete the short onboarding to reach the app.
 Apple Health access is optional; it is used for walking distance, sleep, workouts and saving dietary energy.
 AI features (voice logging and AI calorie estimates) are unlocked by the subscription com.lucaspons.vita.pro.monthly or, alternatively, by the user's own OpenAI API key (You → AI features → Your own OpenAI key). The key is stored only in the device Keychain and the app then calls OpenAI directly with it (it never reaches our server); it is used for that user's own requests only and unlocks no other content. To see the paywall, finish onboarding and try to log a meal by voice.
 Before any food text is sent to our server and OpenAI, the app asks for permission. It can be turned off in You.
+Setting up your usual dishes by voice ("What do you usually eat?", in onboarding and in My dishes) is free: the screen says the recording goes to OpenAI and is not stored, and starting the recording is the user's choice (it can be skipped). Our server limits it per device.
 Without AI features, meals can be typed and are matched against a built-in food list.
 ```
 
@@ -84,7 +85,7 @@ Without AI features, meals can be typed and are matched against a built-in food 
 | App Information | Age rating | "None/No" except health or wellness topics: Yes |
 | App Information | Regulated medical device | No |
 | App Privacy | Privacy Policy URL | https://itsvita.netlify.app/privacy |
-| App Privacy | Data collected | Audio Data (voice logs, not kept), Other User Content, Device ID, Purchase History: each "App Functionality", not linked, no tracking |
+| App Privacy | Data collected | Audio Data (voice logs and dish set-up, not kept), Other User Content, Device ID, Purchase History: each "App Functionality", not linked, no tracking |
 | Pricing and Availability | Price | Free |
 | Pricing and Availability | Countries | All except China mainland |
 
