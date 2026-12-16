@@ -152,7 +152,7 @@ struct ProfileView: View {
                         Button("Connect Apple Health") { Task { await state.connectHealth() } }
                     }
                     Toggle("AI estimates (OpenAI)", isOn: Binding(
-                        get: { state.aiConsent }, set: { state.aiConsent = $0 }))
+                        get: { state.aiConsent }, set: { state.aiConsentAsked = true; state.aiConsent = $0 }))
                     Link("Privacy policy", destination: Links.privacy)
                     Link("Terms of use", destination: Links.terms)
                     Button("Start over", role: .destructive) { confirmReset = true }

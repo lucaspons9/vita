@@ -57,6 +57,13 @@ final class AppState {
 
     /// Permission to send food descriptions to Vita's server and OpenAI. Nothing is sent without it.
     var aiConsent: Bool { didSet { AppGroup.defaults.set(aiConsent, forKey: "aiConsent") } }
+    /// The permission question was answered (either way). It's asked once: after a "Don't allow" the app shows a small
+    /// "AI estimates are off · Turn on" line instead, and only asks again when the user taps Turn on.
+    var aiConsentAsked: Bool { didSet { AppGroup.defaults.set(aiConsentAsked, forKey: "aiConsentAsked") } }
+    /// Ask before the first AI request.
+    var shouldAskAI: Bool { !aiConsent && !aiConsentAsked }
+    /// Declined: show the "AI estimates are off" line where AI would be used.
+    var aiDeclined: Bool { !aiConsent && aiConsentAsked }
 
     /// Your own OpenAI API key: the free alternative to the subscription for AI features. Only in this iPhone's
     /// Keychain; the iPhone calls OpenAI directly with it (OpenAIDirect), so it never reaches Vita's server.
@@ -85,7 +92,7 @@ final class AppState {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
             Keychain.set(Self.ownKeyAccount, nil)
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
@@ -111,7 +118,9 @@ final class AppState {
             d.set(true, forKey: "notificationsV2")
         }
         hasOnboarded = d.bool(forKey: "hasOnboarded")
-        aiConsent = d.bool(forKey: "aiConsent") || voiceDemo
+        // -aiOff (screenshots): as after answering "Don't allow".
+        aiConsent = (d.bool(forKey: "aiConsent") || voiceDemo) && !args.contains("-aiOff")
+        aiConsentAsked = d.bool(forKey: "aiConsentAsked") || args.contains("-aiOff")
         focusSleep = d.bool(forKey: "focusSleep")
         notificationsOn = d.bool(forKey: "notificationsOn")
         healthConnected = d.bool(forKey: "healthConnected")
@@ -695,6 +704,7 @@ final class AppState {
         profile = UserProfile()
         hasOnboarded = false
         aiConsent = false
+        aiConsentAsked = false
         ownOpenAIKey = nil
     }
 

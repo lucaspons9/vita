@@ -55,15 +55,17 @@ struct VoiceLogSheet: View {
         }
         .onAppear {
             mealType = initialType ?? Self.guessType(state.effectiveProfile)
-            if !state.aiUnlocked { typing = true }
+            // No AI features, or AI estimates declined: typing (voice needs the AI).
+            if !state.aiUnlocked || state.aiDeclined { typing = true }
             recorder.onLimit = { sendRecording() }
         }
         // AI features turned on from the paywall (or the subscription finished loading): offer the mic; lapsed: back to typing.
         .onChange(of: state.aiUnlocked) { _, pro in
             guard results.isEmpty, !analyzing else { return }
             if !pro { recorder.cancel() }
-            withAnimation { typing = !pro }
-            fieldFocused = !pro
+            let type = !pro || state.aiDeclined
+            withAnimation { typing = type }
+            fieldFocused = type
         }
         .sheet(isPresented: $showPaywall) { PaywallSheet() }
         .aiConsentAlert(isPresented: $askAI, state: state) {
@@ -151,7 +153,14 @@ struct VoiceLogSheet: View {
             }
             Spacer()
 
-            if state.aiUnlocked {
+            if state.aiUnlocked, state.aiDeclined {
+                // Asked once and declined: no popup, just this line.
+                AIOffNote {
+                    voiceMessage = nil
+                    withAnimation { typing = false }
+                    fieldFocused = false
+                }
+            } else if state.aiUnlocked {
                 Button(typing ? "Use voice instead" : "Type instead") {
                     recorder.cancel()
                     voiceMessage = nil
@@ -208,8 +217,11 @@ struct VoiceLogSheet: View {
         guard state.aiUnlocked else { recorder.cancel(); showPaywall = true; return }
         if state.voiceDemo { send(Data()); return }
         if recorder.isRecording { sendRecording(); return }
-        // The recording goes to OpenAI: ask first, once.
-        guard state.aiConsent else { askAI = true; return }
+        // The recording goes to OpenAI: ask first, once. Declined: typing.
+        guard state.aiConsent else {
+            if state.shouldAskAI { askAI = true } else { withAnimation { typing = true }; fieldFocused = true }
+            return
+        }
         voiceMessage = nil
         Task { _ = await recorder.start() }
     }
@@ -252,7 +264,8 @@ struct VoiceLogSheet: View {
         let text = typedText
         guard !text.isEmpty else { return }
         fieldFocused = false
-        if state.aiUnlocked, !state.aiConsent { askAI = true } else { estimate(text) }
+        // Asked only the first time; after "Don't allow" it uses the built-in food list without asking.
+        if state.aiUnlocked, state.shouldAskAI { askAI = true } else { estimate(text) }
     }
 
     private func estimate(_ text: String) {

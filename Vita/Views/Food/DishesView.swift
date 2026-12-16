@@ -162,7 +162,8 @@ struct DishEditor: View {
                         HStack { ProgressView(); Text("Estimating…").foregroundStyle(.secondary) }
                     } else {
                         Button(dish.calories > 0 ? "Estimate again" : "Estimate calories and macros", systemImage: "sparkles") {
-                            if state.aiConsent { Task { await estimate() } } else { askAI = true }
+                            // Asked once; after "Don't allow" the built-in food list estimates it.
+                            if state.shouldAskAI { askAI = true } else { Task { await estimate() } }
                         }
                         .disabled(dish.name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
@@ -171,7 +172,14 @@ struct DishEditor: View {
                     number("Carbs", $dish.carbs, "g")
                     number("Fat", $dish.fat, "g")
                 } footer: {
-                    Text("Describe it the way you'd say it, with amounts if you know them: \"two slices of bread, ham, cheese\".")
+                    VStack(alignment: .leading, spacing: 10) {
+                        if state.aiDeclined {
+                            AIOffNote {
+                                if !dish.name.trimmingCharacters(in: .whitespaces).isEmpty { Task { await estimate() } }
+                            }
+                        }
+                        Text("Describe it the way you'd say it, with amounts if you know them: \"two slices of bread, ham, cheese\".")
+                    }
                 }
             }
             .aiConsentAlert(isPresented: $askAI, state: state) { Task { await estimate() } }

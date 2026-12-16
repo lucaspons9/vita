@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI estimates off: one question, then a small line</title>
+<style>
+:root{--page:#f1f1f4;--bg:#fff;--ink:#1c1c24;--on:#fff;--sec:#8a8a94;--card:#f7f7fc;--st:#e6e6ed;--group:#f2f2f7;--food:#ff8c42}
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;padding:28px 32px 36px;-webkit-font-smoothing:antialiased}
+h1{font-size:22px;margin-bottom:4px}.lede{color:var(--sec);font-size:14px;margin-bottom:24px;max-width:900px;line-height:1.4}
+main{display:flex;gap:32px;flex-wrap:wrap}
+section{width:390px}
+.cap{font-size:13px;font-weight:600;color:var(--sec);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.desc{font-size:14px;line-height:1.4;color:var(--sec);margin-bottom:12px;min-height:58px}
+.phone{width:390px;height:844px;border-radius:52px;background:#c9c9cd;overflow:hidden;position:relative;box-shadow:0 0 0 10px #1c1c1e,0 20px 40px rgba(0,0,0,.18)}
+.status{height:54px;display:flex;justify-content:space-between;align-items:center;padding:0 34px 0 50px;font-weight:600;font-size:16px}
+.status i{font-style:normal;letter-spacing:1px;font-size:13px}
+.sheet{position:absolute;top:60px;left:0;right:0;bottom:0;background:var(--bg);border-radius:38px 38px 0 0;padding:14px 20px 0}
+.seg{display:flex;background:#ebebf0;border-radius:99px;padding:3px;margin:0 0 18px}
+.seg div{flex:1;text-align:center;padding:9px;border-radius:99px;font-size:15px}.seg .on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.x{width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.1);display:grid;place-items:center;font-size:20px;margin-left:-4px}
+.title{font-size:28px;font-weight:700;text-align:center;margin:28px 0 22px}
+.days{display:flex;gap:8px;justify-content:center}
+.days span{padding:10px 0;width:88px;text-align:center;border-radius:99px;background:var(--card);font-weight:600;font-size:15px}
+.days .sel{background:var(--ink);color:var(--on)}.days .cal{width:48px}
+.field{position:absolute;left:28px;right:28px;top:360px;text-align:center;font-size:22px;font-weight:500;color:#c4c4cb}
+.caret{display:inline-block;width:2px;height:26px;background:#3478f6;vertical-align:-4px;margin-right:2px}
+.note{position:absolute;left:0;right:0;bottom:118px;display:flex;justify-content:center}
+.pill{display:inline-flex;gap:6px;align-items:center;background:var(--card);border-radius:99px;padding:8px 14px;font-size:14px;font-weight:500;color:var(--sec)}
+.pill b{color:var(--ink);font-weight:600}
+.hl{outline:2px dashed var(--food);outline-offset:4px}
+.primary{position:absolute;left:22px;right:22px;bottom:34px;height:54px;border-radius:99px;background:var(--ink);color:var(--on);display:grid;place-items:center;font-weight:600;font-size:17px;opacity:.35}
+/* dish editor */
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:17px}
+.nav b{font-weight:600}.nav .c{color:var(--ink)}.nav .s{color:var(--sec)}
+.form{background:var(--group);position:absolute;top:60px;left:0;right:0;bottom:0;border-radius:38px 38px 0 0;padding:16px 18px}
+.grp{background:#fff;border-radius:22px;overflow:hidden;margin-bottom:6px}
+.row{padding:13px 18px;font-size:17px;display:flex;justify-content:space-between;border-bottom:1px solid #ececf1}.row:last-child{border:0}
+.row .v{color:var(--sec)}.row.btn{color:#3478f6;gap:8px;justify-content:flex-start}
+.foot{font-size:13px;color:var(--sec);padding:6px 18px 18px;line-height:1.35}
+.foot .pill{margin:4px 0 10px}
+.alert{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:270px;background:rgba(242,242,247,.97);border-radius:16px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.alert h3{font-size:17px;padding:18px 16px 4px}.alert p{font-size:13px;padding:0 16px 16px;line-height:1.35}
+.alert div{border-top:1px solid #d6d6db;padding:11px;color:#3478f6;font-size:17px}.alert .b{font-weight:600}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.3)}
+</style></head><body>
+<h1>AI estimates: asked once, then a small line</h1>
+<p class="lede">The permission question appears only the first time AI would be used. After “Don’t allow”, Vita never asks on its own again: voice isn’t offered, typed meals and dishes use the built-in food list, and a small line (dashed outline, not in the app) lets the user turn AI on whenever they want. Tapping “Turn on” shows the same question, because the user asked for it.</p>
+<main>
+<section>
+  <div class="cap">1 · First time only</div>
+  <p class="desc">Tapping the mic (or logging a typed meal) the first time. Unchanged from today.</p>
+  <div class="phone">
+    <div class="status">9:41<i>●●● ◒ ▭</i></div>
+    <div class="sheet">
+      <div class="seg"><div class="on">Dictate</div><div>My dishes</div></div>
+      <div class="x">✕</div>
+      <div class="title">What did you eat?</div>
+      <div class="days"><span class="sel">Today</span><span>Yesterday</span><span>Mon</span><span class="cal">▦</span></div>
+      <div class="field" style="color:#a6a6ae;font-size:18px">“Ayer desayuné tostadas con aceite y un café, y hoy pasta con pollo para comer”</div>
+    </div>
+    <div class="dim"></div>
+    <div class="alert"><h3>Use AI estimates?</h3><p>Vita will send what you say or type about your food to OpenAI, a third-party AI service, to estimate calories and macros… You can change this in You.</p><div class="b">Allow</div><div>Don’t allow</div></div>
+  </div>
+</section>
+<section>
+  <div class="cap">2 · After “Don’t allow”: food log</div>
+  <p class="desc">Opens straight to typing. No popup when logging; meals are matched against the built-in food list. “Type instead / Use voice instead” is replaced by the line.</p>
+  <div class="phone">
+    <div class="status">9:41<i>●●● ◒ ▭</i></div>
+    <div class="sheet">
+      <div class="seg"><div class="on">Dictate</div><div>My dishes</div></div>
+      <div class="x">✕</div>
+      <div class="title">What did you eat?</div>
+      <div class="days"><span class="sel">Today</span><span>Yesterday</span><span>Mon</span><span class="cal">▦</span></div>
+      <div class="field"><span class="caret"></span>e.g. Two eggs, toast and a coffee</div>
+      <div class="note"><span class="pill hl">✦ AI estimates are off · <b>Turn on</b></span></div>
+      <div class="primary">Log it</div>
+    </div>
+  </div>
+</section>
+<section>
+  <div class="cap">3 · After “Don’t allow”: new dish</div>
+  <p class="desc">“Estimate calories and macros” works without asking, from the built-in food list. The same line sits under it; turning AI on re-estimates the dish.</p>
+  <div class="phone">
+    <div class="status">9:41<i>●●● ◒ ▭</i></div>
+    <div class="form">
+      <div class="nav"><span class="c">Cancel</span><b>Dish</b><span class="s">Save</span></div>
+      <div class="grp"><div class="row">Ham and cheese sandwich</div><div class="row"><span class="v">Short name for the widget (optional)</span></div><div class="row">Usually for<span class="v">Lunch ⌃</span></div></div>
+      <div class="foot">Up to 60 characters; short names up to 14.</div>
+      <div class="grp"><div class="row btn">✦ Estimate calories and macros</div><div class="row">Calories<span class="v">420 kcal</span></div><div class="row">Protein<span class="v">24 g</span></div><div class="row">Carbs<span class="v">40 g</span></div><div class="row">Fat<span class="v">17 g</span></div></div>
+      <div class="foot"><span class="pill hl">✦ AI estimates are off · <b>Turn on</b></span><br>Describe it the way you’d say it, with amounts if you know them: “two slices of bread, ham, cheese”.</div>
+    </div>
+  </div>
+</section>
+</main>
+</body></html>

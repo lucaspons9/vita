@@ -106,6 +106,22 @@ final class ScreenshotTests: XCTestCase {
         shot("voice-results-3")
     }
 
+    /// After "Don't allow": the food log opens for typing with the "AI estimates are off · Turn on" line, no popup.
+    func testAIOff() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-voiceDemo", "-aiOff"]
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        tab("Add")
+        let food = app.buttons["Food"].firstMatch
+        guard food.waitForExistence(timeout: 3) else { return }
+        food.tap()
+        let log = app.buttons["Dictate"].firstMatch
+        if log.waitForExistence(timeout: 3) { log.tap() }
+        _ = app.buttons["Turn on"].firstMatch.waitForExistence(timeout: 5)
+        shot("ai-off-food-log")
+    }
+
     func testDarkWidgets() {
         app = XCUIApplication()
         app.launchArguments = ["-demo", "-widgetGallery", "-appearance", "dark"]
