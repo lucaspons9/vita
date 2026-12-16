@@ -40,7 +40,7 @@ struct Meal: Codable, Identifiable, Equatable {
     var transcript: String
     var items: [FoodItem]
     var healthScore: Int
-    /// Set when logged by tapping one of your dishes (in the app or the My dishes widget).
+    /// Set on meals logged from a saved dish, in older versions of the app.
     var dishID: UUID? = nil
 
     var calories: Int { items.reduce(0) { $0 + $1.calories } }

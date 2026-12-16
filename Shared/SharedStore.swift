@@ -5,7 +5,6 @@ enum WidgetKind {
     /// The Quick log widget (it took over the Activity widget's kind).
     static let activity = "VitaActivityWidget"
     static let food = "VitaFoodWidget"
-    static let dishes = "VitaDishesWidget"
 }
 
 /// Data the app and the widgets both read and write, kept in the App Group.
@@ -84,35 +83,6 @@ enum SharedStore {
             snapshot.weekWorkoutMinutes += preset.minutes
         }
         workoutLogs = logs
-        snapshot.save()
-    }
-
-    // MARK: Dishes
-
-    static func dishKey(_ dish: UUID, _ meal: MealType) -> String { "\(dish.uuidString)|\(meal.rawValue)" }
-
-    /// "dishID|meal" for each dish logged today, so the widget can show it as ticked.
-    static func dishesDoneToday(now: Date = .now) -> Set<String> {
-        Set(meals.filter { Calendar.current.isDate($0.date, inSameDayAs: now) }
-            .compactMap { m in m.dishID.map { dishKey($0, m.type) } })
-    }
-
-    /// Logs the dish as that meal now, or removes it if it was already logged as that meal today.
-    static func toggleDish(id: UUID, as type: MealType, now: Date = .now) {
-        guard let dish = dishes.first(where: { $0.id == id }) else { return }
-        var snapshot = WidgetSnapshot.load() ?? .placeholder
-        var all = meals
-        if let i = all.lastIndex(where: { $0.dishID == id && $0.type == type && Calendar.current.isDate($0.date, inSameDayAs: now) }) {
-            snapshot.calories = max(snapshot.calories - all[i].calories, 0)
-            snapshot.mealsToday = max(snapshot.mealsToday - 1, 0)
-            all.remove(at: i)
-        } else {
-            all.append(dish.logged(as: type, at: now))
-            snapshot.calories += dish.calories
-            snapshot.mealsToday += 1
-        }
-        meals = all
-        if !snapshot.foodWeek.isEmpty { snapshot.foodWeek[snapshot.foodWeek.count - 1] = snapshot.calories }
         snapshot.save()
     }
 

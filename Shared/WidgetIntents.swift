@@ -35,23 +35,3 @@ struct ToggleActivityIntent: AppIntent {
     }
 }
 
-/// One tap on a dish logs it as that meal (a second tap today removes it). Doesn't open the app.
-struct ToggleDishIntent: AppIntent {
-    static var title: LocalizedStringResource = "Log a dish"
-    static var isDiscoverable = false
-
-    @Parameter(title: "Dish") var dishID: String
-    @Parameter(title: "Meal") var meal: String
-
-    init() {}
-    init(dishID: String, meal: String) {
-        self.dishID = dishID
-        self.meal = meal
-    }
-
-    func perform() async throws -> some IntentResult {
-        if let id = UUID(uuidString: dishID), let type = MealType(rawValue: meal) { SharedStore.toggleDish(id: id, as: type) }
-        SharedStore.reloadWidgets()
-        return .result()
-    }
-}

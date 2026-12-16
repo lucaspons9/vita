@@ -54,17 +54,13 @@ final class ScreenshotTests: XCTestCase {
         shot(prefix + "onboarding-dishes-results")
     }
 
-    /// My dishes: "Foods you don't eat" by voice (`-voiceDemo`: a sample list), and the dish dictation sheet.
-    func testMyDishesVoice() {
+    /// You → "Foods you don't eat" by voice (`-voiceDemo`: a sample list).
+    func testAvoidFoodsVoice() {
         app = XCUIApplication()
         app.launchArguments = ["-demo", "-voiceDemo"]
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
         tab("You")
-        let dishes = app.staticTexts["My dishes"].firstMatch
-        for _ in 0..<3 where !(dishes.exists && dishes.isHittable) { app.swipeUp() }
-        guard dishes.waitForExistence(timeout: 3) else { shot("my-dishes-missing"); return }
-        dishes.tap()
         let avoid = app.buttons["dictate-avoid"].firstMatch
         _ = avoid.waitForExistence(timeout: 2)
         for _ in 0..<6 where !(avoid.exists && avoid.isHittable) { app.swipeUp() }
@@ -80,14 +76,7 @@ final class ScreenshotTests: XCTestCase {
         add.tap()
         sleep(1)
         app.swipeDown()
-        shot("my-dishes-avoid")
-        let dictate = app.buttons["dictate-dishes"].firstMatch
-        for _ in 0..<3 where !(dictate.exists && dictate.isHittable) { app.swipeDown() }
-        if dictate.waitForExistence(timeout: 3) {
-            dictate.tap()
-            sleep(1)
-            shot("my-dishes-dictate")
-        }
+        shot("you-avoid")
     }
 
     /// Every onboarding step, one launch each (`-onboardingStep`), for reviewing the whole flow at once.
@@ -262,16 +251,6 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp()
         shot("you-3")
         app.swipeDown()
-        let dishes = app.staticTexts["My dishes"].firstMatch
-        if dishes.waitForExistence(timeout: 3) {
-            if !dishes.isHittable { app.swipeDown() }
-            dishes.tap()
-            shot("my-dishes")
-            app.swipeUp()
-            shot("my-dishes-2")
-            app.navigationBars.buttons.firstMatch.tap()
-        }
-
         // AI features: subscribe or use your own OpenAI key.
         let subscribe = app.buttons["Subscribe"].firstMatch
         for _ in 0..<3 where !subscribe.isHittable { app.swipeUp() }
@@ -292,7 +271,7 @@ final class ScreenshotTests: XCTestCase {
         let food = app.buttons["Food"].firstMatch
         if food.waitForExistence(timeout: 3) {
             food.tap()
-            shot("food-log-dishes")
+            shot("food-log")
         }
     }
 }

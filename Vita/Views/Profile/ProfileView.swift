@@ -5,6 +5,7 @@ struct ProfileView: View {
     @Environment(AppState.self) private var state
     @State private var confirmReset = false
     @State private var showPaywall = false
+    @State private var showAvoid = false
     @State private var editing: ActivityPreset?
     @AppStorage(Appearance.key, store: AppGroup.defaults) private var appearance = Appearance.system
 
@@ -64,11 +65,25 @@ struct ProfileView: View {
                 }
 
                 Section {
-                    NavigationLink { DishesView() } label: {
-                        LabeledContent("My dishes", value: state.dishes.isEmpty ? "None yet" : "\(state.dishes.count)")
+                    if !state.profile.avoidFoods.isEmpty {
+                        FlowLayout(spacing: 8) {
+                            ForEach(state.profile.avoidFoods, id: \.self) { food in
+                                FoodChip(name: food) {
+                                    withAnimation { state.profile.avoidFoods.removeAll { $0 == food } }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 4)
                     }
+                    Button { showAvoid = true } label: {
+                        Label(state.profile.avoidFoods.isEmpty ? "Dictate foods you don't eat" : "Add more by voice",
+                              systemImage: "mic.fill")
+                    }
+                    .accessibilityIdentifier("dictate-avoid")
+                } header: {
+                    Text("Foods you don't eat")
                 } footer: {
-                    Text("The dishes you eat most, logged in one tap from the food log or the My dishes widget.")
+                    Text("Allergies, diets or dislikes. Next up never suggests them.")
                 }
 
                 Section {
@@ -163,6 +178,7 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("You")
+            .sheet(isPresented: $showAvoid) { AvoidFoodsSheet() }
             .sheet(isPresented: $showPaywall) { PaywallSheet() }
             .sheet(item: $editing) { preset in
                 PresetEditor(preset: preset) { saved in

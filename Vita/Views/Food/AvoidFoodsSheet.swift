@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// My dishes → "Foods you don't eat": say them ("no pork, lactose intolerant, I hate mushrooms") and they come back as
+/// You → "Foods you don't eat": say them ("no pork, lactose intolerant, I hate mushrooms") and they come back as
 /// small cards with just the name. Next up never suggests them. Free, on the daily dish counter.
 struct AvoidFoodsSheet: View {
     @Environment(AppState.self) private var state

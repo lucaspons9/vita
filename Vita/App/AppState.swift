@@ -19,10 +19,8 @@ final class AppState {
     /// Meals the user actually logged.
     var loggedMeals: [Meal] { didSet { persist() } }
     var meals: [Meal] { loggedMeals }
-    /// Dishes you eat often, logged in one tap here or from the My dishes widget.
-    var dishes: [Dish] { didSet { SharedStore.dishes = dishes; updateWidget() } }
-    /// Set by vita://dishes (the widget's "+"): opens My dishes.
-    var showDishes = false
+    /// Only written by onboarding's "What do you usually eat?" step; nothing in the app shows them.
+    var dishes: [Dish] { didSet { SharedStore.dishes = dishes } }
     /// "yyyy-MM-dd|mealType" for meals the user chose to skip from a notification.
     var skippedMeals: [String] { didSet { persist() } }
     var sleepLogs: [SleepLog] { didSet { persist() } }
@@ -227,24 +225,6 @@ final class AppState {
         return p
     }
 
-    // MARK: Dishes
-
-    func isLogged(_ dish: Dish, as type: MealType, on day: Date) -> Bool {
-        loggedMeals.contains { $0.dishID == dish.id && $0.type == type && Calendar.current.isDate($0.date, inSameDayAs: day) }
-    }
-
-    /// Logs the dish as that meal on `day`, or removes it if it's already there.
-    func toggle(_ dish: Dish, as type: MealType, on day: Date = .now) {
-        let cal = Calendar.current
-        if let i = loggedMeals.lastIndex(where: { $0.dishID == dish.id && $0.type == type && cal.isDate($0.date, inSameDayAs: day) }) {
-            loggedMeals.remove(at: i)
-        } else {
-            loggedMeals.append(dish.logged(as: type, at: mealDate(type, on: day)))
-            entriesLogged += 1
-        }
-        refreshNudges()
-    }
-
     func presetDone(_ preset: ActivityPreset, on day: Date = .now) -> Bool {
         workoutLogs.contains { $0.presetID == preset.id && Calendar.current.isDate($0.date, inSameDayAs: day) }
     }
@@ -340,7 +320,7 @@ final class AppState {
               loggedTypes: doneMealsToday,
               walkMeters: walkMetersToday, lastNightSleep: lastNightSleep,
               daysWithoutWorkout: daysWithoutWorkout, workedOutToday: workoutMinutes(on: .now) > 0,
-              dishes: dishes, mealsToday: todayMeals)
+              mealsToday: todayMeals)
     }
 
     var suggestions: [Suggestion] { Coach.suggestions(coachContext) }
@@ -429,10 +409,7 @@ final class AppState {
             meal: meal.rawValue, kcal: kcal,
             protein: Coach.targetProtein(for: meal, plan: p, proteinToday: proteinToday),
             eaten: todayMeals.suffix(12).map { NextUpRequest.Eaten(title: String($0.title.prefix(60)), kcal: $0.calories) },
-            dishes: dishes.prefix(NextUpRequest.maxDishes).map { dish in
-                NextUpRequest.DishInfo(name: dish.name, meals: [dish.meal.rawValue] + (dish.alsoMeal.map { [$0.rawValue] } ?? []),
-                                       kcal: dish.calories, protein: dish.protein)
-            },
+            dishes: [],
             avoid: avoid.isEmpty ? nil : String(avoid.prefix(NextUpRequest.avoidLimit)),
             exclude: exclude)
     }
@@ -442,15 +419,15 @@ final class AppState {
         try? await Task.sleep(for: .seconds(1.2))
         let ideas: [MealIdea] = switch MealType(rawValue: request.meal) ?? .lunch {
         case .breakfast: [
-            MealIdea(name: "Eggs on toast", kcal: 380, protein: 22, reason: "Protein early keeps you full until lunch", fromMyDishes: true),
+            MealIdea(name: "Eggs on toast", kcal: 380, protein: 22, reason: "Protein early keeps you full until lunch", fromMyDishes: false),
             MealIdea(name: "Oats with yogurt and berries", kcal: 420, protein: 24, reason: "Like your yogurt bowl, with more staying power", fromMyDishes: false),
         ]
         case .lunch: [
-            MealIdea(name: "Poke bowl", kcal: 600, protein: 32, reason: "Fits your lunch budget with plenty of protein", fromMyDishes: true),
+            MealIdea(name: "Poke bowl", kcal: 600, protein: 32, reason: "Fits your lunch budget with plenty of protein", fromMyDishes: false),
             MealIdea(name: "Chicken and quinoa salad", kcal: 580, protein: 42, reason: "Close to your usual chicken and rice, lighter", fromMyDishes: false),
         ]
         case .dinner: [
-            MealIdea(name: "Salmon with potatoes", kcal: 620, protein: 40, reason: "Covers the protein you still need today", fromMyDishes: true),
+            MealIdea(name: "Salmon with potatoes", kcal: 620, protein: 40, reason: "Covers the protein you still need today", fromMyDishes: false),
             MealIdea(name: "Baked cod with sweet potato", kcal: 520, protein: 38, reason: "Light, and the carbs help you sleep", fromMyDishes: false),
         ]
         case .snack: [
@@ -461,17 +438,6 @@ final class AppState {
         let shown = Set(request.exclude.map { $0.lowercased() })
         let fresh = ideas.filter { !shown.contains($0.name.lowercased()) }
         return .ok(fresh.first ?? ideas[request.exclude.count % ideas.count])
-    }
-
-    /// One of your dishes with this name.
-    func dish(named name: String) -> Dish? {
-        let lower = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return dishes.first { $0.name.lowercased() == lower }
-    }
-
-    /// Logs one of your dishes as that meal today (Home's "Log it").
-    func logDish(_ dish: Dish, as type: MealType) {
-        addMeal(dish.logged(as: type, at: mealDate(type, on: .now)))
     }
 
     func caloriesHistory(days: Int) -> [DayStat] {
@@ -618,9 +584,8 @@ final class AppState {
         if sleep != sleepLogs { sleepLogs = sleep }
         if workouts != workoutLogs { workoutLogs = workouts }
         if presets != activityPresets { activityPresets = presets }
-        let shared = SharedStore.meals, dishList = SharedStore.dishes
+        let shared = SharedStore.meals
         if shared != loggedMeals { loggedMeals = shared }
-        if dishList != dishes { dishes = dishList }
     }
 
     // MARK: Background
@@ -767,12 +732,6 @@ final class AppState {
     }
 
     // MARK: Food AI
-
-    /// Calories and macros for a saved dish: AI for everyone (no AI features needed), built-in food list if unavailable.
-    func estimateDish(_ name: String) async -> FoodAnalysis {
-        guard aiConsent else { return LocalFoodEstimator.estimate(name) }
-        return await FoodAnalyzer.estimateDish(name, access: aiAccess)
-    }
 
     /// Analyzes a meal (AI with AI features, built-in food list otherwise) and returns whether to offer
     /// AI features: after a log without them, at most once a day.
@@ -1032,24 +991,6 @@ final class AppState {
                                   healthScore: 8))
         }
         loggedMeals = demoMeals
-        dishes = [
-            Dish(name: "Ham and cheese sandwich", shortName: "Sandwich", meal: .breakfast, calories: 420, protein: 24, carbs: 42, fat: 16),
-            Dish(name: "Greek yogurt with berries", meal: .breakfast, calories: 250, protein: 18, carbs: 28, fat: 6, healthScore: 9),
-            Dish(name: "Eggs on toast", meal: .breakfast, calories: 380, protein: 22, carbs: 30, fat: 18),
-            Dish(name: "Chicken, rice and salad", meal: .lunch, calories: 650, protein: 48, carbs: 70, fat: 16, healthScore: 8),
-            Dish(name: "Poke bowl", meal: .lunch, calories: 600, protein: 32, carbs: 72, fat: 18, healthScore: 8),
-            Dish(name: "Lentil soup", meal: .lunch, calories: 450, protein: 24, carbs: 60, fat: 10, healthScore: 9),
-            Dish(name: "Pasta with tuna", meal: .lunch, calories: 700, protein: 38, carbs: 90, fat: 18),
-            Dish(name: "Salmon with potatoes", meal: .dinner, calories: 620, protein: 40, carbs: 45, fat: 28, healthScore: 8),
-            Dish(name: "Veggie omelette", meal: .dinner, calories: 420, protein: 26, carbs: 10, fat: 30, healthScore: 8),
-            Dish(name: "Chicken curry", meal: .dinner, calories: 680, protein: 42, carbs: 60, fat: 26),
-        ]
-        // Today's breakfast was the sandwich, logged with one tap.
-        if now > profile.breakfastMinutes, let sandwich = dishes.first {
-            loggedMeals = loggedMeals.filter { !(cal.isDateInToday($0.date) && $0.type == .breakfast) }
-                + [sandwich.logged(as: .breakfast, at: .todayAt(minutes: profile.breakfastMinutes))]
-        }
-
         let dayFraction = min(max(Double(now - profile.wakeMinutes) / Double(16 * 60), 0.05), 1)
         // Today runs behind on walking so the move nudge can be seen in the afternoon.
         walkHistory = (0..<Self.demoDays).reversed().compactMap { offset in

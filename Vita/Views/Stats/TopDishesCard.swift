@@ -16,7 +16,7 @@ struct TopDishesCard: View {
 
     var body: some View {
         let meals = interval.map { i in state.meals.filter { i.contains($0.date) } } ?? []
-        let rows = Self.rows(meals, dishes: state.dishes)
+        let rows = Self.rows(meals)
         let top = Array(rows.prefix(5))
         let most = top.first?.count ?? 1
 
@@ -75,15 +75,14 @@ struct TopDishesCard: View {
         }
     }
 
-    /// Meals grouped by dish (or by name when not logged from a dish), most eaten first.
-    private static func rows(_ meals: [Meal], dishes: [Dish]) -> [Row] {
-        let byID = Dictionary(dishes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    /// Meals grouped by name, most eaten first.
+    private static func rows(_ meals: [Meal]) -> [Row] {
         let groups = Dictionary(grouping: meals) { meal in
-            meal.dishID?.uuidString ?? meal.title.trimmingCharacters(in: .whitespaces).lowercased()
+            meal.title.trimmingCharacters(in: .whitespaces).lowercased()
         }
         return groups.compactMap { key, meals -> Row? in
             guard let first = meals.first else { return nil }
-            let name = first.dishID.flatMap { byID[$0]?.name } ?? first.title
+            let name = first.title
             guard !name.isEmpty else { return nil }
             let calories = meals.reduce(0) { $0 + $1.calories } / meals.count
             let type = Dictionary(grouping: meals, by: \.type).max { $0.value.count < $1.value.count }?.key ?? first.type

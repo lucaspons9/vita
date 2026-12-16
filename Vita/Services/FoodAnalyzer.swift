@@ -109,22 +109,6 @@ enum MealIdeaResult {
 enum FoodAnalyzer {
     /// With AI features (subscription or own key) meals go to the hosted AI; otherwise (or when it's unreachable)
     /// the on-device estimator.
-    /// Estimates one saved dish with the hosted AI: free for everyone (daily cap), AI features not needed.
-    static func estimateDish(_ name: String, access: AIAccess) async -> FoodAnalysis {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        // A broken own key shouldn't stop the free dish estimate: retry as a free user.
-        var result = await ask(trimmed, access: access, dish: true)
-        switch result {
-        case .invalidKey?, .keyQuota?:
-            result = await VitaAPI.analyze(trimmed, transaction: access.transaction, dish: true)
-        default: break
-        }
-        if case .ok(let meals)? = result, let first = meals.first {
-            return first
-        }
-        return LocalFoodEstimator.estimate(trimmed)
-    }
-
     static func analyze(_ text: String, access: AIAccess) async -> FoodResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let offline = LocalFoodEstimator.estimateMeals(trimmed)

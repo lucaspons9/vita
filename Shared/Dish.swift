@@ -38,9 +38,3 @@ struct Dish: Codable, Identifiable, Equatable, Hashable {
     }
 }
 
-/// One column of the My dishes widget.
-struct DishColumn: Identifiable, Equatable {
-    var meal: MealType
-    var dishes: [Dish]
-    var id: MealType { meal }
-}
