@@ -13,29 +13,47 @@ struct StatsView: View {
         let periods = Insights.periods(days, unit: unit, count: unit == .week ? 8 : 6, goals: goals, today: now)
         let hasData = days.filter { $0.score != nil }.count >= 7
 
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Stats").font(.system(size: 34, weight: .bold)).padding(.top, 12)
+        let interval = Calendar.vita.dateInterval(of: unit == .week ? .weekOfYear : .month, for: now)
 
-                    if hasData {
-                        SegmentedToggle(options: [(Insights.PeriodUnit.week, "Weeks"), (.month, "Months")], selection: $unit)
-                        ForEach(TrendArea.allCases) { area in
-                            NavigationLink { AreaHistoryView(area: area) } label: {
-                                TrendCard(area: area, periods: periods, unit: unit, goals: goals)
+        NavigationStack {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        StatsHeader(unit: $unit, interval: interval)
+
+                        if hasData {
+                            StatsOverviewCard(periods: periods, unit: unit, goals: goals) { section in
+                                withAnimation(.smooth) { proxy.scrollTo(section, anchor: .top) }
                             }
-                            .buttonStyle(PressableStyle())
-                            .accessibilityIdentifier("trend-\(area.rawValue)")
+                            .padding(.top, 4)
+
+                            ForEach(StatsSection.allCases) { section in
+                                StatsSectionHeader(section: section).id(section)
+                                ForEach(section.areas) { area in
+                                    NavigationLink { AreaHistoryView(area: area) } label: {
+                                        TrendCard(area: area, periods: periods, unit: unit, goals: goals)
+                                    }
+                                    .buttonStyle(PressableStyle())
+                                    .accessibilityIdentifier("trend-\(area.rawValue)")
+                                }
+                                switch section {
+                                case .rest:
+                                    let patterns = Insights.sleepPatterns(days, goals: goals, today: now)
+                                    if !patterns.isEmpty { PatternsCard(lines: patterns) }
+                                case .movement:
+                                    EmptyView()
+                                case .nutrition:
+                                    TopDishesCard(interval: interval, unit: unit)
+                                }
+                            }
+                        } else {
+                            EmptyInsightsCard()
                         }
-                        let patterns = Insights.sleepPatterns(days, goals: goals, today: now)
-                        if !patterns.isEmpty { PatternsCard(lines: patterns) }
-                    } else {
-                        EmptyInsightsCard()
+                        Color.clear.frame(height: 90)
                     }
-                    Color.clear.frame(height: 90)
+                    .padding(.horizontal, 20)
+                    .foregroundStyle(Palette.ink)
                 }
-                .padding(.horizontal, 20)
-                .foregroundStyle(Palette.ink)
             }
             .background(Palette.background)
             .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield() }
@@ -58,6 +76,50 @@ enum TrendArea: String, CaseIterable, Identifiable {
         case .workouts: "Workouts"
         case .food: "Food"
         }
+    }
+
+    /// What the trend card measures; the section above it already says the area.
+    var metricTitle: String {
+        switch self {
+        case .sleep: "Sleep"
+        case .walking: "Walking"
+        case .workouts: "Workouts"
+        case .food: "Calories"
+        }
+    }
+
+    var section: StatsSection {
+        switch self {
+        case .sleep: .rest
+        case .walking, .workouts: .movement
+        case .food: .nutrition
+        }
+    }
+
+    struct Delta {
+        /// "▲ 1.6 km more than usual"
+        var text: String
+        /// "▲ 1.6 km"
+        var short: String
+        var tone: Color
+    }
+
+    /// How the current value compares with your usual; nil when there's no usual yet.
+    func delta(current: Double, usual: Double?, goal: Double) -> Delta? {
+        guard let usual else { return nil }
+        let diff = current - usual
+        if abs(diff) < threshold { return Delta(text: "About your usual", short: "About usual", tone: Palette.secondary) }
+        // Food is better when closer to the goal; everything else when higher.
+        let better = self == .food ? abs(current - goal) < abs(usual - goal) : diff > 0
+        let amount: String = switch self {
+        case .sleep: Insights.formatDuration(minutes: Int((abs(diff) * 60).rounded()))
+        case .walking: formatKm(abs(diff))
+        case .workouts: "\(Int(abs(diff).rounded())) min"
+        case .food: "\(Int(abs(diff).rounded()).formatted()) kcal"
+        }
+        let arrow = diff > 0 ? "▲" : "▼"
+        return Delta(text: "\(arrow) \(amount) \(diff > 0 ? "more" : "less") than usual",
+                     short: "\(arrow) \(amount)", tone: better ? Palette.steps : Palette.protein)
     }
 
     var symbol: String {
@@ -170,7 +232,7 @@ private struct TrendCard: View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Label(area.title, systemImage: area.symbol)
+                    Label(area.metricTitle, systemImage: area.symbol)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(area.color)
                     Spacer()
@@ -207,23 +269,8 @@ private struct TrendCard: View {
 
     @ViewBuilder
     private func comparison(current: Double, usual: Double?, goal: Double) -> some View {
-        if let usual {
-            let diff = current - usual
-            if abs(diff) < area.threshold {
-                Text("About your usual").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Palette.secondary)
-            } else {
-                // Food is better when closer to the goal; everything else when higher.
-                let better = area == .food ? abs(current - goal) < abs(usual - goal) : diff > 0
-                let amount: String = switch area {
-                case .sleep: Insights.formatDuration(minutes: Int((abs(diff) * 60).rounded()))
-                case .walking: formatKm(abs(diff))
-                case .workouts: "\(Int(abs(diff).rounded())) min"
-                case .food: "\(Int(abs(diff).rounded()).formatted()) kcal"
-                }
-                Text("\(diff > 0 ? "▲" : "▼") \(amount) \(diff > 0 ? "more" : "less") than usual")
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(better ? Palette.steps : Palette.protein)
-            }
+        if let delta = area.delta(current: current, usual: usual, goal: goal) {
+            Text(delta.text).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(delta.tone)
         }
     }
 
@@ -399,7 +446,7 @@ private struct CardTitle: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.system(size: 17, weight: .bold))
+            Text(title).font(.system(size: 15, weight: .semibold))
             Spacer()
             if let trailing { Text(trailing).font(.system(size: 13)).foregroundStyle(Palette.secondary) }
         }
