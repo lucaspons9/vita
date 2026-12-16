@@ -1,5 +1,6 @@
 import XCTest
 
+// Numbers are formatted for the device's region ("3.7 km" or "3,7 km"), so expected text uses the same formatters.
 final class InsightsTests: XCTestCase {
     private var cal: Calendar = {
         var c = Calendar(identifier: .gregorian)
@@ -68,7 +69,7 @@ final class InsightsTests: XCTestCase {
         let days = (0..<8).map { summary($0, sleep: 8, workout: 30, kcal: 2000, meals: 3, walk: 3700) }
         let f = Insights.focus(days, goals: goals, today: today, calendar: cal)!
         XCTAssertEqual(f.pillar, .walking)
-        XCTAssertEqual(f.detail, "0 of 7 days reached 6 km, averaging 3.7 km. A 30 min walk a day closes the gap.")
+        XCTAssertEqual(f.detail, "0 of 7 days reached 6 km, averaging \(formatKm(3.7)). A 30 min walk a day closes the gap.")
     }
 
     func testFocusOnTrack() {
@@ -98,7 +99,7 @@ final class InsightsTests: XCTestCase {
         let rested = (1...4).map { summary($0, sleep: 8, kcal: 2000, meals: 3, walk: 6800) }
         let short = (5...8).map { summary($0, sleep: 6, kcal: 2300, meals: 3, walk: 4500) }
         let lines = Insights.sleepPatterns(rested + short, goals: goals, today: today, calendar: cal)
-        XCTAssertEqual(lines, ["After nights of 7h 30m+, you walk 2.3 km more (6.8 km vs 4.5 km).",
+        XCTAssertEqual(lines, ["After nights of 7h 30m+, you walk \(formatKm(2.3)) more (\(formatKm(6.8)) vs \(formatKm(4.5))).",
                                "After short nights you eat 300 kcal more than after good ones."])
     }
 
@@ -145,7 +146,7 @@ final class InsightsTests: XCTestCase {
 
     func testWorstReasonFood() {
         let d = summary(1, score: 50, kcal: 2700, weakest: .food)
-        XCTAssertEqual(Insights.worstReason(d, goals: goals), "Food off plan: 2,700 kcal, 700 over")
+        XCTAssertEqual(Insights.worstReason(d, goals: goals), "Food off plan: \(2700.formatted()) kcal, 700 over")
     }
 
     func testTopFoods() {
