@@ -89,6 +89,20 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// Every onboarding step, one launch each (`-onboardingStep`), for reviewing the whole flow at once.
+    func testOnboardingAllSteps() {
+        let steps = ["welcome", "sex", "birth", "height", "weight", "goal", "pace", "activity", "workoutGoal",
+                     "sleep", "priority", "dishes", "health", "building", "plan"]
+        for (i, step) in steps.enumerated() {
+            app = XCUIApplication()
+            app.launchArguments = ["-reset", "-onboardingStep", step]
+            app.launch()
+            if step != "building" { sleep(1) }
+            shot(String(format: "flow-%02d-%@", i + 1, step))
+            app.terminate()
+        }
+    }
+
     func testOnboarding() {
         app = XCUIApplication()
         app.launchArguments = ["-reset"]
