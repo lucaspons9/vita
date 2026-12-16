@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home: 1 · C calm, no circles</title>
+<style>
+:root{--page:#141416;--bg:#000;--sf:#1c1c1e;--card:#2b2b2b;--ink:#f5f5f5;--sec:#9999a3;--tr:#2f2f33;
+--sleep:#8782ff;--steps:#40d180;--food:#ff9952;--p:#f5737d;--c:#f7b852;--f:#73a3ff}
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;padding:28px 32px 40px;-webkit-font-smoothing:antialiased}
+h1{font-size:22px;margin-bottom:4px}.lede{color:var(--sec);font-size:14px;margin-bottom:26px;max-width:860px;line-height:1.45}
+main{display:flex;gap:34px;flex-wrap:wrap}
+section{width:390px}
+.cap{font-size:13px;font-weight:700;color:var(--sec);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.desc{font-size:14px;line-height:1.4;color:var(--sec);margin-bottom:14px;min-height:78px}
+.phone{width:390px;height:844px;border-radius:54px;background:var(--bg);overflow:hidden;position:relative;box-shadow:0 0 0 10px #2c2c2e,0 24px 50px rgba(0,0,0,.5)}
+.status{height:54px;display:flex;justify-content:space-between;align-items:center;padding:6px 36px 0 52px;font-weight:600;font-size:16px}
+.status i{font-style:normal;font-size:12px;letter-spacing:1px}
+svg{display:block}.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums}
+.tabs{position:absolute;left:14px;right:14px;bottom:20px;display:flex;gap:10px;align-items:center}
+.tabbar{flex:1;height:60px;border-radius:99px;background:#1c1c1e;border:1px solid #2e2e30;display:flex;align-items:center;justify-content:space-around;font-size:10px;font-weight:600}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 20px;border-radius:99px}.tabbar .on{background:#3a3a3c}
+.plus{width:60px;height:60px;border-radius:50%;background:#f5f5f5;color:#111;display:grid;place-items:center;font-size:30px;font-weight:300}
+.hdr{padding:8px 20px 0;display:flex;justify-content:space-between;align-items:flex-end}
+.hdr small{display:block;color:var(--sec);font-size:15px;font-weight:500}
+.hdr b{font-size:34px;font-weight:800;letter-spacing:-.5px;line-height:1.15}
+.hbtns{display:flex;gap:8px;margin-bottom:6px}
+.pillbtn{background:var(--sf);border:1px solid #2c2c2e;border-radius:99px;height:36px;padding:0 13px;font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center}
+.round{width:36px;padding:0;justify-content:center}
+/* week strip: day + three short bars, no circles */
+.strip{margin:12px 14px 0;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.strip > div{border-radius:16px;padding:7px 0 8px}
+.strip .dl{font-size:11px;color:var(--sec);font-weight:600}
+.strip .dn{font-size:17px;font-weight:700;color:#6a6a70;margin-top:2px}
+.strip .past .dn{color:var(--ink)}
+.strip .sel{background:#f5f5f5}.strip .sel .dl{color:#555}.strip .sel .dn{color:#111}
+.lines{display:flex;flex-direction:column;gap:2px;align-items:center;margin-top:6px}
+.lines i{width:22px;height:3px;border-radius:2px;background:#2c2c2e}
+.strip .sel .lines i{background:#d4d4d8}
+.wsum{margin:12px 20px 0;display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--sec);white-space:nowrap}
+.wsum .chip{background:var(--sf);border:1px solid #2a2a2c;border-radius:99px;padding:6px 10px;display:flex;gap:5px;align-items:center;color:var(--ink);font-weight:600}
+.body{position:absolute;left:20px;right:20px}
+.card{background:#1c1c1e;border:1px solid #2e2e30;border-radius:28px;padding:16px;position:relative;overflow:hidden}
+.glow{position:absolute;width:240px;height:240px;border-radius:50%;filter:blur(44px);right:-90px;top:-130px;opacity:.32}
+.rel{position:relative}
+.lbl{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600;color:var(--sec)}
+.big{font-size:38px;font-weight:800;letter-spacing:-.6px;line-height:1.05}
+.unit{font-size:15px;font-weight:600;color:var(--sec);letter-spacing:0}
+.bar{height:10px;border-radius:6px;background:var(--tr);display:flex;overflow:hidden;gap:2px}
+.bar i{display:block;height:100%}
+.macros{display:flex;justify-content:space-between;font-size:12.5px;color:var(--sec);margin-top:9px}
+.macros b{color:var(--ink)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:5px;vertical-align:1px}
+.bigbtn{height:48px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:16px}
+.sq{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tile b{display:block;font-size:27px;font-weight:800;margin-top:6px;letter-spacing:-.3px}
+.tile small{font-size:12px;color:var(--sec)}
+.tile .acts{display:flex;gap:6px;margin-top:12px}
+.tile .ab{flex:1;height:38px;border-radius:99px;display:grid;place-items:center;font-size:14px;font-weight:700}
+.thin{height:5px;border-radius:4px;background:var(--tr);margin-top:9px;overflow:hidden}.thin i{display:block;height:100%;border-radius:4px}
+.next{display:flex;gap:12px;align-items:center}
+.next .ico{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;flex:none}
+.meal{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #2a2a2d;font-size:15px}
+.meal:last-child{border:0}.meal span{color:var(--sec);font-size:13px}
+</style></head><body>
+<h1>Home · 1 (C, calm), without circles</h1>
+<p class="lede">No rings anywhere: calories are a big number with one bar split into protein, carbs and fat; the week strip shows three short lines per day (sleep, walking, food) instead of dots. The space above the tab bar is used for something worth seeing, so the page ends just above the menu. Two ideas for it:</p>
+<main id="m"></main>
+
+<svg style="display:none"><defs>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2" fill="currentColor" stroke="none"/><path d="M10 21l2-6 3 3v3M8 12l2-4 4 1 2 3 3 1M12 15l-2-4"/></symbol>
+<symbol id="fork" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="bowl" viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-18 0ZM8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4"/></symbol>
+<symbol id="gym" viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+</defs></svg>
+
+<script>
+const ic = (n, c = 'currentColor', s = 18) => `<svg class="ic" style="width:${s}px;height:${s}px;color:${c}" viewBox="0 0 24 24"><use href="#${n}"/></svg>`;
+const tint = (v, a) => `color-mix(in srgb, var(--${v}) ${a}%, transparent)`;
+const days = ['M','T','W','T','F','S','S'];
+const done = [[1,1,1],[0,0,0]]; // Mon all goals met; Tue in progress
+
+const header = (listBtn) => `<div class="hdr"><div><small>Tuesday, Dec 15</small><b>Today</b></div>
+  <div class="hbtns"><div class="pillbtn">${ic('moon','#f5f5f5',15)}Busy week</div>${listBtn ? `<div class="pillbtn round">${ic('list','#f5f5f5',17)}</div>` : ''}</div></div>`;
+const strip = `<div class="strip">${days.map((d,i)=>{
+  const g = done[i]; const cols = ['var(--sleep)','var(--steps)','var(--food)'];
+  const lines = g && i==0 ? cols.map(c=>`<i style="background:${c}"></i>`).join('') : '<i></i><i></i><i></i>';
+  return `<div class="${i==0?'past':i==1?'sel':''}"><div class="dl">${d}</div><div class="dn">${14+i}</div><div class="lines">${lines}</div></div>`;
+}).join('')}</div>`;
+const wsum = `<div class="wsum">This week<span class="chip">${ic('gym','var(--steps)',14)}30 / 150 min</span><span class="chip">${ic('moon','var(--sleep)',13)}6h 59m avg sleep</span></div>`;
+const tabs = `<div class="tabs"><div class="tabbar"><div class="on">⌂<span>Home</span></div><div>⟋<span>Stats</span></div><div>●<span>You</span></div></div><div class="plus">+</div></div>`;
+const phone = (inner) => `<div class="phone"><div class="status">9:41<i>▂▄▆ ◠ ▭</i></div>${inner}${tabs}</div>`;
+
+const food = `<div class="card"><div class="glow" style="background:var(--food)"></div>
+  <div class="rel" style="display:flex;justify-content:space-between;align-items:flex-start">
+    <div><div class="lbl">${ic('fork','var(--food)',14)}Food · 2 meals</div><div class="big num" style="margin-top:6px">1,060 <span class="unit">of 2,300 kcal</span></div></div>
+    <div style="text-align:right;margin-top:2px"><div style="font-size:20px;font-weight:800" class="num">1,240</div><div style="font-size:12px;color:var(--sec)">left</div></div>
+  </div>
+  <div class="rel" style="margin-top:14px"><div class="bar"><i style="width:11%;background:var(--p)"></i><i style="width:21%;background:var(--c)"></i><i style="width:14%;background:var(--f)"></i></div>
+    <div class="macros"><span><i class="dot" style="background:var(--p)"></i>Protein <b class="num">52</b>/140 g</span><span><i class="dot" style="background:var(--c)"></i>Carbs <b class="num">120</b>/260</span><span><i class="dot" style="background:var(--f)"></i>Fat <b class="num">38</b>/75</span></div></div>
+  <div class="rel" style="display:flex;gap:10px;margin-top:15px"><div class="bigbtn" style="flex:1;background:var(--food);color:#1a0f06">${ic('mic','#1a0f06',18)}Dictate what you ate</div><div class="sq" style="background:${tint('food',16)}">${ic('bowl','var(--food)',20)}</div></div>
+</div>`;
+const duo = `<div class="duo">
+  <div class="card tile"><div class="glow" style="background:var(--sleep);right:-140px"></div>
+    <div class="lbl rel">${ic('moon','var(--sleep)',14)}Last night</div><b class="num rel">6h 18m</b><small class="rel">of 8h · Apple Health</small>
+    <div class="thin rel"><i style="width:79%;background:var(--sleep)"></i></div>
+    <div class="acts rel"><div class="ab" style="background:${tint('sleep',18)};color:var(--sleep)">−30</div><div class="ab" style="background:${tint('sleep',18)};color:var(--sleep)">+30</div></div></div>
+  <div class="card tile"><div class="glow" style="background:var(--steps);right:-140px;opacity:.26"></div>
+    <div class="lbl rel">${ic('walk','var(--steps)',14)}Walked</div><b class="num rel">1.4 km</b><small class="rel">of 5 km · 30 min</small>
+    <div class="thin rel"><i style="width:28%;background:var(--steps)"></i></div>
+    <div class="acts rel"><div class="ab" style="background:${tint('steps',18)};color:var(--steps)">Run</div><div class="ab" style="background:var(--steps);color:#06210f">✓ Gym</div></div></div>
+</div>`;
+
+const nextUp = `<div class="card" style="margin-top:10px;padding:14px 16px"><div class="next">
+  <div class="ico" style="background:${tint('food',14)}">${ic('clock','var(--food)',20)}</div>
+  <div style="flex:1"><div style="font-size:12.5px;color:var(--sec);font-weight:600">Next up · around 9 pm</div>
+    <div style="font-size:16px;font-weight:700;margin-top:2px">Dinner: about 800 kcal, lean on protein</div></div>
+  ${ic('chev','var(--sec)',18)}</div></div>`;
+
+const meals = `<div class="card" style="margin-top:10px;padding:6px 16px">
+  <div class="meal"><div>Breakfast <span>· Tostadas y café</span></div><b class="num">380</b></div>
+  <div class="meal"><div>Lunch <span>· Macarrones con pollo</span></div><b class="num">680</b></div>
+</div>`;
+
+const o1 = phone(`${header(true)}${strip}${wsum}<div class="body" style="top:262px">${food}${duo}${nextUp}</div>`);
+const o2 = phone(`${header(false)}${strip}${wsum}<div class="body" style="top:262px">${food}${duo}${meals}</div>`);
+
+document.getElementById('m').innerHTML = [
+  ['1a · with “Next up”', 'Brings back the coach: what to eat next and when, from your usual meal times and what’s left of your day. Tapping it opens the food log for that meal. Makes Home feel proactive, not just a tracker.', o1],
+  ['1b · with today’s meals', 'Today’s meals right on Home (tap one to edit). Replaces the list button in the header, so the header is lighter. With more meals the list shows the last two and “+1 more”.', o2],
+].map(([t, d, b]) => `<section><div class="cap">${t}</div><p class="desc">${d}</p>${b}</section>`).join('');
+</script>
+</body></html>
