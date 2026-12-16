@@ -76,9 +76,9 @@ final class AppState {
 
     /// AI features (voice logging, AI calories and macros): the subscription or your own OpenAI key.
     var aiUnlocked: Bool { pro.isPro || ownOpenAIKey != nil }
-    /// The subscription wins when there's both, so a subscriber's key is never charged.
+    /// The subscription wins when there's both: the key is only used if the server doesn't accept the subscription.
     var aiAccess: AIAccess {
-        AIAccess(transaction: pro.activeTransaction, ownKey: pro.activeTransaction == nil ? ownOpenAIKey : nil)
+        AIAccess(transaction: pro.activeTransaction, ownKey: ownOpenAIKey)
     }
 
     let health = HealthManager()

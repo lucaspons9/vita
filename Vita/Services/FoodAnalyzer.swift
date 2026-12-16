@@ -20,6 +20,9 @@ struct AIAccess {
     var transaction: String?
     var ownKey: String?
     var unlocked: Bool { ownKey != nil || transaction != nil }
+    /// The key to call OpenAI with straight away. The subscription goes first, so a subscriber's key is only used
+    /// when the server doesn't accept the subscription.
+    var directKey: String? { transaction == nil ? ownKey : nil }
 }
 
 /// A problem with your own OpenAI key, worded for the user.
@@ -142,9 +145,9 @@ enum FoodAnalyzer {
 
     static func analyze(audio: Data, access: AIAccess) async -> VoiceFoodResult {
         guard access.unlocked else { return .needsPro }
-        let answer: VitaAPI.Analysis? = if let key = access.ownKey {
+        let answer = await withKeyFallback(access) { key in
             await OpenAIDirect.analyze(audio: audio, key: key)
-        } else {
+        } server: {
             await VitaAPI.analyze(audio: audio, transaction: access.transaction)
         }
         switch answer {
@@ -160,14 +163,29 @@ enum FoodAnalyzer {
     /// An idea for the next meal: your own key straight to OpenAI, otherwise Vita's server (subscribers).
     static func nextUp(_ request: NextUpRequest, access: AIAccess) async -> MealIdeaResult {
         guard access.unlocked else { return .needsPro }
-        if let key = access.ownKey { return await OpenAIDirect.nextUp(request, key: key) }
-        return await VitaAPI.nextUp(request, transaction: access.transaction)
+        if let key = access.directKey { return await OpenAIDirect.nextUp(request, key: key) }
+        let result = await VitaAPI.nextUp(request, transaction: access.transaction)
+        if case .needsPro = result, let key = access.ownKey { return await OpenAIDirect.nextUp(request, key: key) }
+        return result
     }
 
     /// Your own key: straight to OpenAI. Otherwise Vita's server.
     private static func ask(_ text: String, access: AIAccess, dish: Bool = false) async -> VitaAPI.Analysis? {
-        if let key = access.ownKey { return await OpenAIDirect.analyze(text, key: key, dish: dish) }
-        return await VitaAPI.analyze(text, transaction: access.transaction, dish: dish)
+        await withKeyFallback(access) { key in
+            await OpenAIDirect.analyze(text, key: key, dish: dish)
+        } server: {
+            await VitaAPI.analyze(text, transaction: access.transaction, dish: dish)
+        }
+    }
+
+    /// Your own key when there's no subscription. With one, Vita's server, and your key if the server doesn't accept
+    /// the subscription (a test purchase, or one it can't verify). The daily cap doesn't fall back to the key.
+    private static func withKeyFallback(_ access: AIAccess, direct: (String) async -> VitaAPI.Analysis?,
+                                        server: () async -> VitaAPI.Analysis?) async -> VitaAPI.Analysis? {
+        if let key = access.directKey { return await direct(key) }
+        let answer = await server()
+        if case .limitReached(pro: false)? = answer, let key = access.ownKey { return await direct(key) }
+        return answer
     }
 
     /// "2026-12-14" in the user's calendar and time zone.

@@ -68,6 +68,7 @@ enum VitaAPI {
             var reason: String
         }
         var nextup: Idea?
+        var pro: Bool?
         var error: String?
     }
 
@@ -83,7 +84,8 @@ enum VitaAPI {
         req.httpBody = try? JSONEncoder().encode(body)
         guard let (data, response) = try? await URLSession.shared.data(for: req),
               let code = (response as? HTTPURLResponse)?.statusCode else { return .unavailable }
-        if code == 402 { return .needsPro }
+        // 402: no AI features, or (`pro` true) the subscription's daily cap.
+        if code == 402 { return (try? JSONDecoder().decode(NextUpResponse.self, from: data))?.pro == true ? .unavailable : .needsPro }
         guard code == 200, let idea = (try? JSONDecoder().decode(NextUpResponse.self, from: data))?.nextup,
               let cleaned = MealIdea.cleaned(name: idea.name, kcal: idea.kcal, protein: idea.protein,
                                              reason: idea.reason, request: request) else { return .unavailable }
