@@ -198,11 +198,83 @@ struct ActionProvider: TimelineProvider {
     }
 }
 
+// MARK: Edit Widget (which two activities Quick log shows)
+
+struct PresetEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Activity"
+    static var defaultQuery = PresetQuery()
+
+    let id: String
+    let title: String
+    let symbol: String
+
+    init(_ preset: ActivityPreset) {
+        id = preset.id.uuidString
+        title = preset.title
+        symbol = preset.kind.symbol
+    }
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", image: .init(systemName: symbol))
+    }
+}
+
+struct PresetQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [PresetEntity] {
+        SharedStore.activityPresets.filter { identifiers.contains($0.id.uuidString) }.map(PresetEntity.init)
+    }
+
+    func suggestedEntities() async throws -> [PresetEntity] {
+        SharedStore.activityPresets.map(PresetEntity.init)
+    }
+}
+
+struct FirstPresetOptions: DynamicOptionsProvider {
+    func results() async throws -> [PresetEntity] { SharedStore.activityPresets.map(PresetEntity.init) }
+    func defaultResult() async -> PresetEntity? { SharedStore.activityPresets.first.map(PresetEntity.init) }
+}
+
+struct SecondPresetOptions: DynamicOptionsProvider {
+    func results() async throws -> [PresetEntity] { SharedStore.activityPresets.map(PresetEntity.init) }
+    func defaultResult() async -> PresetEntity? { SharedStore.activityPresets.dropFirst().first.map(PresetEntity.init) }
+}
+
+struct QuickLogConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Quick log"
+    static var description = IntentDescription("Choose the two activities to show.")
+
+    @Parameter(title: "First activity", optionsProvider: FirstPresetOptions())
+    var first: PresetEntity?
+
+    @Parameter(title: "Second activity", optionsProvider: SecondPresetOptions())
+    var second: PresetEntity?
+}
+
+struct QuickLogProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> ActionEntry { .current(preview: true) }
+
+    func snapshot(for configuration: QuickLogConfigIntent, in context: Context) async -> ActionEntry {
+        entry(configuration, preview: context.isPreview)
+    }
+
+    func timeline(for configuration: QuickLogConfigIntent, in context: Context) async -> Timeline<ActionEntry> {
+        let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86400)).addingTimeInterval(60)
+        return Timeline(entries: [entry(configuration)], policy: .after(min(midnight, .now.addingTimeInterval(30 * 60))))
+    }
+
+    private func entry(_ configuration: QuickLogConfigIntent, preview: Bool = false) -> ActionEntry {
+        let all = ActionEntry.current(preview: preview)
+        let chosen = [configuration.first, configuration.second].map { $0.flatMap { UUID(uuidString: $0.id) } }
+        return ActionEntry(date: all.date, snapshot: all.snapshot,
+                           presets: ActivityPreset.slots(from: all.presets, chosen: chosen), presetsDone: all.presetsDone)
+    }
+}
+
 /// Replaces the separate Sleep and Activity widgets. Keeps the Activity widget's kind,
 /// so an Activity widget already on the Home Screen turns into this one.
 struct QuickLogWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetKind.activity, provider: ActionProvider()) { entry in
+        AppIntentConfiguration(kind: WidgetKind.activity, intent: QuickLogConfigIntent.self, provider: QuickLogProvider()) { entry in
             QuickLogWidgetView(snapshot: entry.snapshot, presets: entry.presets, done: entry.presetsDone)
                 .vitaWidgetStyle(wash: true)
         }

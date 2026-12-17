@@ -104,7 +104,7 @@ struct ProfileView: View {
                     Text("Your usual activities")
                 } footer: {
                     Text(state.activityPresets.count > 2
-                         ? "The first two show on the Quick log widget. Hold and drag to reorder."
+                         ? "The first two show on the Quick log widget. To show others, hold the widget and tap Edit Widget."
                          : "Log them in one tap from the Quick log widget on your Home Screen.")
                 }
 
@@ -191,6 +191,13 @@ struct ProfileView: View {
                 .presentationDetents([.medium, .large])
             }
             .task { await state.pro.load() }
+            .onChange(of: state.pendingAddActivity, initial: true) { _, open in
+                guard open else { return }
+                state.pendingAddActivity = false
+                if state.activityPresets.count < 8 {
+                    editing = ActivityPreset(kind: state.activityPresets.isEmpty ? .run : .gym, minutes: 30)
+                }
+            }
             .onChange(of: state.profile) { _, _ in state.refreshNudges() }
             .sensoryFeedback(.warning, trigger: confirmReset) { _, showing in showing }
             .confirmationDialog("Erase your data and redo onboarding?", isPresented: $confirmReset, titleVisibility: .visible) {

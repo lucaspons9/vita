@@ -17,8 +17,9 @@ private struct Pill: View {
     var color: Color = Palette.ink
     /// Opacity of the tinted fill (when not `filled`).
     var tint: Double = 0.12
-    /// Tighter padding and type, for a row of five.
+    /// Tighter padding and type, for a crowded row.
     var compact = false
+    var height: CGFloat = 30
 
     var body: some View {
         HStack(spacing: compact ? 3 : 4) {
@@ -28,7 +29,7 @@ private struct Pill: View {
         .foregroundStyle(filled ? .white : color)
         .padding(.horizontal, compact ? 6 : 10)
         .frame(maxWidth: .infinity)
-        .frame(height: 30)
+        .frame(height: height)
         .background(Capsule().fill(filled ? color : color.opacity(tint)))
     }
 }
@@ -37,8 +38,8 @@ private struct Pill: View {
 
 /// Medium widget that replaces the separate Sleep and Activity widgets. Top: last night's sleep and today's walking with this week's averages,
 /// each average against last week at the same point (Thursday 6 pm vs last Thursday 6 pm), and today's food calories
-/// against the plan, which nudges you to log when nothing is in yet. Bottom: one row of buttons:
-/// your two usual activities, −30 / +30 min for last night's sleep and the mic to dictate food.
+/// against the plan, which nudges you to log when nothing is in yet. Bottom: one row of buttons, in the same order
+/// as the columns: −30 / +30 min for last night's sleep, your two usual activities and the mic to dictate food.
 struct QuickLogWidgetView: View {
     var snapshot: WidgetSnapshot
     var presets: [ActivityPreset]
@@ -143,45 +144,80 @@ struct QuickLogWidgetView: View {
         .lineLimit(1).minimumScaleFactor(0.75)
     }
 
+    private static let buttonHeight: CGFloat = 34
+
+    /// Same order as the columns above: sleep, activity, food.
     private var buttons: some View {
         HStack(spacing: 5) {
-            if presets.isEmpty {
-                Text("Add your usual activities in Vita → You.")
-                    .font(.system(size: 11)).foregroundStyle(Palette.secondary)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                ForEach(presets.prefix(2)) { preset in
-                    let isDone = done.contains(preset.id)
-                    Button(intent: ToggleActivityIntent(presetID: preset.id.uuidString)) {
-                        Pill(text: preset.pillTitle, symbol: isDone ? "checkmark" : preset.kind.symbol,
-                             filled: isDone, color: Palette.steps, tint: 0.17, compact: true)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(preset.title)
+            sleepStepper
+            ForEach(presets.prefix(2)) { preset in
+                let isDone = done.contains(preset.id)
+                Button(intent: ToggleActivityIntent(presetID: preset.id.uuidString)) {
+                    Pill(text: preset.pillTitle, symbol: isDone ? "checkmark" : preset.kind.symbol,
+                         filled: isDone, color: Palette.steps, tint: 0.17, compact: true, height: Self.buttonHeight)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(preset.title)
             }
-            Button(intent: AdjustSleepIntent(minutes: -30)) {
-                Pill(text: "−30", symbol: "moon.fill", color: Palette.sleep, tint: 0.17, compact: true)
-            }
-            .buttonStyle(.plain)
-            .frame(width: 56)
-            .accessibilityLabel("Slept 30 minutes less last night")
-            Button(intent: AdjustSleepIntent(minutes: 30)) {
-                Pill(text: "+30", symbol: "moon.fill", color: Palette.sleep, tint: 0.17, compact: true)
-            }
-            .buttonStyle(.plain)
-            .frame(width: 56)
-            .accessibilityLabel("Slept 30 minutes more last night")
+            ForEach(min(presets.count, 2)..<2, id: \.self) { _ in addActivity }
             Link(destination: URL(string: "vita://log-food")!) {
                 Image(systemName: "mic.fill")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(Palette.food))
+                    .frame(width: 44, height: Self.buttonHeight)
+                    .background(Capsule().fill(Palette.food))
             }
             .accessibilityLabel("Dictate what you ate")
         }
+    }
+
+    /// An empty activity slot: opens Vita on the new activity sheet.
+    private var addActivity: some View {
+        Link(destination: URL(string: "vita://add-activity")!) {
+            HStack(spacing: 3) {
+                Image(systemName: "plus").font(.system(size: 10, weight: .bold))
+                Text("Activity").font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .foregroundStyle(Palette.steps)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.buttonHeight)
+            .background(Capsule().fill(Palette.steps.opacity(0.07)))
+            .overlay(Capsule().strokeBorder(Palette.steps.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [3.5, 3])))
+        }
+        .accessibilityLabel("Add a usual activity")
+    }
+
+    /// −30 and +30 as the two halves of one capsule, with a thin line between them.
+    private var sleepStepper: some View {
+        HStack(spacing: 0) {
+            sleepButton(-30, text: "−30", label: "Slept 30 minutes less last night")
+            sleepButton(30, text: "+30", label: "Slept 30 minutes more last night")
+        }
+        .frame(width: 104)
+        .background(Capsule().fill(Palette.sleep.opacity(0.17)))
+        .overlay {
+            Capsule()
+                .fill(Palette.sleep.opacity(0.35))
+                .frame(width: 1, height: 18)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func sleepButton(_ minutes: Int, text: String, label: String) -> some View {
+        Button(intent: AdjustSleepIntent(minutes: minutes)) {
+            Text(text)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Palette.sleep)
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .padding(.horizontal, 3)
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.buttonHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }
 

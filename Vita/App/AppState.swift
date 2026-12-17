@@ -39,6 +39,8 @@ final class AppState {
     /// Start of workout tracking, so "no workout in 3 days" doesn't fire for brand-new users.
     var activitySince: Date { didSet { persist() } }
     var pendingWorkoutLog = false
+    /// Set when the Quick log widget asks to add a usual activity; You opens the editor.
+    var pendingAddActivity = false
 
     /// Set when a notification asks to open the voice log.
     var pendingVoiceLog: VoiceLogRequest?

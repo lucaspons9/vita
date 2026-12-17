@@ -12,15 +12,21 @@ struct WidgetGalleryView: View {
             VStack(spacing: 18) {
                 Text("Widgets").font(.system(size: 28, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
                 tile(170, wash: true) { QuickLogWidgetView(snapshot: snapshot, presets: state.activityPresets, done: presetsDone) }
-                tile(170) { FoodWidgetView(snapshot: snapshot) }
-                Text("Before anything is set up").font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                caption("No activities saved")
                 tile(170, wash: true) { QuickLogWidgetView(snapshot: snapshot, presets: []) }
+                caption("One activity saved")
+                tile(170, wash: true) { QuickLogWidgetView(snapshot: snapshot, presets: Array(state.activityPresets.prefix(1))) }
+                tile(170) { FoodWidgetView(snapshot: snapshot) }
             }
             .padding(20)
         }
         .background(LinearGradient(colors: [Palette.sleep.opacity(0.35), Palette.food.opacity(0.3)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text).font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Medium (170 pt) and large (382 pt) widgets on a 6.3" iPhone are 364 pt wide, with 16 pt margins.

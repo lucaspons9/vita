@@ -104,6 +104,18 @@ struct ActivityPreset: Codable, Identifiable, Equatable, Hashable {
         return kind.title
     }
 
+    /// The activities for the Quick log widget's two buttons: the ones picked in Edit Widget, and for a slot with
+    /// no pick (or whose pick was deleted or repeated), the first of your activities not already showing.
+    static func slots(from presets: [ActivityPreset], chosen: [UUID?]) -> [ActivityPreset] {
+        var used = Set<UUID>()
+        let picked = chosen.map { id -> ActivityPreset? in
+            guard let preset = presets.first(where: { $0.id == id }), used.insert(preset.id).inserted else { return nil }
+            return preset
+        }
+        var rest = presets.filter { !used.contains($0.id) }.makeIterator()
+        return picked.compactMap { $0 ?? rest.next() }
+    }
+
     /// Whether a distance makes sense for this kind of activity.
     static func hasDistance(_ kind: WorkoutKind) -> Bool {
         [.run, .walk, .cycling, .swim, .hike].contains(kind)

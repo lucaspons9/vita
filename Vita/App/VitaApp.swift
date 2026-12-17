@@ -30,9 +30,10 @@ struct VitaApp: App {
                 applyAppearance()
                 SharedStore.reloadWidgets()
             }
-            // vita://log-food from the Food widget's mic button.
+            // vita://log-food from the widgets' mic button, vita://add-activity from an empty activity slot.
             .onOpenURL { url in
                 if url.host == "log-food" { state.openVoiceLog(nil) }
+                if url.host == "add-activity" { state.pendingAddActivity = true }
             }
             .tint(Palette.ink)
             .onChange(of: scenePhase) { _, phase in
@@ -100,6 +101,9 @@ struct MainView: View {
             }
             .onChange(of: state.pendingWorkoutLog) { _, open in
                 if open { logSheet = nil; showAddMenu = false; tab = .home }
+            }
+            .onChange(of: state.pendingAddActivity, initial: true) { _, open in
+                if open { logSheet = nil; showAddMenu = false; tab = .you }
             }
     }
 
