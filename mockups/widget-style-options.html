@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quick log widget: style options</title>
+<style>
+:root{--sleep:#8782ff;--steps:#40d180;--food:#ff9952;--red:#f5737d}
+*{box-sizing:border-box;margin:0}
+body{background:#141416;color:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;padding:28px 32px 40px;-webkit-font-smoothing:antialiased;width:1640px}
+h1{font-size:22px;margin-bottom:4px}.lede{color:#9999a3;font-size:14px;margin-bottom:26px;line-height:1.45;max-width:1000px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:26px 28px}
+.opt .cap{font-size:13px;font-weight:700;color:#9999a3;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.opt .desc{font-size:14px;line-height:1.4;color:#b8b8c0;margin-bottom:12px;min-height:40px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.wall{border-radius:28px;padding:26px 14px 14px;height:230px;position:relative;overflow:hidden}
+.wall.d{background:radial-gradient(120% 90% at 20% 0%,#4a78a8 0%,#2f5683 45%,#1e3552 100%)}
+.wall.l{background:radial-gradient(120% 90% at 20% 0%,#bcd7f2 0%,#8fb8e0 45%,#6d9ccb 100%)}
+.wall .name{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:11px;font-weight:600;color:rgba(255,255,255,.85)}
+
+/* ---- the widget: real size 360 x 169 pt, drawn at 1.0 and zoomed ---- */
+.w{width:360px;height:169px;border-radius:22px;position:relative;overflow:hidden;padding:15px 16px 14px;display:flex;flex-direction:column;zoom:.94;margin:0 auto;
+   --ink:#f5f5f5;--sec:#9b9ba3;--surface:#2d2d2e}
+.l .w,.w.light{--ink:#1c1c24;--sec:#8a8a94;--surface:#fff}
+.w .row{display:flex;gap:0;align-items:flex-start;position:relative;z-index:1}
+.w .col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px;padding:0 10px}
+.w .col:first-child{padding-left:0}.w .col:last-child{padding-right:0}
+.w .lab{font-size:11px;font-weight:600;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.w .val{font-size:22px;font-weight:700;letter-spacing:-.3px;font-family:ui-rounded,"SF Pro Rounded",-apple-system,"Inter",sans-serif;color:var(--ink);line-height:1.2}
+.w .val.dim{color:var(--sec)}
+.w .sub{font-size:10.5px;color:var(--sec);white-space:nowrap}
+.w .dl{font-size:10.5px;color:var(--sec);white-space:nowrap;display:flex;gap:2px;align-items:center;margin-top:1px}
+.w .dl b{color:var(--ink);opacity:.75;font-weight:600}
+.w .dl svg{width:8px;height:8px}
+.w .nudge{white-space:nowrap;font-size:10.5px;font-weight:600;color:var(--food);margin-top:1px}
+.w .btns{display:flex;gap:5px;margin-top:auto;position:relative;z-index:1}
+.w .pill{height:30px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;flex:1;white-space:nowrap}
+.w .pill.s{flex:0 0 56px}
+.w .pill svg{width:12px;height:12px;fill:currentColor}
+.w .mic{width:30px;height:30px;border-radius:50%;background:var(--food);display:grid;place-items:center;flex:none}
+.w .mic svg{width:13px;height:13px;fill:#fff}
+.g{color:var(--steps);background:rgba(64,209,128,.14)}.m{color:var(--sleep);background:rgba(135,130,255,.15)}
+.l .g{background:rgba(32,199,115,.12);color:#1fbf6e}.l .m{background:rgba(107,102,242,.11);color:#6b66f2}
+.c-sleep{color:var(--sleep)}.c-walk{color:var(--steps)}.c-food{color:var(--food)}
+.l .c-sleep{color:#6b66f2}.l .c-walk{color:#1fbf6e}.l .c-food{color:#ff8c42}
+.div{position:absolute;top:0;bottom:0;width:1px}
+
+/* ---- 0 · today ---- */
+.w{background:var(--surface)}
+
+/* ---- A · hairlines ---- */
+.A .w{background:var(--surface)}
+.A .col+.col{position:relative}
+.A .col+.col::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:1px;background:linear-gradient(to bottom,transparent,rgba(255,255,255,.22) 25%,rgba(255,255,255,.22) 75%,transparent)}
+.A.lt .col+.col::before,.A .l .col+.col::before{background:linear-gradient(to bottom,transparent,rgba(0,0,0,.14) 25%,rgba(0,0,0,.14) 75%,transparent)}
+.A .btns::before{content:"";position:absolute;left:0;right:0;top:-8px;height:1px;background:rgba(255,255,255,.08)}
+.A .l .btns::before{background:rgba(0,0,0,.07)}
+
+/* ---- B · soft two-tone wash ---- */
+.B .w{background:
+  radial-gradient(120% 110% at 0% 0%,rgba(135,130,255,.30) 0%,transparent 55%),
+  radial-gradient(110% 120% at 100% 100%,rgba(255,153,82,.24) 0%,transparent 55%),
+  #232326;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.B .l .w{background:
+  radial-gradient(120% 110% at 0% 0%,rgba(135,130,255,.20) 0%,transparent 55%),
+  radial-gradient(110% 120% at 100% 100%,rgba(255,153,82,.20) 0%,transparent 55%),
+  #fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.04)}
+.B .col+.col{position:relative}
+.B .col+.col::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:1px;background:linear-gradient(to bottom,transparent,rgba(255,255,255,.2) 25%,rgba(255,255,255,.2) 75%,transparent)}
+.B .l .col+.col::before{background:linear-gradient(to bottom,transparent,rgba(0,0,0,.12) 25%,rgba(0,0,0,.12) 75%,transparent)}
+.B .pill{backdrop-filter:blur(6px)}
+.B .g{background:rgba(64,209,128,.18)}.B .m{background:rgba(135,130,255,.22)}
+
+/* ---- C · tinted tiles ---- */
+.C .w{background:#1f1f21;padding:10px}
+.C .l .w{background:#f1f1f6}
+.C .row{gap:6px}
+.C .col{padding:9px 9px 8px;border-radius:15px;background:var(--surface);position:relative}
+.C .col:first-child,.C .col:last-child{padding:9px 8px 8px}.C .w .sub,.C .w .dl,.C .w .nudge{font-size:10px}
+.C .col::after{content:"";position:absolute;inset:0;border-radius:15px;pointer-events:none}
+.C .col.s::after{background:linear-gradient(160deg,rgba(135,130,255,.20),rgba(135,130,255,0) 60%);box-shadow:inset 0 0 0 1px rgba(135,130,255,.22)}
+.C .col.k::after{background:linear-gradient(160deg,rgba(64,209,128,.17),rgba(64,209,128,0) 60%);box-shadow:inset 0 0 0 1px rgba(64,209,128,.20)}
+.C .col.f::after{background:linear-gradient(160deg,rgba(255,153,82,.20),rgba(255,153,82,0) 60%);box-shadow:inset 0 0 0 1px rgba(255,153,82,.24)}
+.C .w .val{font-size:21px}
+.C .btns{margin-top:auto;padding:0 2px}
+.C .l .col{background:#fff}
+.C .l .col.s::after{background:linear-gradient(160deg,rgba(107,102,242,.12),transparent 60%);box-shadow:inset 0 0 0 1px rgba(107,102,242,.14)}
+.C .l .col.k::after{background:linear-gradient(160deg,rgba(31,191,110,.11),transparent 60%);box-shadow:inset 0 0 0 1px rgba(31,191,110,.14)}
+.C .l .col.f::after{background:linear-gradient(160deg,rgba(255,140,66,.13),transparent 60%);box-shadow:inset 0 0 0 1px rgba(255,140,66,.16)}
+.C .w{overflow:hidden}
+.C .btns{height:30px}
+
+/* ---- D · a glow under each column ---- */
+.D .w{background:
+  radial-gradient(70px 80px at 17% 38%,rgba(135,130,255,.30),transparent 100%),
+  radial-gradient(70px 80px at 50% 38%,rgba(64,209,128,.24),transparent 100%),
+  radial-gradient(70px 80px at 84% 38%,rgba(255,153,82,.28),transparent 100%),
+  linear-gradient(180deg,#26262a,#1b1b1e);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.04)}
+.D .l .w{background:
+  radial-gradient(70px 80px at 17% 38%,rgba(107,102,242,.18),transparent 100%),
+  radial-gradient(70px 80px at 50% 38%,rgba(31,191,110,.15),transparent 100%),
+  radial-gradient(70px 80px at 84% 38%,rgba(255,140,66,.20),transparent 100%),
+  linear-gradient(180deg,#fff,#f6f6fa);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.04)}
+.D .col+.col{position:relative}
+.D .col+.col::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:1px;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.28) 0 2px,transparent 2px 6px)}
+.D .l .col+.col::before{background:repeating-linear-gradient(to bottom,rgba(0,0,0,.2) 0 2px,transparent 2px 6px)}
+</style></head>
+<body>
+<h1>Quick log widget: style options</h1>
+<p class="lede">Medium widget at its real size (360 × 169 pt), with your current data. Dark is what you're on now; light shown next to it because the widget follows You → Appearance. Pick one, or mix: the dividers (A) work with any background.</p>
+
+<div class="grid">
+
+<!-- 0 -->
+<div class="opt"><div class="cap">Today</div><div class="desc">Flat surface, no structure between the columns.</div>
+<div class="pair" id="p0"></div></div>
+
+<!-- A -->
+<div class="opt A"><div class="cap">A · Hairlines</div><div class="desc">Fading vertical dividers between columns and a faint rule above the buttons. Smallest change, same flat background.</div>
+<div class="pair" id="pA"></div></div>
+
+<!-- B -->
+<div class="opt B"><div class="cap">B · Soft wash + hairlines</div><div class="desc">Indigo glow from the top-left, warm glow from the bottom-right, thin edge highlight. Echoes sleep → food.</div>
+<div class="pair" id="pB"></div></div>
+
+<!-- C -->
+<div class="opt C"><div class="cap">C · Tiles</div><div class="desc">Each metric in its own rounded tile tinted with its colour. No dividers needed; most "designed" but denser.</div>
+<div class="pair" id="pC"></div></div>
+
+<!-- D -->
+<div class="opt D"><div class="cap">D · Glow per column + dotted dividers</div><div class="desc">A soft pool of each metric's colour behind its column (indigo / green / orange), dotted separators, top edge light.</div>
+<div class="pair" id="pD"></div></div>
+
+</div>
+
+<template id="tpl">
+<div class="wall MODE"><div class="w" data-opt="OPT">
+  <div class="row">
+    <div class="col s"><div class="lab c-sleep"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M21 14.5A9 9 0 0 1 9.5 3a.6.6 0 0 0-.8-.7A10 10 0 1 0 21.7 15.3a.6.6 0 0 0-.7-.8z"/></svg>Sleep</div><div class="val">–</div><div class="sub">last night · 7h avg</div></div>
+    <div class="col k"><div class="lab c-walk"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><circle cx="13.5" cy="4.5" r="2.3"/><path d="M10.2 8.3 7 9.8l-1.6 5 1.8.6 1.3-3.8 1.4-.6-1 4.9-2.8 5.6 1.8.9 3-5.7 1.9 1.7.7 5.2 1.9-.3-.8-6.1-2.2-2.7.6-3 1.3 1.6 3 .5.3-1.9-2.1-.4-2.3-2.8c-.8-1-2-1-3-.6z"/></svg>Walking</div><div class="val">50 m</div><div class="sub">today · 4,2 avg/day</div><div class="dl"><svg viewBox="0 0 10 10" fill="none" stroke="#f5737d" stroke-width="1.6" stroke-linecap="round"><path d="M5 1v8M2 6l3 3 3-3"/></svg><b>510 m</b> vs last wk</div></div>
+    <div class="col f"><div class="lab c-food"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M7 2v7a2 2 0 0 1-1.2 1.8V22h-2V10.8A2 2 0 0 1 2.6 9V2h1.6v5h.8V2H6.600v5h.8V2zM17 2c-2 1-3.500 3.500-3.500 7 0 1.800.8 2.800 2 3.200V22h2z"/></svg>Food</div><div class="val dim">0</div><div class="sub">of 3.000 kcal today</div><div class="nudge">Nothing logged yet</div></div>
+  </div>
+  <div class="btns">
+    <div class="pill g"><svg viewBox="0 0 24 24"><circle cx="14" cy="4.500" r="2.300"/><path d="m10 8-4 2-1 5 1.800.4L8 12l1.500-.6-1 4.600-3 5.500 1.800.9 3.200-5.500 2 1.800.6 5 1.900-.3-.7-6-2.200-2.800.8-3.200 1.200 1.500 3 .4.300-1.900-2.200-.4-2.200-2.700C13 7.200 11.500 7 10 8z"/></svg>Run 7 km</div>
+    <div class="pill g"><svg viewBox="0 0 24 24"><path d="M2 9h2v6H2zM5 7h2v10H5zM17 7h2v10h-2zM20 9h2v6h-2zM7 11h10v2H7z"/></svg>Gym 30</div>
+    <div class="pill m s"><svg viewBox="0 0 24 24"><path d="M21 14.500A9 9 0 0 1 9.500 3a.6.6 0 0 0-.8-.7A10 10 0 1 0 21.700 15.300a.6.6 0 0 0-.7-.8z"/></svg>−30</div>
+    <div class="pill m s"><svg viewBox="0 0 24 24"><path d="M21 14.500A9 9 0 0 1 9.500 3a.6.6 0 0 0-.8-.7A10 10 0 1 0 21.700 15.300a.6.6 0 0 0-.7-.8z"/></svg>+30</div>
+    <div class="mic"><svg viewBox="0 0 24 24"><path d="M12 15a3.500 3.500 0 0 0 3.500-3.500V6a3.500 3.500 0 0 0-7 0v5.500A3.500 3.500 0 0 0 12 15zM6 11a1 1 0 0 0-2 0 8 8 0 0 0 7 7.900V21H8.500a1 1 0 0 0 0 2h7a1 1 0 0 0 0-2H13v-2.100A8 8 0 0 0 20 11a1 1 0 0 0-2 0 6 6 0 0 1-12 0z"/></svg></div>
+  </div>
+</div><div class="name">Vita</div></div>
+</template>
+
+<script>
+const t=document.getElementById('tpl').innerHTML;
+for(const id of ['p0','pA','pB','pC','pD']){
+  document.getElementById(id).innerHTML=
+    t.replace(/MODE/g,'d').replace(/OPT/g,id)+t.replace(/MODE/g,'l').replace(/OPT/g,id);
+}
+</script>
+</body></html>
