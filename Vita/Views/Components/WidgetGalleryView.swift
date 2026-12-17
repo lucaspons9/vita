@@ -11,11 +11,11 @@ struct WidgetGalleryView: View {
         return ScrollView {
             VStack(spacing: 18) {
                 Text("Widgets").font(.system(size: 28, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
-                tile(170) { QuickLogWidgetView(snapshot: snapshot, presets: state.activityPresets, done: presetsDone) }
+                tile(170, wash: true) { QuickLogWidgetView(snapshot: snapshot, presets: state.activityPresets, done: presetsDone) }
                 tile(170) { FoodWidgetView(snapshot: snapshot) }
                 Text("Before anything is set up").font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                tile(170) { QuickLogWidgetView(snapshot: snapshot, presets: []) }
+                tile(170, wash: true) { QuickLogWidgetView(snapshot: snapshot, presets: []) }
             }
             .padding(20)
         }
@@ -24,11 +24,14 @@ struct WidgetGalleryView: View {
     }
 
     /// Medium (170 pt) and large (382 pt) widgets on a 6.3" iPhone are 364 pt wide, with 16 pt margins.
-    private func tile<V: View>(_ height: CGFloat, @ViewBuilder _ content: () -> V) -> some View {
-        content()
+    private func tile<V: View>(_ height: CGFloat, wash: Bool = false, @ViewBuilder _ content: () -> V) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return content()
             .padding(16)
             .frame(width: 364, height: height)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Palette.surface))
+            .background {
+                if wash { WidgetWash().clipShape(shape) } else { shape.fill(Palette.surface) }
+            }
             .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
     }
 }

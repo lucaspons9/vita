@@ -204,7 +204,7 @@ struct QuickLogWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.activity, provider: ActionProvider()) { entry in
             QuickLogWidgetView(snapshot: entry.snapshot, presets: entry.presets, done: entry.presetsDone)
-                .vitaWidgetStyle()
+                .vitaWidgetStyle(wash: true)
         }
         .configurationDisplayName("Quick log")
         .description("Sleep and walking this week against last week, and today's calories. One tap to log an activity, fix last night's sleep or dictate food.")
