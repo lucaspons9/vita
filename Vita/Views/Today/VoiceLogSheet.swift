@@ -186,7 +186,7 @@ struct VoiceLogSheet: View {
                 // Keeps the field being edited clear of the keyboard's Done button.
                 Color.clear.frame(height: 60)
             } else {
-                Button(saveTitle, action: save)
+                Button(MealsResultView.saveTitle(results, defaultDay: day), action: save)
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 22).padding(.bottom, 8)
             }
@@ -196,14 +196,6 @@ struct VoiceLogSheet: View {
                 .disabled(typedText.isEmpty)
                 .padding(.horizontal, 22).padding(.bottom, 8)
         }
-    }
-
-    private var saveTitle: String {
-        let what = results.count > 1 ? "Save \(results.count) meals" : "Save"
-        let days = Set(results.map { Calendar.current.startOfDay(for: $0.day ?? day) })
-        guard days.count == 1, let only = days.first, !Calendar.current.isDateInToday(only) else { return what }
-        let when = Calendar.current.isDateInYesterday(only) ? "yesterday" : only.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
-        return "\(what) for \(when)"
     }
 
     private var typedText: String { typed.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -404,11 +396,19 @@ struct AnalyzingView: View {
 
 /// One card per meal described: meal and day, what you ate in your words, then calories, protein, carbs and fat.
 /// Everything is editable.
-private struct MealsResultView: View {
+struct MealsResultView: View {
     @Binding var meals: [FoodAnalysis]
     /// Day of meals the user didn't put a day on.
     var defaultDay: Date
     var reanalyze: (String) async -> FoodAnalysis?
+
+    static func saveTitle(_ meals: [FoodAnalysis], defaultDay: Date) -> String {
+        let what = meals.count > 1 ? "Save \(meals.count) meals" : "Save"
+        let days = Set(meals.map { Calendar.current.startOfDay(for: $0.day ?? defaultDay) })
+        guard days.count == 1, let only = days.first, !Calendar.current.isDateInToday(only) else { return what }
+        let when = Calendar.current.isDateInYesterday(only) ? "yesterday" : only.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+        return "\(what) for \(when)"
+    }
 
     var body: some View {
         ScrollView {

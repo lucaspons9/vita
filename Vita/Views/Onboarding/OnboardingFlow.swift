@@ -79,6 +79,8 @@ struct OnboardingScaffold<Content: View>: View {
     var progress: Double?
     var buttonTitle: String = "Continue"
     var canContinue: Bool = true
+    /// Off when the content has its own main action (the stop button while recording).
+    var showsButton: Bool = true
     var back: () -> Void
     var next: () -> Void
     var secondary: (String, () -> Void)? = nil
@@ -120,15 +122,18 @@ struct OnboardingScaffold<Content: View>: View {
             Spacer(minLength: 16)
 
             VStack(spacing: 12) {
-                Button(buttonTitle, action: next)
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(!canContinue)
+                if showsButton {
+                    Button(buttonTitle, action: next)
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(!canContinue)
+                }
                 if let secondary {
                     Button(secondary.0, action: secondary.1)
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(Palette.secondary)
                 }
             }
+            .frame(maxWidth: .infinity)
             .padding(.bottom, 8)
         }
         .padding(.horizontal, 22)

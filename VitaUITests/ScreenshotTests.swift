@@ -47,7 +47,7 @@ final class ScreenshotTests: XCTestCase {
         guard start.waitForExistence(timeout: 10) else { shot(prefix + "demo-missing"); return }
         shot(prefix + "onboarding-demo")
         start.tap()
-        guard app.buttons["Add to my log"].firstMatch.waitForExistence(timeout: 10) else { shot(prefix + "demo-no-results"); return }
+        guard app.buttons["Save 3 meals"].firstMatch.waitForExistence(timeout: 10) else { shot(prefix + "demo-no-results"); return }
         shot(prefix + "onboarding-demo-results")
     }
 

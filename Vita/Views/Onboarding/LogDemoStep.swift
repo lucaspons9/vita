@@ -22,11 +22,22 @@ struct LogDemoStep: View {
     @State private var noMoreTries = false
     @State private var askAI = false
     @State private var request: Task<Void, Never>?
+    @State private var keyboardUp = false
 
     var body: some View {
         Group {
             switch phase {
-            case .loading: AnalyzingView(typed: false, finished: counted).background(Palette.background)
+            case .loading:
+                AnalyzingView(typed: false, finished: counted)
+                    .safeAreaInset(edge: .bottom) {
+                        Button("Skip", action: next)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(Palette.secondary)
+                            .padding(.bottom, 8)
+                            .opacity(counted ? 0 : 1)
+                            .disabled(counted)
+                    }
+                    .background(Palette.background)
             case .results: results
             case .idle, .recording: ask
             }
@@ -44,15 +55,17 @@ struct LogDemoStep: View {
 
     private var ask: some View {
         let recording = phase == .recording
-        let secondary: (String, () -> Void)? = recording ? ("Cancel", { cancel() }) : (noMoreTries ? nil : ("Skip", next))
+        // While recording the stop button is the only way to finish; the back arrow cancels.
+        let secondary: (String, () -> Void)? = noMoreTries && !recording ? nil : ("Skip", next)
         return OnboardingScaffold(
             title: recording ? "Listening…" : "Try it",
             subtitle: "Tell Vita what you ate today and yesterday. Say it however it comes out.",
             progress: progress,
-            buttonTitle: recording ? "Done" : (noMoreTries ? "Continue" : "Start talking"),
-            back: { recorder.cancel(); back() },
+            buttonTitle: noMoreTries ? "Continue" : "Start talking",
+            showsButton: !recording,
+            back: { if recording { cancel() } else { back() } },
             next: {
-                if recording { finish() } else if noMoreTries { next() } else { start() }
+                if noMoreTries { next() } else { start() }
             },
             secondary: secondary
         ) {
@@ -146,27 +159,40 @@ struct LogDemoStep: View {
 
     // MARK: Results
 
+    /// The same page a voice log ends on: one editable card per meal.
     private var results: some View {
-        OnboardingScaffold(
-            title: "That's it",
-            subtitle: meals.count == 1 ? "1 meal, counted and ready in your log." : "\(meals.count) meals, counted and on the right days.",
-            progress: progress,
-            buttonTitle: "Add to my log",
-            back: { withAnimation(.smooth) { phase = .idle } },
-            next: save,
-            secondary: ("Try again", { withAnimation(.smooth) { phase = .idle } })
-        ) {
-            ScrollView {
-                VStack(spacing: 10) {
-                    ForEach(meals) { meal in
-                        TriedMealRow(meal: meal)
-                    }
-                }
-                .padding(.vertical, 4)
+        NavigationStack {
+            MealsResultView(meals: $meals, defaultDay: .now) { text in
+                // Not subscribed yet: the built-in food list, without offering the paywall mid-onboarding.
+                guard state.aiUnlocked else { return LocalFoodEstimator.estimateMeals(text).first }
+                return await state.analyzeFood(text).0.first
             }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
+            .background(Palette.background)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { withAnimation(.smooth) { phase = .idle } } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel("Discard and try again")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Skip", action: next)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if keyboardUp {
+                    // Keeps the field being edited clear of the keyboard's Done button.
+                    Color.clear.frame(height: 60)
+                } else {
+                    Button(MealsResultView.saveTitle(meals, defaultDay: .now), action: save)
+                        .buttonStyle(PrimaryButtonStyle())
+                        .padding(.horizontal, 22).padding(.bottom, 8)
+                }
+            }
         }
+        .onChange(of: meals.isEmpty) { _, empty in
+            if empty, phase == .results { withAnimation(.smooth) { phase = .idle } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
     }
 
     private func save() {
@@ -180,47 +206,5 @@ struct LogDemoStep: View {
         meals = []
         phase = .idle
         next()
-    }
-}
-
-private struct TriedMealRow: View {
-    var meal: FoodAnalysis
-
-    var body: some View {
-        let type = meal.type ?? .snack
-        HStack(spacing: 12) {
-            Image(systemName: type.symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Palette.food)
-                .frame(width: 42, height: 42)
-                .background(Circle().fill(Palette.food.opacity(0.12)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(type.title) · \(day)")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(Palette.secondary)
-                Text(meal.dish.isEmpty ? meal.title : meal.dish)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 4)
-            Text("\(meal.items.reduce(0) { $0 + $1.calories }) kcal")
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(Palette.ink)
-                .fixedSize()
-        }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Palette.stroke, lineWidth: 1))
-        .accessibilityElement(children: .combine)
-    }
-
-    private var day: String {
-        let date = meal.day ?? .now
-        let cal = Calendar.current
-        if cal.isDateInToday(date) { return "Today" }
-        if cal.isDateInYesterday(date) { return "Yesterday" }
-        return date.formatted(.dateTime.weekday(.abbreviated).day())
     }
 }
