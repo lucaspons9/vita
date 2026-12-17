@@ -15,6 +15,8 @@ private struct Pill: View {
     var symbol: String? = nil
     var filled = false
     var color: Color = Palette.ink
+    /// Opacity of the tinted fill (when not `filled`).
+    var tint: Double = 0.12
     /// Tighter padding and type, for a row of five.
     var compact = false
 
@@ -27,7 +29,7 @@ private struct Pill: View {
         .padding(.horizontal, compact ? 6 : 10)
         .frame(maxWidth: .infinity)
         .frame(height: 30)
-        .background(Capsule().fill(filled ? color : color.opacity(0.12)))
+        .background(Capsule().fill(filled ? color : color.opacity(tint)))
     }
 }
 
@@ -45,16 +47,21 @@ struct QuickLogWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: 0) {
                 column("Sleep", symbol: "moon.fill", color: Palette.sleep,
                        value: snapshot.lastNight > 0 ? formatHM(hours: snapshot.lastNight) : "–",
                        detail: snapshot.sleepWeekAvg.map { "last night · \(formatHM(hours: $0)) avg" } ?? "last night",
                        delta: snapshot.sleepWeekDelta.map { Delta(value: $0 * 60, text: formatHM(minutes: Int(abs($0 * 60).rounded()))) })
+                    .padding(.trailing, 10)
                 column("Walking", symbol: "figure.walk", color: Palette.steps,
                        value: formatKm(snapshot.walkedKm),
                        detail: "today · \(snapshot.walkWeekAvgKm.formatted(.number.precision(.fractionLength(1)))) avg/day",
                        delta: snapshot.walkWeekDeltaKm.map { Delta(value: $0 * 1000 / 50, text: formatKm(abs($0))) })
+                    .padding(.horizontal, 10)
+                    .overlay(alignment: .leading) { FadingDivider() }
                 food
+                    .padding(.leading, 10)
+                    .overlay(alignment: .leading) { FadingDivider() }
             }
             Spacer(minLength: 6)
             buttons
@@ -148,20 +155,20 @@ struct QuickLogWidgetView: View {
                     let isDone = done.contains(preset.id)
                     Button(intent: ToggleActivityIntent(presetID: preset.id.uuidString)) {
                         Pill(text: preset.pillTitle, symbol: isDone ? "checkmark" : preset.kind.symbol,
-                             filled: isDone, color: Palette.steps, compact: true)
+                             filled: isDone, color: Palette.steps, tint: 0.17, compact: true)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(preset.title)
                 }
             }
             Button(intent: AdjustSleepIntent(minutes: -30)) {
-                Pill(text: "−30", symbol: "moon.fill", color: Palette.sleep, compact: true)
+                Pill(text: "−30", symbol: "moon.fill", color: Palette.sleep, tint: 0.17, compact: true)
             }
             .buttonStyle(.plain)
             .frame(width: 56)
             .accessibilityLabel("Slept 30 minutes less last night")
             Button(intent: AdjustSleepIntent(minutes: 30)) {
-                Pill(text: "+30", symbol: "moon.fill", color: Palette.sleep, compact: true)
+                Pill(text: "+30", symbol: "moon.fill", color: Palette.sleep, tint: 0.17, compact: true)
             }
             .buttonStyle(.plain)
             .frame(width: 56)
@@ -175,6 +182,19 @@ struct QuickLogWidgetView: View {
             }
             .accessibilityLabel("Dictate what you ate")
         }
+    }
+}
+
+/// Thin vertical line between columns, fading out at both ends.
+private struct FadingDivider: View {
+    var body: some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0),
+                               .init(color: Palette.ink.opacity(0.14), location: 0.25),
+                               .init(color: Palette.ink.opacity(0.14), location: 0.75),
+                               .init(color: .clear, location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(width: 1)
+            .padding(.vertical, 2)
     }
 }
 
