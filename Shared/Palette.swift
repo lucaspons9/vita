@@ -104,17 +104,17 @@ extension View {
 }
 
 extension View {
-    /// The small Quick log: always a deep, cool midnight blue with light text, whatever the appearance.
+    /// The small Quick log: always dark graphite with light text, whatever the appearance.
     func vitaNightWidgetStyle() -> some View {
         environment(\.colorScheme, .dark)
             .containerBackground(for: .widget) { NightBackground() }
     }
 }
 
-/// Midnight blue, a touch lighter at the top.
+/// Cool graphite, a touch lighter at the top.
 struct NightBackground: View {
     var body: some View {
-        LinearGradient(colors: [Color(red: 0.11, green: 0.15, blue: 0.27), Color(red: 0.05, green: 0.08, blue: 0.16)],
+        LinearGradient(colors: [Color(red: 0.114, green: 0.129, blue: 0.157), Color(red: 0.051, green: 0.059, blue: 0.075)],
                        startPoint: .top, endPoint: .bottom)
     }
 }
