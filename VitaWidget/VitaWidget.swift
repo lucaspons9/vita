@@ -284,6 +284,19 @@ struct QuickLogWidget: Widget {
     }
 }
 
+/// The same five buttons as Quick log, in a small square. Shares its two-activities setting.
+struct QuickLogMiniWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: WidgetKind.quickLogMini, intent: QuickLogConfigIntent.self, provider: QuickLogProvider()) { entry in
+            QuickLogMiniView(snapshot: entry.snapshot, presets: entry.presets, done: entry.presetsDone)
+                .vitaWidgetStyle(wash: true)
+        }
+        .configurationDisplayName("Quick log mini")
+        .description("The smallest Quick log: fix last night's sleep, tap two usual activities or dictate food.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
 struct FoodWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.food, provider: ActionProvider()) { entry in
@@ -300,6 +313,7 @@ struct FoodWidget: Widget {
 struct VitaWidgetBundle: WidgetBundle {
     var body: some Widget {
         QuickLogWidget()
+        QuickLogMiniWidget()
         FoodWidget()
         VitaScoreWidget()
         VitaWidget()

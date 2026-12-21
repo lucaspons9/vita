@@ -5,6 +5,8 @@ enum WidgetKind {
     /// The Quick log widget (it took over the Activity widget's kind).
     static let activity = "VitaActivityWidget"
     static let food = "VitaFoodWidget"
+    /// The small Quick log: the same five buttons in a 2 × 2 square.
+    static let quickLogMini = "VitaQuickLogMiniWidget"
 }
 
 /// Data the app and the widgets both read and write, kept in the App Group.

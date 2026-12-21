@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Quick log mini</title>
+<style>
+:root{--sleep:#6b66f2;--steps:#33c773;--food:#ff8c42}
+*{box-sizing:border-box;margin:0}
+body{background:#d9dde3;font-family:-apple-system,"SF Pro Text","Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;gap:56px;padding:48px 56px;width:1060px}
+.col{display:flex;flex-direction:column;align-items:center;gap:14px}
+.cap{font:600 15px Inter,system-ui;color:#555}
+/* iPhone 15 Pro: 393 x 852 pt */
+.phone{width:393px;height:852px;border-radius:56px;border:10px solid #111;position:relative;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.d.phone{background:radial-gradient(120% 80% at 20% 0%,#4a78a8,#2f5683 45%,#14253b)}
+.l.phone{background:radial-gradient(120% 80% at 20% 0%,#cfe4f7,#98c0e6 45%,#6d9ccb)}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;background:#000;border-radius:20px;z-index:5}
+.status{position:absolute;top:16px;left:34px;right:34px;display:flex;justify-content:space-between;font:600 16px Inter,system-ui;color:#fff;z-index:4}
+.grid{position:absolute;top:84px;left:21px;display:grid;grid-template-columns:repeat(4,76px);grid-auto-rows:92px;column-gap:14px;row-gap:12px;width:351px}
+.ic{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.3)}
+.ic i{width:60px;height:60px;border-radius:14px;display:block}
+.w{grid-column:span 2;grid-row:span 2;width:158px;height:158px;border-radius:24px;position:relative;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:5px;
+ --ink:#f5f5f5;--surface:#232326;--sleepc:#8782ff;--foodc:#ff9952;--stepc:#40d180}
+.l .w{--ink:#1c1c24;--surface:#fff;--sleepc:#6b66f2;--foodc:#ff8c42;--stepc:#1fbf6e}
+.w{background:radial-gradient(120% 110% at 0% 0%,color-mix(in srgb,var(--sleepc) 28%,transparent),transparent 100% ) , radial-gradient(120% 110% at 100% 100%,color-mix(in srgb,var(--foodc) 24%,transparent),transparent 100%),var(--surface);color:var(--ink)}
+.hd{height:22px;display:flex;align-items:center;gap:4px;font:700 18px ui-rounded,"SF Pro Rounded",Inter,system-ui;letter-spacing:-.3px}
+.hd svg{width:11px;height:11px;fill:var(--sleepc)}
+.pl{height:28px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:4px;font:600 12px Inter,system-ui;white-space:nowrap}
+.step{display:flex;background:color-mix(in srgb,var(--sleepc) 17%,transparent);color:var(--sleepc);position:relative}
+.step span{flex:1;text-align:center;line-height:28px;font-weight:600;font-size:12px}
+.step::after{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:1px;background:color-mix(in srgb,var(--sleepc) 35%,transparent)}
+.two{display:flex;gap:5px}.two .pl{flex:1;background:color-mix(in srgb,var(--stepc) 17%,transparent);color:var(--stepc);font-size:12px}
+.two .pl.on{background:var(--stepc);color:#fff}
+.pl svg{width:11px;height:11px;fill:currentColor}
+.mic{background:var(--foodc);color:#fff}
+.dock{position:absolute;bottom:18px;left:18px;right:18px;height:92px;border-radius:30px;background:rgba(255,255,255,.22);backdrop-filter:blur(20px);display:flex;justify-content:space-around;align-items:center;padding:0 12px}
+.dock i{width:60px;height:60px;border-radius:14px;display:block}
+.dots{position:absolute;bottom:122px;left:0;right:0;text-align:center;color:#fff;letter-spacing:6px;font-size:9px;opacity:.9}
+.note{max-width:420px;font:13px/1.5 Inter,system-ui;color:#555}
+</style></head><body>
+<script>
+const icons=[["Photos","#f6c244"],["Maps","#59b36b"],["Notes","#f7d84a"],["Health","#f2677f"],["Mail","#3b82f6"],["Safari","#4aa3f0"],["Camera","#8a8a90"],["Clock","#222"]];
+const moon='<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>';
+const run='<svg viewBox="0 0 24 24"><circle cx="15" cy="4.5" r="2.4"/><path d="M13.5 8 9 10l-2 4.5 1.8.8L10.3 12l1.7.8-2 5.4-3.6 3.6 1.4 1.4 4.2-4 1.4-3.6 2.4 2.6.4 4.8h2l-.5-6-2.6-3 .7-2.6 2.6 1.4 1.4-1.7-4-3z"/></svg>';
+const dumb='<svg viewBox="0 0 24 24"><path d="M3 9h2v6H3zM6 7h2v10H6zM16 7h2v10h-2zM19 9h2v6h-2zM8 11h8v2H8z"/></svg>';
+const mic='<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>';
+const check='<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
+function widget(done){return `<div class="w"><div class="hd">${moon}7h 30m</div>
+<div class="pl step"><span>−30</span><span>+30</span></div>
+<div class="two"><div class="pl ${done?'on':''}">${done?check:run}Run</div><div class="pl">${dumb}Gym</div></div>
+<div class="pl mic">${mic}Log food</div></div>`}
+function phone(cls,name,done,time){
+ const ic=(a,b)=>a.map(([n,c])=>`<div class="ic"><i style="background:${c}"></i>${n}</div>`).join('');
+ return `<div class="col"><div class="${cls} phone"><div class="island"></div><div class="status"><span>${time}</span><span>5G ▮</span></div>
+ <div class="grid">${widget(done)}${ic(icons.slice(0,2))}${ic(icons.slice(2,4))}${ic(icons.slice(4,8))}${ic(icons.slice(0,4))}</div>
+ <div class="dots">● ○</div><div class="dock"><i style="background:#3ccf5a"></i><i style="background:#3b82f6"></i><i style="background:#f0f0f0"></i><i style="background:#ff6a5a"></i></div></div><div class="cap">${name}</div></div>`}
+document.body.innerHTML=phone('l','Light · nothing logged',false,'9:41')+phone('d','Dark · Run already ticked',true,'21:07');
+</script></body></html>

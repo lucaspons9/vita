@@ -17,6 +17,8 @@ struct WidgetGalleryView: View {
                 caption("One activity saved")
                 tile(170, wash: true) { QuickLogWidgetView(snapshot: snapshot, presets: Array(state.activityPresets.prefix(1))) }
                 tile(170) { FoodWidgetView(snapshot: snapshot) }
+                caption("Quick log mini")
+                miniTile { QuickLogMiniView(snapshot: snapshot, presets: state.activityPresets, done: presetsDone) }
             }
             .padding(20)
         }
@@ -27,6 +29,17 @@ struct WidgetGalleryView: View {
     private func caption(_ text: String) -> some View {
         Text(text).font(.system(size: 15, weight: .semibold))
             .foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Small widget on a 6.3" iPhone: 158 × 158 pt, 16 pt margins.
+    private func miniTile<V: View>(@ViewBuilder _ content: () -> V) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return content()
+            .padding(16)
+            .frame(width: 158, height: 158)
+            .background { WidgetWash().clipShape(shape) }
+            .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Medium (170 pt) and large (382 pt) widgets on a 6.3" iPhone are 364 pt wide, with 16 pt margins.

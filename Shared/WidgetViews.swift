@@ -221,6 +221,109 @@ struct QuickLogWidgetView: View {
     }
 }
 
+// MARK: Quick log (small)
+
+/// The smallest Quick log: the same five buttons in a square. Top, last night's sleep, so −30 / +30 show their effect;
+/// then the sleep stepper, your two usual activities side by side, and the mic across the bottom.
+struct QuickLogMiniView: View {
+    var snapshot: WidgetSnapshot
+    var presets: [ActivityPreset]
+    var done: Set<UUID> = []
+
+    private static let h: CGFloat = 28
+
+    var body: some View {
+        VStack(spacing: 5) {
+            header
+            sleepStepper
+            HStack(spacing: 5) {
+                ForEach(0..<2, id: \.self) { i in
+                    if i < presets.count { activity(presets[i]) } else { addActivity }
+                }
+            }
+            mic
+        }
+        .foregroundStyle(Palette.ink)
+    }
+
+    private var header: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "moon.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.sleep)
+            Text(snapshot.lastNight > 0 ? formatHM(hours: snapshot.lastNight) : "–")
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .contentTransition(.numericText())
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+        }
+        .frame(height: 22)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Last night's sleep \(snapshot.lastNight > 0 ? formatHM(hours: snapshot.lastNight) : "not recorded")")
+    }
+
+    private var sleepStepper: some View {
+        HStack(spacing: 0) {
+            stepButton(-30, text: "−30", label: "Slept 30 minutes less last night")
+            stepButton(30, text: "+30", label: "Slept 30 minutes more last night")
+        }
+        .background(Capsule().fill(Palette.sleep.opacity(0.17)))
+        .overlay {
+            Capsule().fill(Palette.sleep.opacity(0.35)).frame(width: 1, height: 16)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+
+    private func stepButton(_ minutes: Int, text: String, label: String) -> some View {
+        Button(intent: AdjustSleepIntent(minutes: minutes)) {
+            Text(text)
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sleep)
+                .frame(maxWidth: .infinity).frame(height: Self.h)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func activity(_ preset: ActivityPreset) -> some View {
+        let isDone = done.contains(preset.id)
+        return Button(intent: ToggleActivityIntent(presetID: preset.id.uuidString)) {
+            Pill(text: shortTitle(preset), symbol: isDone ? "checkmark" : preset.kind.symbol,
+                 filled: isDone, color: Palette.steps, tint: 0.17, compact: true, height: Self.h)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(preset.title)
+    }
+
+    /// Half the width is all there is: "Run", "Gym", or the name you gave it when that is short.
+    private func shortTitle(_ preset: ActivityPreset) -> String {
+        let name = preset.name.trimmingCharacters(in: .whitespaces)
+        return !name.isEmpty && name.count <= 7 ? name : preset.kind.title
+    }
+
+    private var addActivity: some View {
+        Link(destination: URL(string: "vita://add-activity")!) {
+            Image(systemName: "plus").font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Palette.steps)
+                .frame(maxWidth: .infinity).frame(height: Self.h)
+                .background(Capsule().fill(Palette.steps.opacity(0.07)))
+                .overlay(Capsule().strokeBorder(Palette.steps.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [3.5, 3])))
+        }
+        .accessibilityLabel("Add a usual activity")
+    }
+
+    private var mic: some View {
+        Link(destination: URL(string: "vita://log-food")!) {
+            HStack(spacing: 5) {
+                Image(systemName: "mic.fill").font(.system(size: 12, weight: .bold))
+                Text("Log food").font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity).frame(height: Self.h)
+            .background(Capsule().fill(Palette.food))
+        }
+        .accessibilityLabel("Dictate what you ate")
+    }
+}
+
 /// Thin vertical line between columns, fading out at both ends.
 private struct FadingDivider: View {
     var body: some View {
