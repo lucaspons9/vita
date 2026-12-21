@@ -37,7 +37,7 @@ struct WidgetGalleryView: View {
         return content()
             .padding(16)
             .frame(width: 158, height: 158)
-            .background { WidgetWash().clipShape(shape) }
+            .background { WidgetWash(darker: true).clipShape(shape) }
             .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
