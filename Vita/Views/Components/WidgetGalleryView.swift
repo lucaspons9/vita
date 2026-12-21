@@ -18,7 +18,7 @@ struct WidgetGalleryView: View {
                 tile(170, wash: true) { QuickLogWidgetView(snapshot: snapshot, presets: Array(state.activityPresets.prefix(1))) }
                 tile(170) { FoodWidgetView(snapshot: snapshot) }
                 caption("Quick log mini")
-                miniTile { QuickLogMiniView(snapshot: snapshot, presets: state.activityPresets, done: presetsDone) }
+                miniTile { QuickLogMiniView(snapshot: snapshot, presets: state.activityPresets, done: presetsDone).environment(\.colorScheme, .dark) }
             }
             .padding(20)
         }
@@ -37,7 +37,7 @@ struct WidgetGalleryView: View {
         return content()
             .padding(16)
             .frame(width: 158, height: 158)
-            .background { WidgetWash(darker: true).clipShape(shape) }
+            .background { NightBackground().clipShape(shape) }
             .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

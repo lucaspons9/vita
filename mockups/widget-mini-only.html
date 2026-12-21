@@ -5,9 +5,9 @@ body{display:flex;gap:0;font-family:Inter,system-ui,sans-serif}
 .pane.l{background:linear-gradient(135deg,#cfe4f7,#8fb8e0)}.pane.d{background:linear-gradient(135deg,#3a6590,#14253b)}
 .cap{font:600 12px Inter;color:rgba(0,0,0,.5)}.d .cap{color:rgba(255,255,255,.6)}
 .w{width:158px;height:158px;border-radius:24px;position:relative;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:5px;
- --ink:#f5f5f5;--surface:#0b0b0d;--sleepc:#8782ff;--foodc:#ff9952;--stepc:#40d180}
-.l .w{--ink:#1c1c24;--surface:#f2f2f5;--sleepc:#6b66f2;--foodc:#ff8c42;--stepc:#1fbf6e}
-.w{background:radial-gradient(120% 110% at 0% 0%,color-mix(in srgb,var(--sleepc) 36%,transparent),transparent 100% ) , radial-gradient(120% 110% at 100% 100%,color-mix(in srgb,var(--foodc) 32%,transparent),transparent 100%),var(--surface);color:var(--ink)}
+ --ink:#f5f5f5;--surface:#0d1429;--sleepc:#8782ff;--foodc:#ff9952;--stepc:#40d180}
+
+.w{background:linear-gradient(180deg,#1c2645,#0d1429);color:var(--ink)}
 .hd{height:22px;display:flex;align-items:center;gap:4px;font:700 18px ui-rounded,"SF Pro Rounded",Inter,system-ui;letter-spacing:-.3px}
 .hd svg{width:11px;height:11px;fill:var(--sleepc)}
 .pl{height:28px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:4px;font:600 12px Inter,system-ui;white-space:nowrap}
@@ -25,5 +25,5 @@ const dumb='<svg viewBox="0 0 24 24"><path d="M3 9h2v6H3zM6 7h2v10H6zM16 7h2v10h
 const mic='<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>';
 const check='<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
 const w=d=>`<div class="w"><div class="hd">${moon}7h 30m</div><div class="pl step"><span>−30</span><span>+30</span></div><div class="two"><div class="pl ${d?'on':''}">${d?check:run}Run</div><div class="pl">${dumb}Gym</div></div><div class="pl mic">${mic}Log food</div></div>`;
-document.body.innerHTML=`<div class="pane l">${w(0)}<div class="cap">Light</div></div><div class="pane d">${w(1)}<div class="cap">Dark · Run ticked</div></div>`;
+document.body.innerHTML=`<div class="pane l">${w(0)}<div class="cap">Light mode</div></div><div class="pane d">${w(1)}<div class="cap">Dark mode · Run ticked</div></div>`;
 </script></body></html>

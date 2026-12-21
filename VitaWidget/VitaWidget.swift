@@ -289,7 +289,7 @@ struct QuickLogMiniWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: WidgetKind.quickLogMini, intent: QuickLogConfigIntent.self, provider: QuickLogProvider()) { entry in
             QuickLogMiniView(snapshot: entry.snapshot, presets: entry.presets, done: entry.presetsDone)
-                .vitaWidgetStyle(wash: true, darker: true)
+                .vitaNightWidgetStyle()
         }
         .configurationDisplayName("Quick log mini")
         .description("The smallest Quick log: fix last night's sleep, tap two usual activities or dictate food.")

@@ -98,15 +98,30 @@ enum Appearance: String, CaseIterable, Identifiable {
 extension View {
     /// Widget background and colour scheme, following You → Appearance.
     /// `wash` puts the sleep → food colour wash behind the widget instead of the flat surface.
-    func vitaWidgetStyle(wash: Bool = false, darker: Bool = false) -> some View {
-        modifier(WidgetAppearance(appearance: Appearance.saved, wash: wash, darker: darker))
+    func vitaWidgetStyle(wash: Bool = false) -> some View {
+        modifier(WidgetAppearance(appearance: Appearance.saved, wash: wash))
+    }
+}
+
+extension View {
+    /// The small Quick log: always a deep, cool midnight blue with light text, whatever the appearance.
+    func vitaNightWidgetStyle() -> some View {
+        environment(\.colorScheme, .dark)
+            .containerBackground(for: .widget) { NightBackground() }
+    }
+}
+
+/// Midnight blue, a touch lighter at the top.
+struct NightBackground: View {
+    var body: some View {
+        LinearGradient(colors: [Color(red: 0.11, green: 0.15, blue: 0.27), Color(red: 0.05, green: 0.08, blue: 0.16)],
+                       startPoint: .top, endPoint: .bottom)
     }
 }
 
 private struct WidgetAppearance: ViewModifier {
     var appearance: Appearance
     var wash: Bool
-    var darker = false
     @Environment(\.colorScheme) private var system
 
     func body(content: Content) -> some View {
@@ -115,7 +130,7 @@ private struct WidgetAppearance: ViewModifier {
             .environment(\.colorScheme, scheme)
             .containerBackground(for: .widget) {
                 Group {
-                    if wash { WidgetWash(darker: darker) } else { Palette.surface }
+                    if wash { WidgetWash() } else { Palette.surface }
                 }
                 .environment(\.colorScheme, scheme)
             }
@@ -123,18 +138,16 @@ private struct WidgetAppearance: ViewModifier {
 }
 
 /// Quick log's background: the surface with an indigo (sleep) glow from the top-left and a warm (food) glow from the bottom-right.
-/// `darker` (the small widget) starts from the canvas grey instead of the surface and strengthens both glows.
 struct WidgetWash: View {
-    var darker = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let dark = scheme == .dark
         ZStack {
-            darker ? Palette.canvas : Palette.surface
-            RadialGradient(colors: [Palette.sleep.opacity((dark ? 0.30 : 0.20) + (darker ? 0.10 : 0)), .clear],
+            Palette.surface
+            RadialGradient(colors: [Palette.sleep.opacity(dark ? 0.30 : 0.20), .clear],
                            center: .topLeading, startRadius: 0, endRadius: 220)
-            RadialGradient(colors: [Palette.food.opacity((dark ? 0.24 : 0.20) + (darker ? 0.10 : 0)), .clear],
+            RadialGradient(colors: [Palette.food.opacity(dark ? 0.24 : 0.20), .clear],
                            center: .bottomTrailing, startRadius: 0, endRadius: 220)
         }
     }
