@@ -316,9 +316,9 @@ struct QuickLogMiniView: View {
                 Image(systemName: "mic.fill").font(.system(size: 12, weight: .bold))
                 Text("Log food").font(.system(size: 12, weight: .semibold))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Palette.food)
             .frame(maxWidth: .infinity).frame(height: Self.h)
-            .background(Capsule().fill(Palette.food))
+            .background(Capsule().fill(Palette.food.opacity(0.17)))
         }
         .accessibilityLabel("Dictate what you ate")
     }
