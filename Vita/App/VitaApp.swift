@@ -152,7 +152,10 @@ private extension UIImage {
     /// what's there and a drawn bitmap comes out blurry.
     static let addSymbol: UIImage = {
         // The "+" is cut out of the circle, so it shows the light (or dark) glass behind it.
-        let config = UIImage.SymbolConfiguration(pointSize: 48, weight: .semibold)
+        // No point size: some iOS 26 releases draw the image at its own size instead of fitting
+        // it to the slot, and a fixed 48pt circle then spills past the tab bar. Only the weight
+        // is set, so each release sizes the symbol itself.
+        let config = UIImage.SymbolConfiguration(weight: .semibold)
         return UIImage(systemName: "plus.circle.fill", withConfiguration: config)?
             .withTintColor(Palette.inkUI, renderingMode: .alwaysOriginal) ?? addTabIcon
     }()
