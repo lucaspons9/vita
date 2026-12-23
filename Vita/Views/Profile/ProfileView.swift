@@ -168,6 +168,9 @@ struct ProfileView: View {
                     }
                     Toggle("AI estimates (OpenAI)", isOn: Binding(
                         get: { state.aiConsent }, set: { state.aiConsentAsked = true; state.aiConsent = $0 }))
+#if DEBUG
+                    NavigationLink("Band test") { BandTestView() }
+#endif
                     Link("Privacy policy", destination: Links.privacy)
                     Link("Terms of use", destination: Links.terms)
                     Button("Start over", role: .destructive) { confirmReset = true }

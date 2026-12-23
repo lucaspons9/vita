@@ -14,6 +14,8 @@
 	<string>Vita reads your walking distance to count how far you walk each day.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Vita only reads your walking distance and doesn't add or change any data in Apple Health.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Vita connects to your band to read its sleep and battery.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Vita records what you say you ate, only while the mic button is on, to log your meals.</string>
 	<key>UIBackgroundModes</key>
