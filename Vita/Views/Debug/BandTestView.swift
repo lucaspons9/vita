@@ -2,7 +2,7 @@
 import CoreBluetooth
 import SwiftUI
 
-/// Debug-only probe for an H59 band. It only reads (battery, stored sleep) and shows the raw replies.
+/// Debug-only probe for an H59 band. It only reads stored data and shows the raw replies.
 /// Protocol facts: github.com/guidojacoo/bandinha, docs/BLE_PROTOCOL.md (not yet verified on this band).
 @Observable
 final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
@@ -17,6 +17,8 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     private(set) var writable: Set<CBUUID> = []
     var canReadBattery: Bool { writable.contains(Self.uartWrite) }
     var canReadSleep: Bool { writable.contains(Self.bulkWrite) }
+    private(set) var isReadingAll = false
+    private var fullRead: Task<Void, Never>?
 
     private var central: CBCentralManager?
     private var band: CBPeripheral?
@@ -29,6 +31,8 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
 
     func stop() {
+        fullRead?.cancel()
+        isReadingAll = false
         central?.stopScan()
         if let band { central?.cancelPeripheralConnection(band) }
         band = nil
@@ -36,17 +40,67 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         writable = []
     }
 
-    func readBattery() {
-        var frame = [UInt8](repeating: 0, count: 16)
-        frame[0] = 0x03
-        frame[15] = 0x03 // checksum: sum of the first 15 bytes
+    func clearLog() { log = [] }
+
+    func readBattery() { command(0x03) }
+
+    func readSleep() { bulkCommand(0x27, [0xFF, 0x01]) }
+
+    /// Asks for everything we know how to read, for today and yesterday, one request at a time so
+    /// each reply lands under its own heading. Nothing here changes the band: no clock set, no settings write.
+    func readAll() {
+        var steps: [(String, () -> Void)] = [
+            ("Battery", { self.readBattery() }),
+            ("Heart rate logging settings", { self.command(0x16, [0x01]) }),
+        ]
+        for day in [UInt8(0), 1] {
+            let name = day == 0 ? "today" : "yesterday"
+            steps += [
+                ("Heart rate, \(name)", { self.command(0x15, Self.midnight(daysAgo: Int(day))) }),
+                ("Stress, \(name)", { self.command(0x37, [day]) }),
+                ("HRV, \(name)", { self.command(0x39, [day]) }),
+                ("Steps, \(name)", { self.command(0x43, [day, 0x0F, 0x00, 0x5F, 0x01]) }),
+                ("SpO2, \(name)", { self.bulkCommand(0x2A, [0 &- day]) }),
+            ]
+        }
+        steps.append(("Sleep", { self.readSleep() }))
+
+        isReadingAll = true
+        fullRead = Task { @MainActor in
+            for (title, request) in steps {
+                log.append("## \(title)")
+                request()
+                try? await Task.sleep(for: .seconds(3))
+                if Task.isCancelled { return }
+            }
+            log.append("## Full read done")
+            isReadingAll = false
+        }
+    }
+
+    /// The device information every Bluetooth gadget may publish: maker, hardware and firmware.
+    private static let deviceInfo = ["2A29", "2A27", "2A26"].map { CBUUID(string: $0) }
+
+    /// Local midnight as seconds, low byte first, counting the wall clock as if it were UTC.
+    /// Unverified: the notes don't say which timezone the band expects.
+    private static func midnight(daysAgo: Int) -> [UInt8] {
+        let day = Calendar.current.date(byAdding: .day, value: -daysAgo, to: .now)!
+        let start = Calendar.current.startOfDay(for: day)
+        let seconds = UInt32(start.timeIntervalSince1970) + UInt32(bitPattern: Int32(TimeZone.current.secondsFromGMT(for: start)))
+        return (0..<4).map { UInt8(truncatingIfNeeded: seconds >> ($0 * 8)) }
+    }
+
+    /// 16 bytes: command, payload, and the sum of the first 15 as a checksum.
+    private func command(_ id: UInt8, _ payload: [UInt8] = []) {
+        var frame = [id] + payload
+        frame += [UInt8](repeating: 0, count: 15 - frame.count)
+        frame.append(frame.reduce(0, &+))
         send(frame, to: Self.uartWrite)
     }
 
-    func readSleep() {
-        let body: [UInt8] = [0xFF, 0x01]
+    private func bulkCommand(_ id: UInt8, _ body: [UInt8]) {
         let crc = Self.crc16(body)
-        send([0xBC, 0x27, UInt8(body.count), 0, UInt8(crc & 0xFF), UInt8(crc >> 8)] + body, to: Self.bulkWrite)
+        send([0xBC, id, UInt8(body.count), 0, UInt8(crc & 0xFF), UInt8(crc >> 8)] + body, to: Self.bulkWrite)
     }
 
     private static func crc16(_ bytes: [UInt8]) -> UInt16 {
@@ -124,6 +178,7 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             log.append("  \(c.uuid.uuidString)")
             characteristics[c.uuid] = c
             if c.uuid == Self.uartNotify || c.uuid == Self.bulkNotify { peripheral.setNotifyValue(true, for: c) }
+            if Self.deviceInfo.contains(c.uuid) { peripheral.readValue(for: c) }
         }
     }
 
@@ -136,6 +191,10 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error: Error?) {
         guard let data = c.value else { return }
         let bytes = [UInt8](data)
+        if Self.deviceInfo.contains(c.uuid) {
+            log.append("Device info \(c.uuid.uuidString): \(String(decoding: data, as: UTF8.self))")
+            return
+        }
         log.append("← " + hex(bytes))
         if c.uuid == Self.uartNotify, bytes.count >= 3, bytes[0] == 0x03 {
             log.append("Battery: \(bytes[1])%\(bytes[2] == 1 ? ", charging" : "")")
@@ -152,7 +211,10 @@ struct BandTestView: View {
                 Button("Find band") { probe.start() }
                 Button("Read battery") { probe.readBattery() }.disabled(!probe.canReadBattery)
                 Button("Read sleep") { probe.readSleep() }.disabled(!probe.canReadSleep)
+                Button(probe.isReadingAll ? "Reading… (about 40 s)" : "Full read") { probe.readAll() }
+                    .disabled(!probe.canReadBattery || !probe.canReadSleep || probe.isReadingAll)
                 Button("Copy log") { UIPasteboard.general.string = probe.log.joined(separator: "\n") }
+                Button("Clear log", role: .destructive) { probe.clearLog() }
             } footer: {
                 Text("Close DuckDik first. The log can include your sleep data.")
             }
