@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Vita second page</title>
+<meta name="claude:search" content="Two phone mock-ups of a health app's second tab: one shows what changed over the last 30 days, which habits go together and a list of every measure; the other is the sleep detail. The phones scroll inside. Sample data, light and dark.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#fff,#1b1b1f);--canvas:light-dark(#f2f2f5,#0b0b0b);--sf:light-dark(#fff,#1c1c1c);
+--ink:light-dark(#1c1c24,#f5f5f5);--sec:light-dark(#6f6f78,#9c9ca6);--tr:light-dark(#e9e9ee,#383838);--hero:light-dark(#1c1c24,#29292f);
+--food:light-dark(#ff8c42,#ff9952);--move:light-dark(#33c773,#40d180);--deep:light-dark(#4038b8,#6a62f0);--light:light-dark(#8f8bf5,#8f8aff);--rem:light-dark(#6b66f2,#b9b6ff);--wake:light-dark(#b9b9c4,#77777f);
+--bar:light-dark(#fffffff2,#1f1f1ff2);--on:light-dark(#e6e6ea,#3c3c3c);--heart:#ff6b78}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--page);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+header{max-width:900px;margin:auto;padding:28px 16px 4px}
+h1{font-size:32px;line-height:1.05;letter-spacing:-.02em}header p{color:var(--sec);margin-top:8px;max-width:62ch}
+main{display:flex;gap:44px;overflow-x:auto;scroll-snap-type:x mandatory;padding:20px max(16px,calc((100vw - 824px)/2)) 44px;scroll-padding:16px}
+figure{flex:none;width:min(390px,calc(100vw - 32px));scroll-snap-align:start}
+figcaption{height:86px;font-size:15px;color:var(--sec)}figcaption b{display:block;color:var(--ink);font-size:18px}
+.phone{height:844px;border-radius:52px;background:var(--canvas);overflow:hidden;position:relative;box-shadow:0 0 0 9px light-dark(#1c1c1e,#3a3a3e)}
+.view{height:100%;overflow-y:auto;scrollbar-width:none;padding:0 16px 116px}.view::-webkit-scrollbar{display:none}
+.stat{position:sticky;top:0;z-index:3;margin:0 -16px;height:52px;padding:17px 32px 0 46px;display:flex;justify-content:space-between;font-weight:600;font-size:16px;background:var(--canvas)}
+.stat svg{height:12px;margin-top:5px}
+.title{display:flex;align-items:center;gap:8px;padding-top:8px}.title b{font-size:32px;letter-spacing:-.02em}.title span{font-size:17px;font-weight:500;color:var(--sec);flex:1;padding-top:9px}
+.title i{width:38px;height:38px;border-radius:50%;background:var(--sf);display:grid;place-items:center}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:8px 14px 0;text-align:center}
+.week>div{height:62px;border-radius:14px;padding-top:9px;font-size:11px;font-weight:600;color:var(--sec)}.week b{display:block;font-size:17px;font-weight:600;color:var(--ink);line-height:1.35}
+.week .f{opacity:.35}.week .s{background:var(--hero);color:#ffffffa6}.week .s b{color:#fff}
+.d{display:flex;gap:3px;justify-content:center;margin-top:5px}.d i{width:5px;height:5px;border-radius:50%}
+.hero{position:relative;background:var(--hero);color:#fff;border-radius:24px;padding:18px;margin-top:15px}
+.hero::before{content:"";position:absolute;top:-8px;left:calc(14px + (100% - 28px)*4.5/7 - 11px);width:22px;height:9px;background:var(--hero);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.hero small{color:#ffffffa8;font-size:14px}.hero svg{display:block;width:100%;overflow:visible}
+.big{font-size:60px;font-weight:700;line-height:1;letter-spacing:-.04em}
+.row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.right{text-align:right}
+.rg{display:grid;grid-template-columns:104px minmax(0,1fr) 58px;gap:10px;align-items:center;font-size:15px;padding-top:15px}
+.rg b{text-align:right;font-weight:600}.rg u{position:relative;height:12px;border-radius:6px;background:#ffffff17}
+.rg u i{position:absolute;top:0;bottom:0;border-radius:6px;background:#ffffff42}.rg u em{position:absolute;top:-3px;width:6px;height:18px;margin-left:-3px;border-radius:3px;background:#fff}
+.out em{background:var(--heart)!important}
+.three{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;margin-top:16px;padding-top:14px;border-top:1px solid #ffffff1f}.three b{display:block;font-size:20px;font-weight:600}
+h2{font-size:22px;letter-spacing:-.01em;margin:26px 2px 9px;display:flex;justify-content:space-between;align-items:baseline}h2 span{font-size:15px;font-weight:400;letter-spacing:0;color:var(--sec)}
+.card{background:var(--sf);border-radius:20px;padding:16px}
+.n{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1}.n span,.q{font-size:15px;font-weight:400;letter-spacing:0;color:var(--sec)}
+.hyp{margin-top:14px;display:grid;grid-template-columns:44px minmax(0,1fr) 50px;font-size:13px}
+.hyp>span{height:30px;line-height:30px;color:var(--sec)}.hyp>span:nth-of-type(even){text-align:right;color:var(--ink);font-weight:500}
+.pl{grid-column:2;grid-row:1/5;position:relative;margin:0 8px}.pl i{position:absolute;height:20px;border-radius:4px}.pl s{position:absolute;width:1px;background:var(--tr)}
+.ax{display:flex;justify-content:space-between;font-size:13px;color:var(--sec);margin-top:6px}
+.meals{display:flex;gap:2px;margin-top:14px}.meals div{font-size:13px;color:var(--sec);white-space:nowrap}.meals i{display:block;height:34px;background:var(--food);border-radius:4px;margin-bottom:6px}.meals .left i{background:var(--tr)}.meals div:first-child i{border-radius:10px 4px 4px 10px}.meals div:last-child i{border-radius:4px 10px 10px 4px}.meals b{display:block;color:var(--ink);font-weight:600}
+.mac{display:flex;justify-content:space-between;margin:14px 0;font-size:14px;color:var(--sec)}.mac b{color:var(--ink);font-weight:600}
+.btn{display:flex;gap:8px}.btn div{flex:1;height:44px;border-radius:12px;background:var(--canvas);display:flex;gap:7px;align-items:center;justify-content:center;font-size:15px;font-weight:600}.btn .y{background:var(--move);color:#0b2916}
+.hrs{display:flex;gap:3px;height:62px;align-items:flex-end;margin-top:14px;position:relative}.hrs i{flex:1;background:var(--move);border-radius:4px 4px 0 0}.hrs .z{background:var(--tr);height:3px;border-radius:2px}
+.gym{position:absolute;top:0;font-size:13px;font-weight:600;transform:translateX(-50%)}
+.tabs{position:absolute;left:20px;right:20px;bottom:20px;display:flex;gap:8px;z-index:4}.tabs>div{height:60px;border-radius:30px;background:var(--bar);box-shadow:0 4px 22px #0002;display:grid;place-items:center}
+.tabs .t{flex:1;grid-template-columns:repeat(3,1fr);padding:4px;font-size:11px;font-weight:600;text-align:center}.t div{height:52px;border-radius:26px;display:grid;place-items:center;align-content:center;gap:2px;width:100%}.t .o{background:var(--on)}.tabs .p{width:60px}
+.k{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:480px){main{gap:20px}.phone{border-radius:34px;box-shadow:0 0 0 1px var(--tr)}}
+
+.top{display:flex;align-items:center;padding-top:8px}.top b{font-size:32px;letter-spacing:-.02em;flex:1}.top i{width:38px;height:38px;border-radius:50%;background:var(--sf);display:grid;place-items:center}
+.sub{color:var(--sec);font-size:15px;margin:2px 0 14px}
+.ch+.ch{margin-top:10px}.ch .row{align-items:baseline}.ch .q b{color:var(--ink);font-weight:600}.nm{font-size:15px;font-weight:600;margin-bottom:2px}
+.card svg{display:block;width:100%;overflow:visible}.cap{display:flex;justify-content:space-between;font-size:13px;color:var(--sec);margin-top:8px}
+.steady{font-size:15px;color:var(--sec);padding:14px 2px 0}.steady b{color:var(--ink);font-weight:600}
+.pair{font-size:15px}.pair+.pair{margin-top:18px;padding-top:18px;border-top:1px solid var(--tr)}.pair p{font-weight:600;margin-bottom:10px}
+.b{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;align-items:center;font-size:14px;color:var(--sec);margin-top:6px}.b u{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:600;white-space:nowrap}.b i{height:18px;border-radius:4px}
+.li{padding:4px 16px}.li div{display:grid;grid-template-columns:minmax(0,1fr) 96px 78px;gap:12px;align-items:center;height:52px;font-size:16px}.li div+div{border-top:1px solid var(--tr)}.li b{text-align:right;font-weight:600;font-size:15px}
+.tabs .t{grid-template-columns:repeat(2,1fr)}
+.nights{position:relative;height:190px;display:flex;gap:5px;margin:14px 0 0 44px}.nights i{flex:1;position:relative}.nights i::before{content:"";position:absolute;left:0;right:0;top:var(--a);height:var(--h);background:var(--light);border-radius:5px}
+.nights s{position:absolute;left:-44px;right:0;border-top:1px solid var(--tr);font-size:13px;text-decoration:none;color:var(--sec);line-height:1;}.nights s span{position:relative;top:-7px;background:var(--sf);padding-right:6px}
+.wd{display:flex;gap:8px;align-items:flex-end;height:112px;margin-top:14px;text-align:center;font-size:13px;color:var(--sec)}.wd div{flex:1}.wd i{display:block;border-radius:5px;background:var(--light);opacity:.45;margin:4px 0}.wd .lo i{opacity:1;background:var(--deep)}.wd .lo{color:var(--ink);font-weight:600}
+</style></head><body>
+<header><h1>The second page, rethought</h1><p>Home is today. This page is what is changing in you, and what goes with it. The right phone is what opens when you tap Sleep. All numbers are samples.</p></header>
+<main id="m"></main>
+<script>{
+const svg=(p,s=20)=>`<svg class="k" style="width:${s}px" width="${s}" height="${s}" viewBox="0 0 24 24">${p}</svg>`;
+const home='<path fill="currentColor" d="M3 11l9-8 9 8h-2v9h-5v-6h-4v6H5v-9z"/>',me='<circle cx="12" cy="7.5" r="4" fill="currentColor"/><path fill="currentColor" d="M4 20c0-8 16-8 16 0z"/>',gear='<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>';
+let r=5;const rnd=()=>(r=r*16807%2147483647)/2147483647-.5;
+const gen=(m,sp,n=30)=>{const a=Array.from({length:n},()=>m+rnd()*sp*2),d=m-a.reduce((x,y)=>x+y,0)/n;return a.map(v=>v+d)};
+// 60 days: the 30 before in grey, the last 30 in colour, with each average as a line
+const shift=(a,b,sp,c,h=84)=>{const A=gen(a,sp),B=gen(b,sp),v=[...A,...B],lo=Math.min(...v),hi=Math.max(...v),y=x=>h-4-(x-lo)/(hi-lo)*(h-8),x=i=>i/59*320+3;
+ return `<svg viewBox="0 0 326 ${h}" style="margin-top:12px">${v.map((q,i)=>`<circle cx="${x(i)}" cy="${y(q)}" r="2.6" fill="${i<30?'var(--wake)':c}" opacity="${i<30?.55:.5}"/>`).join('')}<path d="M${x(0)},${y(a)}H${x(29)}" stroke="var(--wake)" stroke-width="3" stroke-linecap="round"/><path d="M${x(30)},${y(b)}H${x(59)}" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/></svg>`};
+const change=(n,now,was,s)=>`<div class="card ch"><div class="nm">${n}</div><div class="row"><div class="n">${now}</div><div class="q">was <b>${was}</b></div></div>${s}<div class="cap"><span>The 30 days before</span><span>Last 30 days</span></div></div>`;
+const pair=(t,c,rows,mx)=>`<div class="pair"><p>${t}</p>${rows.map(([l,v,s],i)=>`<div class="b">${l}<u><i style="width:${v/mx*62}%;background:${c};opacity:${i?.4:1}"></i>${s}</u></div>`).join('')}</div>`;
+const spark=(m,sp,c)=>{const v=gen(m,sp,15),lo=m-sp,hi=m+sp;return `<svg viewBox="0 0 96 28"><path d="${v.map((q,i)=>`${i?'L':'M'}${i/14*92+2},${25-(Math.min(Math.max(q,lo),hi)-lo)/(hi-lo)*22}`).join('')}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`};
+const li=x=>`<div class="card li">${x.map(([n,v,c])=>`<div>${n}${spark(10,3,c)}<b>${v}</b></div>`).join('')}</div>`;
+const H='var(--heart)',S='var(--rem)',F='var(--food)',M='var(--move)';
+const you=`<div class="top"><b>You</b><i>${svg(gear,20)}</i></div><p class="sub">Last 30 days</p>
+<h2 style="margin-top:6px">What changed</h2>
+${change('Sleep','6h 31m','7h 05m',shift(7.08,6.52,1,S))}${change('Resting heart rate','56','53',shift(53,56,3,H,64))}${change('Walking','5.9 km a day','4.9 km',shift(4.9,5.9,1.8,M,64))}
+<p class="steady"><b>Steady:</b> HRV, stress, calories, workouts</p>
+<h2>What goes together</h2><div class="card">${pair('You walk more after a good night',M,[['7h 30m or more',6.9,'6.9 km'],['Less than that',4.9,'4.9 km']],6.9)}${pair('You sleep deeper after a workout',S,[['Workout days',74,'1h 14m'],['Other days',52,'52 min']],74)}</div>
+<h2>Everything</h2>${li([['Resting heart','56',H],['HRV','46 ms',H],['Stress','Calm',H],['Blood oxygen','97%',H]])}<div style="height:10px"></div>${li([['Sleep','6h 31m',S],['Bedtime','12:14 AM',S]])}<div style="height:10px"></div>${li([['Calories','2,140',F],['Protein','98 g',F],['What you eat','',F]].slice(0,2))}<div style="height:10px"></div>${li([['Walking','5.9 km',M],['Workouts','3 a week',M]])}`;
+// bedtime and wake-up of 14 nights, hours after 10 PM
+const nt=[[1.6,8.5],[1.9,8.6],[2.4,8.7],[1.5,8.4],[3.4,10.2],[3.9,10.6],[1.7,8.5],[2.1,8.6],[1.8,8.7],[2.6,8.6],[2.2,8.5],[3.6,10.1],[4,10.4],[1.87,8.68]];
+const wd=[['M',6.1,'6h 05'],['T',6.5,'6h 30'],['W',6.4,'6h 25'],['T',6.2,'6h 10'],['F',6.3,'6h 20'],['S',7.1,'7h 05'],['S',7.0,'7h 00']];
+const sleep=`<div class="top"><i style="margin-right:12px">${svg('<path d="M15 5l-7 7 7 7"/>',20)}</i><b>Sleep</b></div><p class="sub" style="margin-top:8px">Last 30 days</p>
+<div class="card"><div class="row"><div class="n">6h 31m</div><div class="q">was <b style="color:var(--ink);font-weight:600">7h 05m</b></div></div>${shift(7.08,6.52,1,S,104)}<div class="cap"><span>The 30 days before</span><span>Last 30 days</span></div></div>
+<h2>When you sleep<span>Last 14 nights</span></h2><div class="card"><div class="q">You fall asleep about 2 hours later on weekends.</div><div class="nights">${[['12 AM',2],['4 AM',6],['8 AM',10]].map(([l,t])=>`<s style="top:${t/11.5*100}%"><span>${l}</span></s>`).join('')}${nt.map(([a,b])=>`<i style="--a:${a/11.5*100}%;--h:${(b-a)/11.5*100}%"></i>`).join('')}</div></div>
+<h2>Your week<span>Average night</span></h2><div class="card"><div class="wd">${wd.map(([d,v,l],i)=>`<div class="${i?'':'lo'}">${l}<i style="height:${v/7.1*64}px"></i>${d}</div>`).join('')}</div></div>
+<h2>Stages<span>Average night</span></h2><div class="card">${[['Deep','56 min',56,'deep'],['REM','1h 24m',84,'rem'],['Light','4h 11m',251,'light']].map(([n,l,v,c])=>`<div class="b" style="grid-template-columns:48px minmax(0,1fr)">${n}<u><i style="width:${v/251*74}%;background:var(--${c})"></i>${l}</u></div>`).join('')}</div>`;
+m.innerHTML=[['The page','Only what moved gets a chart. The rest is one line each.',you],['Tapping Sleep','Every row opens like this: the change, then when and how.',sleep]].map(([t,s,h])=>`<figure><figcaption><b>${t}</b>${s}</figcaption><div class="phone"><div class="view" tabindex="0"><div class="stat">5:40<svg viewBox="0 0 66 12" fill="currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" width="3" height="12" rx="1"/><rect x="40" y=".5" width="22" height="11" rx="3.5"/></svg></div>${h}</div>
+<div class="tabs"><div class="t"><div>${svg(home,21)}Home</div><div class="o">${svg(me,21)}You</div></div><div class="p">${svg('<circle cx="12" cy="12" r="11" fill="currentColor"/><path style="stroke:var(--sf)" d="M12 7.5v9M7.5 12h9"/>',27)}</div></div></div></figure>`).join('');
+}</script></body></html>
