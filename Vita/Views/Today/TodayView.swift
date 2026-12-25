@@ -29,6 +29,12 @@ struct TodayView: View {
                     titleRow
                         .padding(.top, 10)
 
+                    if cal.isDateInToday(selected), let walk = state.walkSuggestion {
+                        FoundWalkCard(walk: walk)
+                            .id(walk.interval.start)
+                            .padding(.top, 10)
+                    }
+
                     HStack(spacing: 0) {
                         arrow("chevron.left", label: "Previous week") { moveWeek(-1) }
                         WeekStrip(days: week, marks: marks, selected: selected,
@@ -498,6 +504,58 @@ private struct SleepCard: View {
             CardButton(text: "30 min", symbol: "plus", color: Palette.sleep) { state.adjustSleep(on: day, by: 30) }
                 .accessibilityLabel("30 minutes more sleep")
         }
+    }
+}
+
+/// "Save this walk?": a long walk or run Health saw that isn't logged as a workout.
+private struct FoundWalkCard: View {
+    @Environment(AppState.self) private var state
+    var walk: DetectedWalk
+    @State private var picked: WorkoutKind?
+
+    var body: some View {
+        let kind = picked ?? walk.looksLike
+        let day = Calendar.current.isDateInToday(walk.interval.start) ? "Today" : "Yesterday"
+        let time = Date.FormatStyle(date: .omitted, time: .shortened)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: kind.symbol)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Palette.steps)
+                    .frame(width: 40, height: 40)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Palette.steps.opacity(0.14)))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Was this a workout?")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text("\(day) \(walk.interval.start.formatted(time))–\(walk.interval.end.formatted(time)) · \(walk.minutes) min · \(formatMeters(walk.meters))")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            Menu {
+                Picker("Activity", selection: Binding(get: { kind }, set: { picked = $0 })) {
+                    ForEach([WorkoutKind.walk, .run, .hike, .other]) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text("Looks like: \(kind.title)").foregroundStyle(Palette.secondary)
+                    Spacer()
+                    Text("Change").fontWeight(.semibold)
+                }
+                .font(.system(size: 14))
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
+            }
+            HStack(spacing: 8) {
+                CardButton(text: "Save", symbol: "checkmark", color: Palette.steps, filled: true) {
+                    state.saveWalk(walk, as: kind)
+                }
+                CardButton(text: "Not exercise", symbol: nil, color: Palette.steps) { state.answerWalk(walk) }
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Palette.surface))
     }
 }
 

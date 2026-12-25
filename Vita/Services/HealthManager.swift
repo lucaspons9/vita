@@ -46,6 +46,31 @@ final class HealthManager {
         }
     }
 
+    /// Walking + running distance for each minute since `start`; Health merges what the iPhone and a watch both saw.
+    func minuteDistance(since start: Date) async -> [(start: Date, meters: Double)] {
+        guard isAvailable else { return [] }
+        let end = Date()
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: HKSamplePredicate.quantitySample(
+                type: HKQuantityType(.distanceWalkingRunning),
+                predicate: HKQuery.predicateForSamples(withStart: start, end: end)
+            ),
+            options: .cumulativeSum,
+            anchorDate: start,
+            intervalComponents: DateComponents(minute: 1)
+        )
+        do {
+            let collection = try await descriptor.result(for: store)
+            var out: [(start: Date, meters: Double)] = []
+            collection.enumerateStatistics(from: start, to: end) { stats, _ in
+                out.append((stats.startDate, stats.sumQuantity()?.doubleValue(for: .meter()) ?? 0))
+            }
+            return out
+        } catch {
+            return []
+        }
+    }
+
     /// Walking + running distance in meters between two moments (e.g. last week up to this time of the week).
     func distance(from start: Date, to end: Date) async -> Double? {
         guard isAvailable, start < end else { return nil }
