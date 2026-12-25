@@ -55,6 +55,8 @@ targets:
       - VitaTests
       - Vita/Services/Insights.swift
       - Vita/Services/MealGroups.swift
+      - Vita/Models/BandData.swift
+      - Vita/Models/HeartDay.swift
       - Shared/Meal.swift
       - Shared/VitaScore.swift
       - Shared/Distance.swift

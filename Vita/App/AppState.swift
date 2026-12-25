@@ -53,6 +53,10 @@ final class AppState {
     /// Meters walked last week from Monday up to this same weekday and time (Apple Health), for the week comparison.
     var walkLastWeekByNow: Double?
     var healthWorkouts: [Workout] = []
+    /// Meters walked in each hour, per day looked at on Home (keyed by start of day).
+    private(set) var hourlyWalk: [Date: [DayStat]] = [:]
+    /// Heart rate and nights from the band. Empty until band sync is built, except in the demo.
+    private(set) var band = BandData()
 
     /// Permission to send food descriptions to Vita's server and OpenAI. Nothing is sent without it.
     var aiConsent: Bool { didSet { AppGroup.defaults.set(aiConsent, forKey: "aiConsent") } }
@@ -549,6 +553,19 @@ final class AppState {
         updateWidget()
     }
 
+    /// Walking hour by hour for Home's Activity section.
+    func loadHourlyWalk(for day: Date) async {
+        let day = Calendar.current.startOfDay(for: day)
+        if isDemo {
+            let total = walkHistory.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value ?? 0
+            hourlyWalk[day] = BandDemo.hourlyWalk(total: total, on: day)
+        } else if healthConnected {
+            let hours = await health.hourlyDistance(on: day)
+            guard !Task.isCancelled else { return }
+            hourlyWalk[day] = hours
+        }
+    }
+
     func refreshNudges() {
         guard hasOnboarded else { return }
         let input = CheckInInput(enabled: notificationsOn, minutes: checkInMinutes, todaySummary: todaySummary)
@@ -705,6 +722,12 @@ final class AppState {
         sleepLogs = Array(sleepLogs.filter { $0.day != key }.suffix(60)) + [SleepLog(day: key, hours: hours, quality: quality)]
         if Calendar.current.isDateInToday(day) { sleepPromptedDay = key }
         entriesLogged += 1
+        refreshNudges()
+    }
+
+    /// Drops what was entered by hand, so the band's night counts again.
+    func clearSleepLog(for day: Date) {
+        sleepLogs.removeAll { $0.day == Self.dayKey(day) }
         refreshNudges()
     }
 
@@ -995,8 +1018,11 @@ final class AppState {
         workoutLogs = []
         activityPresets = [ActivityPreset(kind: .run, minutes: 40, distanceKm: 7),
                            ActivityPreset(kind: .gym, minutes: 30, name: "Gym · 3–4 exercises")]
-        // Gym done today, logged from the widget.
-        if let gym = activityPresets.last { workoutLogs = [gym.workout(weightKg: profile.weightKg)] }
+        // Gym done today, logged from the widget: at midday once that's over, so it isn't always "just now".
+        let midday = Date.todayAt(minutes: 12 * 60 + 30)
+        if let gym = activityPresets.last {
+            workoutLogs = [gym.workout(at: midday < .now ? midday : .now, weightKg: profile.weightKg)]
+        }
         activitySince = cal.date(byAdding: .day, value: -Self.demoDays, to: today) ?? today
         let kinds: [WorkoutKind] = [.gym, .run, .racket, .cycling, .walk]
         let older = Array(stride(from: 31, to: Self.demoDays, by: 3)).filter { $0 % 4 != 0 }
@@ -1007,6 +1033,7 @@ final class AppState {
             return Workout(date: day.addingTimeInterval(18.5 * 3600), kind: kind, minutes: minutes,
                            calories: Int(kind.met * profile.weightKg * Double(minutes) / 60), fromHealth: true)
         }
+        band = BandDemo.make(sleep: Array(healthSleep.suffix(35)), workouts: workoutLogs + healthWorkouts, wakeMinutes: profile.wakeMinutes)
     }
 }
 

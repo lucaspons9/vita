@@ -29,6 +29,14 @@ final class ScreenshotTests: XCTestCase {
         add(attachment)
     }
 
+    /// A time zone where it's between 5 and 6 PM right now, so the demo day has its meals, walking and workout.
+    private var afternoon: [String: String] {
+        let utcHour = Int(Date.now.timeIntervalSince1970 / 3600) % 24
+        let ahead = 17 - utcHour > 14 ? 17 - utcHour - 24 : 17 - utcHour
+        // These names count the other way round: Etc/GMT-5 is five hours ahead.
+        return ["TZ": "Etc/GMT\(ahead > 0 ? "-" : "+")\(abs(ahead))"]
+    }
+
     private func tab(_ label: String) {
         let inBar = app.tabBars.buttons[label]
         (inBar.exists ? inBar : app.buttons[label].firstMatch).tap()
@@ -112,9 +120,13 @@ final class ScreenshotTests: XCTestCase {
     func testDarkMode() {
         app = XCUIApplication()
         app.launchArguments = ["-demo", "-appearance", "dark"]
+        app.launchEnvironment = afternoon
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
         shot("dark-home")
+        app.swipeUp()
+        shot("dark-home-2")
+        app.swipeDown()
         tab("Stats")
         shot("dark-trends")
         let months = app.buttons["Months"].firstMatch
@@ -197,9 +209,13 @@ final class ScreenshotTests: XCTestCase {
     func testMainScreens() {
         app = XCUIApplication()
         app.launchArguments = ["-demo"]
+        app.launchEnvironment = afternoon
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
         shot("home")
+        app.swipeUp()
+        shot("home-2")
+        app.swipeDown()
         // A past day of this week (future days are disabled; on a Monday there is none, so the shot is skipped).
         _ = app.buttons["day-0"].waitForExistence(timeout: 3)
         if let past = (0..<7).map({ app.buttons["day-\($0)"] }).first(where: { $0.exists && $0.isEnabled && !$0.isSelected }) {

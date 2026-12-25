@@ -46,6 +46,25 @@ final class HealthManager {
         }
     }
 
+    /// Walking + running distance in meters for each hour of `day` (empty when there's none).
+    func hourlyDistance(on day: Date) async -> [DayStat] {
+        let start = Calendar.current.startOfDay(for: day)
+        guard isAvailable, let next = Calendar.current.date(byAdding: .day, value: 1, to: start) else { return [] }
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: HKSamplePredicate.quantitySample(
+                type: HKQuantityType(.distanceWalkingRunning),
+                predicate: HKQuery.predicateForSamples(withStart: start, end: next)
+            ),
+            options: .cumulativeSum,
+            anchorDate: start,
+            intervalComponents: DateComponents(hour: 1)
+        )
+        guard let collection = try? await descriptor.result(for: store) else { return [] }
+        return collection.statistics()
+            .filter { $0.startDate >= start && $0.startDate < next }
+            .map { DayStat(date: $0.startDate, value: $0.sumQuantity()?.doubleValue(for: .meter()) ?? 0) }
+    }
+
     /// Walking + running distance in meters between two moments (e.g. last week up to this time of the week).
     func distance(from start: Date, to end: Date) async -> Double? {
         guard isAvailable, start < end else { return nil }

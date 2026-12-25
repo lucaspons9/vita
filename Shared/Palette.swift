@@ -36,6 +36,17 @@ enum Palette {
     static let carbs = dynamic(light: rgb(0.95, 0.68, 0.25), dark: rgb(0.97, 0.72, 0.32))
     static let fat = dynamic(light: rgb(0.35, 0.56, 0.95), dark: rgb(0.45, 0.64, 1.00))
 
+    // Band
+    /// Home's top card and the day it belongs to: dark in both modes, so its text is always white.
+    static let hero = dynamic(light: rgb(0.11, 0.11, 0.14), dark: rgb(0.16, 0.16, 0.185))
+    /// Drawn on `hero`.
+    static let heart = Color(red: 1.00, green: 0.42, blue: 0.47)
+    static let night = Color(red: 0.53, green: 0.51, blue: 1.00).opacity(0.28)
+    static let sleepAwake = dynamic(light: rgb(0.73, 0.73, 0.77), dark: rgb(0.47, 0.47, 0.50))
+    static let sleepREM = dynamic(light: rgb(0.42, 0.40, 0.95), dark: rgb(0.73, 0.71, 1.00))
+    static let sleepLight = dynamic(light: rgb(0.56, 0.55, 0.96), dark: rgb(0.56, 0.54, 1.00))
+    static let sleepDeep = dynamic(light: rgb(0.25, 0.22, 0.72), dark: rgb(0.42, 0.38, 0.94))
+
     private static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor {
         UIColor(red: r, green: g, blue: b, alpha: 1)
     }
