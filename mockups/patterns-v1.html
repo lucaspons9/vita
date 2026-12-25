@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Vita patterns charts</title>
+<meta name="claude:search" content="Six sample cards for a health app's Patterns page: two ways to draw each of three patterns, about best nights, the day after a short night, and the odd day of the week. Sample data, light and dark.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f5,#0b0b0b);--sf:light-dark(#fff,#1c1c1c);--ink:light-dark(#1c1c24,#f5f5f5);--sec:light-dark(#6f6f78,#9c9ca6);--tr:light-dark(#e6e6ec,#383838);
+--food:light-dark(#ff8c42,#ff9952);--move:light-dark(#33c773,#40d180);--sleep:light-dark(#6b66f2,#8782ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+main{max-width:772px;margin:auto;padding:28px 16px 48px}
+h1{font-size:32px;line-height:1.05;letter-spacing:-.02em}main>p{color:var(--sec);margin-top:8px;max-width:60ch}
+h2{font-size:20px;margin:34px 2px 12px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+figcaption{font-size:14px;color:var(--sec);margin:0 2px 8px}figcaption b{color:var(--ink)}
+figure{display:flex;flex-direction:column}.card{background:var(--sf);border-radius:20px;padding:18px;flex:1}
+h3{font-size:20px;line-height:1.2;letter-spacing:-.01em;margin-bottom:18px;text-wrap:balance}
+.s{font-size:13px;color:var(--sec)}.s b{color:var(--ink);font-weight:600}.r{display:flex;justify-content:space-between;gap:8px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:112px;margin-bottom:8px}.bars i{flex:1;border-radius:4px;background:var(--tr)}.bars .g{flex:.8;background:none}.bars .y{background:var(--sleep)}
+.key{display:flex;gap:16px;margin-top:14px}.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+.hab{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 18px;align-items:center;font-size:15px}.hab .s{text-align:left}
+.dots{display:grid;grid-template-columns:repeat(5,10px);gap:4px}.dots i{width:10px;height:10px;border-radius:50%;background:var(--tr)}.dots .y{background:var(--sleep)}
+.road{position:relative;margin-top:14px}.road+.road{margin-top:20px}.road p{display:flex;justify-content:space-between;font-size:15px;margin-bottom:8px}.road p b{font-size:20px}
+.road div{height:12px;border-radius:6px;background:var(--move)}.road .gap{position:absolute;bottom:0;right:0;background:none;border:2px dashed var(--sec);opacity:.6}
+svg{display:block;width:100%;overflow:visible}svg text{font-size:13px;fill:var(--sec)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.grid i{height:16px;border-radius:4px;background:var(--food)}
+.wk{display:flex;gap:8px;align-items:flex-end;text-align:center}.wk div{flex:1;font-size:13px;color:var(--sec)}.wk i{display:block;border-radius:6px;background:var(--tr);margin:6px 0}.wk .o{color:var(--ink);font-weight:600}.wk .o i{background:var(--food)}
+</style></head><body><main>
+<h1>How each pattern could look</h1><p>Two ways to draw each one. The sentence says it, the picture proves it. All numbers are samples.</p>
+<h2>What your best nights have in common</h2><div class="two">
+<figure><figcaption><b>1A.</b> Every bar is a real night. Colour means you worked out.</figcaption><div class="card"><h3>Your best nights follow a workout</h3><div class="bars" id="a"></div><div class="r s"><span><b>10 best nights</b><br>8 with a workout</span><span style="text-align:right"><b>10 worst nights</b><br>3 with a workout</span></div><div class="key s"><span style="--c:var(--sleep)">Workout</span><span style="--c:var(--tr)">No workout</span></div></div></figure>
+<figure><figcaption><b>1B.</b> Several habits at once, counted out of 10.</figcaption><div class="card"><h3>What your best nights share</h3><div class="hab" id="b"></div></div></figure></div>
+<h2>What a short night costs you</h2><div class="two">
+<figure><figcaption><b>2A.</b> Two walks, with the missing part left empty.</figcaption><div class="card"><h3>A short night costs you 2 km the next day</h3><div class="road"><p>After a good night<b>6.9 km</b></p><div></div></div><div class="road"><p>After a short night<b>4.9 km</b></p><div style="width:71%"></div><div class="gap" style="width:28%"></div></div><p class="s" style="margin-top:18px">18 good nights, 12 short ones</p></div></figure>
+<figure><figcaption><b>2B.</b> Every day is a dot, so you see how it spreads.</figcaption><div class="card"><h3>The more you sleep, the more you walk</h3><svg id="c" viewBox="0 0 320 172"></svg></div></figure></div>
+<h2>Which day slips</h2><div class="two">
+<figure><figcaption><b>3A.</b> Your usual week, with the odd day in colour.</figcaption><div class="card"><h3>On Saturdays you eat 600 kcal more</h3><div class="wk" id="d"></div></div></figure>
+<figure><figcaption><b>3B.</b> The last 8 weeks. Stronger colour means more food.</figcaption><div class="card"><h3>Saturday is your odd day</h3><div class="grid" id="e"></div><div class="r s" style="margin-top:10px"><span>8 weeks ago to now, top to bottom</span></div></div></figure></div>
+</main><script>{
+const $=i=>document.getElementById(i);let r=9;const rnd=()=>(r=r*16807%2147483647)/2147483647-.5;
+const best=[8.6,8.4,8.2,8.1,8,7.9,7.8,7.7,7.6,7.5],worst=[6,5.9,5.7,5.5,5.4,5.2,5.1,4.9,4.6,4.3],bw=[1,1,1,0,1,1,1,1,0,1],ww=[0,1,0,0,1,0,0,0,1,0];
+const bar=(v,w)=>`<i class="${w?'y':''}" style="height:${v/8.6*100}%"></i>`;
+$('a').innerHTML=best.map((v,i)=>bar(v,bw[i])).join('')+'<i class="g"></i>'+worst.map((v,i)=>bar(v,ww[i])).join('');
+const dots=n=>`<div class="dots">${Array.from({length:10},(_,i)=>`<i class="${i<n?'y':''}"></i>`).join('')}</div>`;
+$('b').innerHTML='<span></span><span class="s"><b>10 best</b></span><span class="s"><b>10 worst</b></span>'+[['Worked out',8,3],['Walked 5 km or more',7,4],['Ate under 2,300 kcal',6,6]].map(([n,x,y])=>`<span>${n}</span>${dots(x)}${dots(y)}`).join('');
+const X=h=>(h-4.5)/4.2*290+26,Y=k=>140-(k-2)/7.5*136;let g='';
+[[2,'2'],[5,'5'],[8,'8 km']].forEach(([k,l])=>g+=`<line x1="26" x2="320" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--tr)"/><text x="0" y="${Y(k)-5}">${l}</text>`);
+[[5,'5h'],[6.5,'6h 30m'],[8,'8h asleep']].forEach(([h,l])=>g+=`<text x="${X(h)}" y="164" text-anchor="middle">${l}</text>`);
+for(let i=0;i<30;i++){const h=4.8+i/29*3.7,k=3.6+(h-4.8)*1.15+rnd()*2.4;g+=`<circle cx="${X(h)}" cy="${Y(k)}" r="5" fill="var(--move)" stroke="var(--sf)" stroke-width="2"/>`}
+$('c').innerHTML=g;
+const wk=[2040,1990,2080,2010,2130,2650,2100],D='MTWTFSS';
+$('d').innerHTML=wk.map((k,i)=>`<div class="${i===5?'o':''}">${k.toLocaleString('en')}<i style="height:${k/2650*116}px"></i>${D[i]}</div>`).join('');
+$('e').innerHTML=[...D].map((d,i)=>`<span class="s">${i===5?`<b>${d}</b>`:d}</span>`).join('')+Array.from({length:56},(_,i)=>{const k=wk[i%7]+rnd()*260;return `<i style="opacity:${Math.min(1,Math.max(.14,(k-1800)/800)).toFixed(2)}"></i>`}).join('');
+}</script></body></html>
