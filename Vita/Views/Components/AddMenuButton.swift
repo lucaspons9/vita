@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What the "+" can log.
-enum LogKind: String, Identifiable, CaseIterable {
+enum LogKind: String, Identifiable, CaseIterable, Codable {
     case food, workout, sleep
     var id: String { rawValue }
 

@@ -46,6 +46,7 @@ struct VitaApp: App {
                         await state.pro.refresh()
                         await state.refreshHealth()
                         state.refreshNudges()
+                        await state.askForReminderPermission()
                     }
                 case .background:
                     AppState.scheduleBackgroundRefresh()
@@ -101,6 +102,13 @@ struct MainView: View {
             }
             .onChange(of: state.pendingWorkoutLog) { _, open in
                 if open { logSheet = nil; showAddMenu = false; tab = .home }
+            }
+            .onChange(of: state.pendingLog, initial: true) { _, kind in
+                guard let kind else { return }
+                state.pendingLog = nil
+                showAddMenu = false
+                tab = .home
+                logSheet = kind
             }
             .onChange(of: state.pendingAddActivity, initial: true) { _, open in
                 if open { logSheet = nil; showAddMenu = false; tab = .you }

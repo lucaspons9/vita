@@ -1,20 +1,32 @@
 import Foundation
 import UserNotifications
 
-/// Vita sends at most one notification a day: an optional check-in at a time the user picks.
-/// Off by default. Everything else (sleep, walking, workouts) is assumed or read from Health,
-/// and adjusted from the widgets.
+/// Vita sends two kinds of notification, both set in You → Notifications: a reminder to log data
+/// (on by default: food, every day at 22:00) and an optional daily check-in (off by default).
 struct CheckInInput {
     var enabled: Bool
     /// Minutes after midnight.
     var minutes: Int
     /// Today's summary, e.g. "5.4 km walked · Gym 30 min · slept 7h 30m".
     var todaySummary: String
+    var reminder: UploadReminder
     var now: Date = .now
 }
 
 enum NotificationManager {
     private static let idPrefix = "checkin-"
+
+    private static let uploadPrefix = "upload-"
+    /// Key in a notification's `userInfo` naming what to log when it's tapped.
+    static let logKey = "log"
+
+    static func authorizationStatus() async -> UNAuthorizationStatus {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    static func cancelAll() {
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+    }
 
     static func requestAuthorization() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
@@ -26,6 +38,7 @@ enum NotificationManager {
         let center = UNUserNotificationCenter.current()
         // Also clears reminders scheduled by older versions (meals, steps, workouts, wind-down).
         center.removeAllPendingNotificationRequests()
+        await scheduleUploadReminder(i.reminder, on: center)
         guard i.enabled else { return }
 
         let cal = Calendar.current
@@ -43,6 +56,20 @@ enum NotificationManager {
             let comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
             try? await center.add(UNNotificationRequest(identifier: "\(idPrefix)\(offset)", content: content,
                                                         trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+        }
+    }
+
+    /// Repeating triggers, so the reminder keeps coming even if the app isn't opened.
+    private static func scheduleUploadReminder(_ reminder: UploadReminder, on center: UNUserNotificationCenter) async {
+        guard reminder.enabled else { return }
+        let content = UNMutableNotificationContent()
+        content.title = reminder.title
+        content.body = reminder.body
+        content.sound = .default
+        content.userInfo = [logKey: reminder.kind.rawValue]
+        for (i, comps) in reminder.fireComponents.enumerated() {
+            try? await center.add(UNNotificationRequest(identifier: "\(uploadPrefix)\(i)", content: content,
+                                                        trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)))
         }
     }
 }

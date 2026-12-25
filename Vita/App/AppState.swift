@@ -14,6 +14,8 @@ final class AppState {
     var focusSleep: Bool { didSet { persist(); refreshNudges() } }
     var notificationsOn: Bool { didSet { persist(); refreshNudges() } }
     var healthConnected: Bool { didSet { persist() } }
+    /// The reminder to log data (You → Notifications).
+    var uploadReminder: UploadReminder { didSet { persist(); refreshNudges() } }
     var paywallShownDay: String { didSet { persist() } }
     let pro = ProStore()
     /// Meals the user actually logged.
@@ -44,6 +46,8 @@ final class AppState {
 
     /// Set when a notification asks to open the voice log.
     var pendingVoiceLog: VoiceLogRequest?
+    /// Set when the reminder to log data is tapped.
+    var pendingLog: LogKind?
     private var nudgeTask: Task<Void, Never>?
 
     /// Daily walking + running distance from Apple Health, in meters.
@@ -91,7 +95,7 @@ final class AppState {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
             Keychain.set(Self.ownKeyAccount, nil)
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp", "uploadReminder"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
@@ -110,6 +114,7 @@ final class AppState {
         activityPresets = SharedStore.activityPresets
         dishes = SharedStore.dishes
         checkInMinutes = d.object(forKey: "checkInMinutes") as? Int ?? 21 * 60
+        uploadReminder = d.data(forKey: "uploadReminder").flatMap { try? JSONDecoder().decode(UploadReminder.self, from: $0) } ?? UploadReminder()
         // Notifications are now opt-in and once a day: switch off whatever an older version had on.
         if !d.bool(forKey: "notificationsV2") {
             d.set(false, forKey: "notificationsOn")
@@ -538,6 +543,15 @@ final class AppState {
         notificationsOn = await NotificationManager.requestAuthorization()
     }
 
+    /// The reminder to log data is on by default, so iOS is asked for permission once, after onboarding
+    /// (or on the first open after updating). Not with sample data: the alert would cover screenshots.
+    func askForReminderPermission() async {
+        guard hasOnboarded, uploadReminder.enabled, !isDemo, !voiceDemo,
+              await NotificationManager.authorizationStatus() == .notDetermined,
+              await NotificationManager.requestAuthorization() else { return }
+        refreshNudges()
+    }
+
     func refreshHealth() async {
         if !isDemo, healthConnected {
             async let walks = health.dailyDistance(days: Self.historyDays)
@@ -551,7 +565,8 @@ final class AppState {
 
     func refreshNudges() {
         guard hasOnboarded else { return }
-        let input = CheckInInput(enabled: notificationsOn, minutes: checkInMinutes, todaySummary: todaySummary)
+        let input = CheckInInput(enabled: notificationsOn, minutes: checkInMinutes, todaySummary: todaySummary,
+                                 reminder: uploadReminder)
         // Chain so overlapping re-plans never interleave their remove/add calls.
         let previous = nudgeTask
         nudgeTask = Task {
@@ -812,6 +827,7 @@ final class AppState {
     func completeOnboarding() {
         hasOnboarded = true
         refreshNudges()
+        Task { await askForReminderPermission() }
     }
 
     func resetAll() {
@@ -829,6 +845,13 @@ final class AppState {
         aiConsentAsked = false
         ownOpenAIKey = nil
         aiNextUp = nil
+        uploadReminder = UploadReminder()
+        // The reminder repeats on its own, so clear it, after any re-plan still running.
+        let previous = nudgeTask
+        nudgeTask = Task {
+            await previous?.value
+            NotificationManager.cancelAll()
+        }
     }
 
     /// This week (Monday → now) and last week up to the same weekday and time.
@@ -924,6 +947,7 @@ final class AppState {
         defaults.set(try? enc.encode(workoutLogs), forKey: "workoutLogs")
         defaults.set(activitySince, forKey: "activitySince")
         defaults.set(checkInMinutes, forKey: "checkInMinutes")
+        defaults.set(try? enc.encode(uploadReminder), forKey: "uploadReminder")
     }
 
     // MARK: Demo data (launch with -demo)

@@ -76,6 +76,20 @@ final class ScreenshotTests: XCTestCase {
         shot("you-avoid")
     }
 
+    /// You → Notifications.
+    func testNotifications() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        tab("You")
+        let row = app.buttons["notifications"].firstMatch
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
+        guard row.waitForExistence(timeout: 3) else { shot("notifications-missing"); return }
+        row.tap()
+        shot("notifications")
+    }
+
     /// Every onboarding step, one launch each (`-onboardingStep`), for reviewing the whole flow at once.
     func testOnboardingAllSteps() {
         let steps = ["welcome", "sex", "birth", "height", "weight", "goal", "pace", "activity", "workoutGoal",
