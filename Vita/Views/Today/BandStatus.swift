@@ -1,19 +1,13 @@
 import SwiftUI
 
-/// "Updating…" while the band is being read, otherwise when it last was.
+/// When the band was last read. Syncing itself is silent: the numbers just change.
 struct BandStatus: View {
-    var lastSync: Date?
-    var isSyncing: Bool
+    var lastSync: Date
 
     var body: some View {
         HStack(spacing: 6) {
-            if isSyncing {
-                ProgressView().controlSize(.mini).tint(.gray)
-                Text("Updating from your band…")
-            } else if let lastSync {
-                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 11, weight: .semibold))
-                Text("Last updated \(when(lastSync))").contentTransition(.numericText())
-            }
+            Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 11, weight: .semibold))
+            Text("Updated \(when(lastSync))").contentTransition(.numericText())
         }
         .font(.system(size: 13))
         .lineLimit(1)
@@ -23,7 +17,7 @@ struct BandStatus: View {
     private func when(_ date: Date) -> String {
         let time = date.formatted(date: .omitted, time: .shortened)
         return Calendar.current.isDateInToday(date)
-            ? "at \(time)" : "\(date.formatted(.dateTime.day().month(.abbreviated))), \(time)"
+            ? time : "\(date.formatted(.dateTime.day().month(.abbreviated))), \(time)"
     }
 }
 

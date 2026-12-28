@@ -117,7 +117,7 @@ final class AppState {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
             Keychain.set(Self.ownKeyAccount, nil)
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks", "homeOrder"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
             BandHistory.erase()
@@ -629,6 +629,7 @@ final class AppState {
         // Animated, so the numbers on Home roll to their new values.
         withAnimation(.smooth(duration: 0.8)) {
             bandHistory.merge(heart: result.heart, nights: result.nights, at: .now)
+            bandHistory.merge(hrv: result.hrv, stress: result.stress, at: .now)
             showBandHistory()
             bandUpdates += 1
         }
@@ -638,7 +639,8 @@ final class AppState {
 
     /// Band nights also count as measured sleep for the score, the week's dots, Stats and the widgets.
     private func showBandHistory() {
-        band = BandData(heart: bandHistory.heart, nights: bandHistory.nights)
+        band = BandData(heart: bandHistory.heart, nights: bandHistory.nights,
+                        hrv: bandHistory.hrv ?? [], stress: bandHistory.stress ?? [])
         healthSleep = bandHistory.nights.map { DayStat(date: Calendar.current.startOfDay(for: $0.end), value: $0.asleepHours) }
     }
 
@@ -1189,6 +1191,7 @@ final class AppState {
             return Workout(date: day.addingTimeInterval(18.5 * 3600), kind: kind, minutes: minutes,
                            calories: Int(kind.met * profile.weightKg * Double(minutes) / 60), fromHealth: true)
         }
+        bandHistory.lastSync = .now
         band = BandDemo.make(sleep: Array(healthSleep.suffix(35)), workouts: workoutLogs + healthWorkouts, wakeMinutes: profile.wakeMinutes)
     }
 }

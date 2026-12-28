@@ -120,6 +120,7 @@ struct ProfileView: View {
                     Picker("Appearance", selection: $appearance) {
                         ForEach(Appearance.allCases) { Text($0.title).tag($0) }
                     }
+                    NavigationLink("Home order") { HomeOrderView() }
                 } header: {
                     Text("Display")
                 } footer: {

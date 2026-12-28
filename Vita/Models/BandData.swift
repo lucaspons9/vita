@@ -5,6 +5,12 @@ struct HeartSample: Equatable, Codable {
     var bpm: Double
 }
 
+/// A stress (0–100) or HRV (ms) value the band stored.
+struct BandReading: Equatable, Codable {
+    var date: Date
+    var value: Double
+}
+
 /// In the order the night chart shows them, top to bottom.
 enum SleepStage: Int, CaseIterable, Identifiable, Codable {
     case awake, rem, light, deep
@@ -56,6 +62,19 @@ struct BandHistory: Codable, Equatable {
     var heart: [HeartSample] = []
     var nights: [BandNight] = []
     var lastSync: Date?
+    // Optional, so a history saved before they were read still loads.
+    var hrv: [BandReading]?
+    var stress: [BandReading]?
+
+    mutating func merge(hrv newHRV: [BandReading], stress newStress: [BandReading], at now: Date) {
+        let oldest = now.addingTimeInterval(-Double(BandHistory.daysKept) * 86_400)
+        func merged(_ old: [BandReading]?, _ new: [BandReading]) -> [BandReading] {
+            Dictionary(((old ?? []) + new).map { ($0.date, $0) }, uniquingKeysWith: { $1 })
+                .values.filter { $0.date >= oldest }.sorted { $0.date < $1.date }
+        }
+        hrv = merged(hrv, newHRV)
+        stress = merged(stress, newStress)
+    }
 
     /// Adds a sync's readings. The same moment or night read twice counts once, the newer reading winning.
     mutating func merge(heart new: [HeartSample], nights newNights: [BandNight], at now: Date, calendar: Calendar = .current) {
@@ -69,7 +88,7 @@ struct BandHistory: Codable, Equatable {
 
     /// Days to ask the band for: since the last sync, or all it holds the first time.
     func daysToRead(now: Date, calendar: Calendar = .current) -> Int {
-        guard let lastSync else { return 7 }
+        guard let lastSync, hrv != nil else { return 7 }
         let since = calendar.dateComponents([.day], from: calendar.startOfDay(for: lastSync), to: calendar.startOfDay(for: now)).day ?? 6
         return min(max(since + 1, 1), 7)
     }
@@ -98,13 +117,18 @@ struct BandData {
 
     /// Oldest first.
     let heart: [HeartSample]
+    let hrv: [BandReading]
+    let stress: [BandReading]
     /// Keyed by the start of the day you woke up on.
     private let nights: [Date: BandNight]
     /// Resting heart rate per night, same keys.
     private let resting: [Date: Double]
     private let calendar: Calendar
 
-    init(heart: [HeartSample] = [], nights: [BandNight] = [], calendar: Calendar = .current) {
+    init(heart: [HeartSample] = [], nights: [BandNight] = [], hrv: [BandReading] = [], stress: [BandReading] = [],
+         calendar: Calendar = .current) {
+        self.hrv = hrv
+        self.stress = stress
         let heart = heart.sorted { $0.date < $1.date }
         let byDay = Dictionary(nights.map { (calendar.startOfDay(for: $0.end), $0) }, uniquingKeysWith: { $1 })
         self.heart = heart
@@ -142,6 +166,13 @@ struct BandData {
         let values = earlier(nights, before: day).map(\.asleepHours)
         guard values.count >= Self.nightsForUsual else { return nil }
         return values.reduce(0, +) / Double(values.count)
+    }
+
+    /// Wake-up days with a night, before `day`, within the usual window.
+    func nightDays(before day: Date) -> [Date] {
+        let end = calendar.startOfDay(for: day)
+        guard let start = calendar.date(byAdding: .day, value: -Self.usualWindow, to: end) else { return [] }
+        return nights.keys.filter { $0 >= start && $0 < end }.sorted()
     }
 
     private func earlier<Value>(_ byDay: [Date: Value], before day: Date) -> [Value] {

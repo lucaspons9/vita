@@ -40,6 +40,39 @@ enum BandDecoder {
         }
     }
 
+    /// Stress (command 0x37) or HRV (0x39) history of one day, in 30-minute slots.
+    struct SlotHistory {
+        let command: UInt8
+        private(set) var isComplete = false
+        private var frameCount: Int?
+        private var frames: [Int: [UInt8]] = [:]
+
+        init(command: UInt8) { self.command = command }
+
+        mutating func add(_ frame: [UInt8]) {
+            guard frame.count == 16, frame.dropLast().reduce(0, &+) == frame[15] else { return }
+            if frame[0] == command | 0x80 || (frame[0] == command && frame[1] == 0xFF) { isComplete = true; return }
+            guard frame[0] == command else { return }
+            if frame[1] == 0 {
+                frameCount = Int(frame[2])
+            } else {
+                // The first data frame starts with a day byte.
+                frames[Int(frame[1])] = Array(frame[(frame[1] == 1 ? 3 : 2)..<15])
+            }
+            if let frameCount, frames.count >= frameCount - 1 { isComplete = true }
+        }
+
+        func readings(midnight: Date, now: Date) -> [BandReading] {
+            frames.keys.sorted().flatMap { index in
+                let first = index == 1 ? 0 : 12 + (index - 2) * 13
+                return (frames[index] ?? []).enumerated().compactMap { offset, value in
+                    let date = midnight.addingTimeInterval(Double(first + offset) * 1800)
+                    return value > 0 && date <= now ? BandReading(date: date, value: Double(value)) : nil
+                }
+            }
+        }
+    }
+
     /// The length of a whole bulk message (`BC type length crc body`), once its header has arrived.
     static func bulkLength(_ bytes: [UInt8]) -> Int? {
         guard bytes.count >= 6, bytes[0] == 0xBC else { return nil }

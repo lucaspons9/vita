@@ -7,6 +7,8 @@ final class BandSync: NSObject {
     struct Result {
         var heart: [HeartSample] = []
         var nights: [BandNight] = []
+        var hrv: [BandReading] = []
+        var stress: [BandReading] = []
     }
 
     private static let uart = CBUUID(string: "6E40FFF0-B5A3-F393-E0A9-E50E24DCCA9E")
@@ -49,6 +51,8 @@ final class BandSync: NSObject {
             // Keep what arrived even if the last frame got lost.
             result.heart += history.samples(midnight: midnight, now: now)
             if complete { answered = true } else if daysAgo == 0 { break }
+            result.stress += await slots(0x37, daysAgo: daysAgo, midnight: midnight, now: now)
+            result.hrv += await slots(0x39, daysAgo: daysAgo, midnight: midnight, now: now)
         }
 
         var message: [UInt8] = []
@@ -64,6 +68,15 @@ final class BandSync: NSObject {
     }
 
     // MARK: Requests
+
+    private func slots(_ command: UInt8, daysAgo: Int, midnight: Date, now: Date) async -> [BandReading] {
+        var history = BandDecoder.SlotHistory(command: command)
+        _ = await request(frame(command, [UInt8(daysAgo)]), to: Self.uartWrite) { id, bytes in
+            if id == Self.uartNotify { history.add(bytes) }
+            return history.isComplete
+        }
+        return history.readings(midnight: midnight, now: now)
+    }
 
     private func connect() async -> Bool {
         await withCheckedContinuation { continuation in

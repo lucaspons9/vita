@@ -15,6 +15,7 @@ struct TodayView: View {
     /// The day the page shows.
     @State private var selected = Calendar.vita.startOfDay(for: .now)
     @State private var lastActive = Date.now
+    @AppStorage(HomeCard.key, store: AppGroup.defaults) private var homeOrder = ""
     @Environment(\.scenePhase) private var scenePhase
 
     private var cal: Calendar { .vita }
@@ -52,20 +53,26 @@ struct TodayView: View {
                     VStack(spacing: 26) {
                         // Only with band data: nothing is made up without it.
                         if let heart {
-                            HeartCard(heart: heart, workouts: workouts(in: heart),
-                                      lastSync: state.bandLastSync, isSyncing: state.isSyncingBand)
-                                .background(alignment: .top) {
-                                    DayNotch(index: Double(week.firstIndex { cal.isDate($0, inSameDayAs: selected) } ?? 0))
-                                        .fill(Palette.hero).frame(height: 14).offset(y: -13)
-                                }
-                        } else if state.isSyncingBand || state.bandLastSync != nil {
+                            TopCards {
+                                HeartCard(heart: heart, workouts: workouts(in: heart),
+                                          lastSync: state.bandLastSync)
+                            } second: {
+                                RecoveryCard(recovery: Recovery(band: state.band, day: selected, sleepGoal: state.plan.sleepHours),
+                                             isToday: cal.isDateInToday(selected),
+                                             week: NightSummary.week(band: state.band, to: selected), lastSync: state.bandLastSync)
+                            }
+                        } else if let lastSync = state.bandLastSync {
                             // No heart card for this day: the band's status still shows.
-                            BandStatus(lastSync: state.bandLastSync, isSyncing: state.isSyncingBand)
+                            BandStatus(lastSync: lastSync)
                                 .foregroundStyle(Palette.secondary)
                         }
-                        SleepSection(day: selected)
-                        FoodSection(day: selected, onVoice: { voiceType = nil; showVoiceLog = true })
-                        ActivitySection(day: selected, onWorkout: { showWorkoutLog = true })
+                        ForEach(HomeCard.order(homeOrder)) { card in
+                            switch card {
+                            case .sleep: SleepSection(day: selected)
+                            case .food: FoodSection(day: selected, onVoice: { voiceType = nil; showVoiceLog = true })
+                            case .activity: ActivitySection(day: selected, onWorkout: { showWorkoutLog = true })
+                            }
+                        }
                     }
                     .padding(.top, 18)
                 }
@@ -405,25 +412,5 @@ struct FocusSheet: View {
             Text(differs ? to : "Same").fontWeight(.semibold)
         }
         .font(.system(size: 15))
-    }
-}
-
-/// The small point on top of the heart card, under the picked day: it says whose day this is.
-private struct DayNotch: Shape {
-    var index: Double
-    var animatableData: Double {
-        get { index }
-        set { index = newValue }
-    }
-    func path(in rect: CGRect) -> Path {
-        let cell = (rect.width - 32 - 12) / 7
-        let x = 16 + index * (cell + 2) + cell / 2
-        let w: CGFloat = 22, b = rect.maxY
-        var p = Path()
-        p.move(to: CGPoint(x: x - w, y: b))
-        p.addCurve(to: CGPoint(x: x, y: rect.minY), control1: CGPoint(x: x - w / 2, y: b), control2: CGPoint(x: x - w / 3, y: rect.minY))
-        p.addCurve(to: CGPoint(x: x + w, y: b), control1: CGPoint(x: x + w / 3, y: rect.minY), control2: CGPoint(x: x + w / 2, y: b))
-        p.closeSubpath()
-        return p
     }
 }

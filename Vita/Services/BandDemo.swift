@@ -47,7 +47,15 @@ enum BandDemo {
             }
             return HeartSample(date: date, bpm: 72 + 4 * sin(t / 9) + 3 * sin(t / 23) + noise)
         }
-        return BandData(heart: heart, nights: nights)
+        var hrv: [BandReading] = [], stress: [BandReading] = []
+        var date = first
+        while date <= now {
+            let asleep = nights.contains { date >= $0.start && date <= $0.end }
+            if asleep { hrv.append(.init(date: date, value: .random(in: 40...52, using: &rng))) }
+            stress.append(.init(date: date, value: .random(in: asleep ? 10...25 : 22...48, using: &rng)))
+            date.addTimeInterval(1800)
+        }
+        return BandData(heart: heart, nights: nights, hrv: hrv, stress: stress)
     }
 
     /// A day's walking spread over its hours, busiest around commutes and lunch; nothing after `now`.

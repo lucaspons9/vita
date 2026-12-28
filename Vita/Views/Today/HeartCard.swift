@@ -6,16 +6,22 @@ struct HeartCard: View {
     var heart: HeartDay
     var workouts: [Workout]
     var lastSync: Date?
-    var isSyncing = false
+    /// The point under the finger.
+    @State private var picked: HeartSample?
 
     private let faint = Color.white.opacity(0.66)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            VStack(spacing: 0) {
+            HStack {
+                Text(picked.map { "Heart rate at \(clock($0.date))" } ?? title).font(.system(size: 14)).foregroundStyle(faint)
+                Spacer()
+                if let lastSync { BandStatus(lastSync: lastSync).foregroundStyle(faint) }
+            }
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.system(size: 14)).foregroundStyle(faint)
-                    Text(value)
+                    Text(picked.map { "\(Int($0.bpm.rounded()))" } ?? value)
                         .font(.system(size: 60, weight: .bold))
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -31,16 +37,14 @@ struct HeartCard: View {
                 .foregroundStyle(faint)
                 .padding(.bottom, 11)
             }
+            }
             .lineLimit(1)
             .accessibilityElement(children: .combine)
             chart
-            if isSyncing || lastSync != nil {
-                BandStatus(lastSync: lastSync, isSyncing: isSyncing).foregroundStyle(faint)
-            }
         }
         .padding(18)
         .foregroundStyle(.white)
-        .background(RoundedRectangle(cornerRadius: 24).fill(Palette.hero))
+        .sensoryFeedback(.selection, trigger: picked?.date)
         .animation(.smooth(duration: 0.8), value: heart.latest)
     }
 
@@ -70,12 +74,6 @@ struct HeartCard: View {
         var sample: HeartSample
     }
 
-    private struct Tick {
-        var date: Date
-        var text: String
-        var anchor: UnitPoint
-    }
-
     private var peaks: [Peak] {
         workouts.compactMap { workout in
             let end = workout.date.addingTimeInterval(Double(workout.minutes) * 60)
@@ -89,22 +87,13 @@ struct HeartCard: View {
         return ((values.min() ?? 50) - 6)...max((values.max() ?? 100) + 8, 115)
     }
 
-    /// Both ends, bedtime and wake-up; an end gives way when it would touch one of the others.
-    private var ticks: [Tick] {
-        let room: TimeInterval = 4 * 3600
-        let night = heart.night.map { (start: max($0.start, heart.start), end: $0.end) }
-        var out: [Tick] = []
-        if night.map({ $0.start.timeIntervalSince(heart.start) >= room }) ?? true {
-            out.append(Tick(date: heart.start, text: clock(heart.start), anchor: .topLeading))
-        }
-        if let night {
-            out.append(Tick(date: night.start, text: clock(night.start), anchor: .top))
-            out.append(Tick(date: night.end, text: clock(night.end), anchor: .top))
-        }
-        if night.map({ heart.end.timeIntervalSince($0.end) >= room }) ?? true {
-            out.append(Tick(date: heart.end, text: heart.isToday ? "Now" : clock(heart.end), anchor: .topTrailing))
-        }
-        return out
+    /// Every four hours from midnight, inside the window.
+    private var hours: [Date] {
+        let midnight = Calendar.current.startOfDay(for: heart.start)
+        return stride(from: 0, through: 48, by: 4)
+            .map { midnight.addingTimeInterval(Double($0) * 3600) }
+            // Room for the label at the right edge.
+            .filter { $0 >= heart.start && $0 <= heart.end.addingTimeInterval(-3600) }
     }
 
     private func clock(_ date: Date) -> String {
@@ -112,7 +101,7 @@ struct HeartCard: View {
     }
 
     private var chart: some View {
-        let range = range, ticks = ticks
+        let range = range
         return Chart {
             if let night = heart.night {
                 RectangleMark(xStart: .value("Bedtime", max(night.start, heart.start)), xEnd: .value("Wake-up", night.end),
@@ -123,14 +112,31 @@ struct HeartCard: View {
                         Text("Asleep").font(.system(size: 13)).foregroundStyle(faint).padding(.top, 5)
                     }
             }
-            ForEach(Array(heart.runs.enumerated()), id: \.offset) { index, run in
-                ForEach(run, id: \.date) { sample in
-                    LineMark(x: .value("Time", sample.date), y: .value("Heart rate", sample.bpm), series: .value("Stretch", index))
+            ForEach(Array(zip(heart.runs, heart.runs.dropFirst()).enumerated()), id: \.offset) { index, pair in
+                if let a = pair.0.last, let b = pair.1.first {
+                    ForEach([a, b], id: \.date) { sample in
+                        LineMark(x: .value("Time", sample.date), y: .value("Heart rate", sample.bpm), series: .value("Stretch", "gap\(index)"))
+                    }
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [2, 5]))
+                    .foregroundStyle(Palette.heart.opacity(0.55))
                 }
             }
-            .interpolationMethod(.monotone)
-            .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-            .foregroundStyle(Palette.heart)
+            ForEach(Array(heart.runs.enumerated()), id: \.offset) { index, run in
+                ForEach(run, id: \.date) { sample in
+                    LineMark(x: .value("Time", sample.date), y: .value("Heart rate", sample.bpm), series: .value("Stretch", "run\(index)"))
+                        .interpolationMethod(.monotone)
+                        .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                        .foregroundStyle(Palette.heart)
+                }
+            }
+            if let picked {
+                RuleMark(x: .value("Time", picked.date))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .foregroundStyle(.white.opacity(0.6))
+                PointMark(x: .value("Time", picked.date), y: .value("Heart rate", picked.bpm))
+                    .symbolSize(90)
+                    .foregroundStyle(.white)
+            }
             ForEach(peaks) { peak in
                 PointMark(x: .value("Time", peak.sample.date), y: .value("Heart rate", peak.sample.bpm))
                     .symbolSize(0)
@@ -147,18 +153,33 @@ struct HeartCard: View {
         }
         .chartXScale(domain: heart.start...heart.end, range: .plotDimension(endPadding: 5))
         .chartYScale(domain: range)
-        .chartYAxis(.hidden)
-        .chartLegend(.hidden)
-        .chartXAxis {
-            AxisMarks(values: ticks.map(\.date)) { mark in
-                if ticks.indices.contains(mark.index) {
-                    AxisValueLabel(anchor: ticks[mark.index].anchor, collisionResolution: .disabled) {
-                        Text(ticks[mark.index].text).font(.system(size: 13)).foregroundStyle(faint)
-                    }
-                }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .stride(by: 20)) { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(.white.opacity(0.18))
+                AxisValueLabel().font(.system(size: 12)).foregroundStyle(faint)
             }
         }
-        .frame(height: 134)
+        .chartLegend(.hidden)
+        .chartXAxis {
+            AxisMarks(values: hours) { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(.white.opacity(0.18))
+                AxisValueLabel(format: .dateTime.hour(), anchor: .top, collisionResolution: .disabled)
+                    .font(.system(size: 12))
+                    .foregroundStyle(faint)
+            }
+        }
+        .chartOverlay { chart in
+            GeometryReader { geo in
+                Color.clear
+                    .contentShape(Rectangle())
+                    .scrub { x in
+                        guard let x, let frame = chart.plotFrame,
+                              let date: Date = chart.value(atX: x - geo[frame].minX) else { picked = nil; return }
+                        picked = heart.runs.joined().min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+                    }
+            }
+        }
+        .frame(minHeight: 140, maxHeight: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }
