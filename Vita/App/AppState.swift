@@ -701,16 +701,24 @@ final class AppState {
         WalkDetector.suggestion(from: detectedWalks, answered: answeredWalks, logged: workouts)
     }
 
-    func saveWalk(_ walk: DetectedWalk, as kind: WorkoutKind) {
-        let kcal = Int((kind.met * profile.weightKg * Double(walk.minutes) / 60).rounded())
-        workoutLogs = Array(workoutLogs.suffix(500)) + [Workout(date: walk.interval.start, kind: kind, minutes: walk.minutes,
-                                                               calories: kcal, distanceKm: walk.meters / 1000)]
+    /// Saves a found walk, as found or with what was changed in the log sheet. Its start time is kept unless
+    /// another day was picked, and its distance only for activities that cover ground on that same day.
+    func saveWalk(_ walk: DetectedWalk, as kind: WorkoutKind, minutes: Int? = nil, on day: Date? = nil) {
+        let minutes = minutes ?? walk.minutes
+        let sameDay = day.map { Calendar.current.isDate($0, inSameDayAs: walk.interval.start) } ?? true
+        let start = sameDay ? walk.interval.start
+            : Calendar.current.isDateInToday(day ?? .now) ? Date.now.addingTimeInterval(-Double(minutes * 60))
+            : (day ?? .now).at(minutes: 18 * 60)
+        let kcal = Int((kind.met * profile.weightKg * Double(minutes) / 60).rounded())
+        workoutLogs = Array(workoutLogs.suffix(500)) + [Workout(
+            date: start, kind: kind, minutes: minutes, calories: kcal,
+            distanceKm: sameDay && ActivityPreset.hasDistance(kind) ? walk.meters / 1000 : nil)]
         answerWalk(walk)
         entriesLogged += 1
         refreshNudges()
     }
 
-    /// Don't ask about this one again (saved, or not exercise).
+    /// Don't ask about this one again (saved, or closed).
     func answerWalk(_ walk: DetectedWalk) {
         answeredWalks = Array(answeredWalks.suffix(20)) + [walk.interval]
     }

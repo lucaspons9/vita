@@ -1,7 +1,8 @@
 import Foundation
 
 /// A walk or run found in the walking distance, that the user may want to save as a workout.
-struct DetectedWalk: Equatable {
+struct DetectedWalk: Equatable, Identifiable {
+    var id: Date { interval.start }
     var interval: DateInterval
     var meters: Double
 

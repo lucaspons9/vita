@@ -185,11 +185,14 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
         shot("home-found-walk")
-        let save = app.buttons["Save"].firstMatch
-        if save.waitForExistence(timeout: 3) {
-            save.tap()
-            shot("home-found-walk-saved")
-        }
+        let modify = app.buttons["Modify"].firstMatch
+        guard modify.waitForExistence(timeout: 3) else { return }
+        modify.tap()
+        let save = app.buttons["save-workout"].firstMatch
+        guard save.waitForExistence(timeout: 3) else { shot("found-walk-sheet-missing"); return }
+        shot("found-walk-modify")
+        save.tap()
+        shot("home-found-walk-saved")
     }
 
     func testDarkWidgets() {
