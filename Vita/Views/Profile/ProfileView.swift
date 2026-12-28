@@ -109,21 +109,11 @@ struct ProfileView: View {
                 }
 
                 Section {
-                    Toggle("Daily check-in", isOn: Binding(
-                        get: { state.notificationsOn },
-                        set: { on in
-                            if on { Task { await state.enableNotifications() } } else { state.notificationsOn = false }
-                        }))
-                    if state.notificationsOn {
-                        DatePicker("Time", selection: Binding(
-                            get: { .todayAt(minutes: state.checkInMinutes) },
-                            set: { state.checkInMinutes = $0.minutesSinceMidnight }),
-                                   displayedComponents: .hourAndMinute)
+                    NavigationLink { NotificationsView() } label: {
+                        LabeledContent("Notifications", value: state.reminders.contains(where: \.enabled)
+                                       ? "\(state.reminders.filter(\.enabled).count) on" : "Off")
                     }
-                } header: {
-                    Text("Notifications")
-                } footer: {
-                    Text("At most one a day: a short summary of your day, so you can fix anything that's off.")
+                    .accessibilityIdentifier("notifications")
                 }
 
                 Section {

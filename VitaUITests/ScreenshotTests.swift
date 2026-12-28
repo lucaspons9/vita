@@ -84,6 +84,25 @@ final class ScreenshotTests: XCTestCase {
         shot("you-avoid")
     }
 
+    /// You → Notifications.
+    func testNotifications() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        tab("You")
+        let row = app.buttons["notifications"].firstMatch
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
+        guard row.waitForExistence(timeout: 3) else { shot("notifications-missing"); return }
+        row.tap()
+        shot("notifications")
+        let add = app.buttons["add-reminder"].firstMatch
+        for _ in 0..<3 where !(add.exists && add.isHittable) { app.swipeUp() }
+        guard add.waitForExistence(timeout: 3) else { shot("add-reminder-missing"); return }
+        add.tap()
+        shot("add-reminder")
+    }
+
     /// Every onboarding step, one launch each (`-onboardingStep`), for reviewing the whole flow at once.
     func testOnboardingAllSteps() {
         let steps = ["welcome", "sex", "birth", "height", "weight", "goal", "pace", "activity", "workoutGoal",
@@ -188,6 +207,23 @@ final class ScreenshotTests: XCTestCase {
         if log.waitForExistence(timeout: 3) { log.tap() }
         _ = app.buttons["Turn on"].firstMatch.waitForExistence(timeout: 5)
         shot("ai-off-food-log")
+    }
+
+    /// Home with a found walk to save (`-detectedWalk`).
+    func testFoundWalk() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-detectedWalk"]
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        shot("home-found-walk")
+        let modify = app.buttons["Modify"].firstMatch
+        guard modify.waitForExistence(timeout: 3) else { return }
+        modify.tap()
+        let save = app.buttons["save-workout"].firstMatch
+        guard save.waitForExistence(timeout: 3) else { shot("found-walk-sheet-missing"); return }
+        shot("found-walk-modify")
+        save.tap()
+        shot("home-found-walk-saved")
     }
 
     func testDarkWidgets() {

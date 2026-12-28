@@ -46,6 +46,7 @@ struct VitaApp: App {
                         await state.pro.refresh()
                         await state.refreshHealth()
                         state.refreshNudges()
+                        await state.askForReminderPermission()
                     }
                 case .background:
                     AppState.scheduleBackgroundRefresh()
@@ -76,6 +77,7 @@ struct MainView: View {
     @State private var tab = MainTab.home
     @State private var logSheet: LogKind?
     @State private var showAddMenu = false
+    @State private var showWeighIn = false
 
     /// The "+" tab never becomes the selected tab: picking it toggles the glass menu.
     private var selection: Binding<MainTab> {
@@ -101,6 +103,20 @@ struct MainView: View {
             }
             .onChange(of: state.pendingWorkoutLog) { _, open in
                 if open { logSheet = nil; showAddMenu = false; tab = .home }
+            }
+            .sheet(isPresented: $showWeighIn) { WeighInSheet().presentationDetents([.medium]) }
+            .onChange(of: state.pendingReminder, initial: true) { _, type in
+                guard let type else { return }
+                state.pendingReminder = nil
+                showAddMenu = false
+                tab = type == .weeklyRecap ? .stats : .home
+                switch type {
+                case .logFood: logSheet = .food
+                case .logSleep: logSheet = .sleep
+                case .logWorkout: logSheet = .workout
+                case .logWeight: logSheet = nil; showWeighIn = true
+                default: logSheet = nil
+                }
             }
             .onChange(of: state.pendingAddActivity, initial: true) { _, open in
                 if open { logSheet = nil; showAddMenu = false; tab = .you }

@@ -17,4 +17,14 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .list, .sound])
     }
+
+    /// Tapping a reminder opens what it's about.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        let value = response.notification.request.content.userInfo[NotificationManager.typeKey] as? String
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let value {
+            Task { @MainActor in AppState.shared.pendingReminder = ReminderType(rawValue: value) }
+        }
+        completionHandler()
+    }
 }
