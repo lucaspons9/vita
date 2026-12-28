@@ -61,6 +61,12 @@ final class AppState {
     /// Meters walked last week from Monday up to this same weekday and time (Apple Health), for the week comparison.
     var walkLastWeekByNow: Double?
     var healthWorkouts: [Workout] = []
+    /// Walks and runs of yesterday and today found in the walking distance.
+    var detectedWalks: [DetectedWalk] = []
+    /// Found walks the user already saved or turned down.
+    private var answeredWalks: [DateInterval] {
+        didSet { defaults.set(try? JSONEncoder().encode(answeredWalks), forKey: "answeredWalks") }
+    }
 
     /// Permission to send food descriptions to Vita's server and OpenAI. Nothing is sent without it.
     var aiConsent: Bool { didSet { AppGroup.defaults.set(aiConsent, forKey: "aiConsent") } }
@@ -99,7 +105,7 @@ final class AppState {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
             Keychain.set(Self.ownKeyAccount, nil)
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp", "uploadReminder", "reminders", "weighedAt"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
@@ -137,8 +143,16 @@ final class AppState {
         d.removeObject(forKey: "freeAILogsLeft")
         paywallShownDay = d.string(forKey: "paywallShownDay") ?? ""
         ownOpenAIKey = Keychain.get(Self.ownKeyAccount)
+        answeredWalks = d.data(forKey: "answeredWalks").flatMap { try? JSONDecoder().decode([DateInterval].self, from: $0) } ?? []
         aiNextUp = d.data(forKey: "aiNextUp").flatMap { try? JSONDecoder().decode(AINextUp.self, from: $0) }
         if isDemo { seedDemo() }
+        // -detectedWalk (screenshots): a walk from yesterday waiting to be saved.
+        if isDemo, args.contains("-detectedWalk"),
+           let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: .now) {
+            answeredWalks = []
+            detectedWalks = [DetectedWalk(interval: DateInterval(start: yesterday.at(minutes: 13 * 60 + 25), duration: 55 * 60),
+                                          meters: 4100)]
+        }
         if voiceDemo { pro.demoPro = true }
     }
 
@@ -578,6 +592,10 @@ final class AppState {
             async let lastWeekWalk = health.distance(from: week.lastWeekStart, to: week.sameMomentLastWeek)
             walkHistory = await walks
             walkLastWeekByNow = await lastWeekWalk
+            let cal = Calendar.current
+            if let since = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: .now)) {
+                detectedWalks = WalkDetector.walks(minutes: await health.minuteDistance(since: since), now: .now)
+            }
         }
         updateWidget()
     }
@@ -740,6 +758,34 @@ final class AppState {
     func deleteWorkout(_ workout: Workout) {
         workoutLogs.removeAll { $0.id == workout.id }
         refreshNudges()
+    }
+
+    // MARK: Found walks
+
+    var walkSuggestion: DetectedWalk? {
+        WalkDetector.suggestion(from: detectedWalks, answered: answeredWalks, logged: workouts)
+    }
+
+    /// Saves a found walk, as found or with what was changed in the log sheet. Its start time is kept unless
+    /// another day was picked, and its distance only for activities that cover ground on that same day.
+    func saveWalk(_ walk: DetectedWalk, as kind: WorkoutKind, minutes: Int? = nil, on day: Date? = nil) {
+        let minutes = minutes ?? walk.minutes
+        let sameDay = day.map { Calendar.current.isDate($0, inSameDayAs: walk.interval.start) } ?? true
+        let start = sameDay ? walk.interval.start
+            : Calendar.current.isDateInToday(day ?? .now) ? Date.now.addingTimeInterval(-Double(minutes * 60))
+            : (day ?? .now).at(minutes: 18 * 60)
+        let kcal = Int((kind.met * profile.weightKg * Double(minutes) / 60).rounded())
+        workoutLogs = Array(workoutLogs.suffix(500)) + [Workout(
+            date: start, kind: kind, minutes: minutes, calories: kcal,
+            distanceKm: sameDay && ActivityPreset.hasDistance(kind) ? walk.meters / 1000 : nil)]
+        answerWalk(walk)
+        entriesLogged += 1
+        refreshNudges()
+    }
+
+    /// Don't ask about this one again (saved, or closed).
+    func answerWalk(_ walk: DetectedWalk) {
+        answeredWalks = Array(answeredWalks.suffix(20)) + [walk.interval]
     }
 
     // MARK: Sleep check-in

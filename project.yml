@@ -57,6 +57,8 @@ targets:
       - Vita/Services/MealGroups.swift
       - Vita/Services/ReminderPlanner.swift
       - Vita/Models/Reminder.swift
+      - Vita/Services/WalkDetector.swift
+      - Shared/Workout.swift
       - Shared/Meal.swift
       - Shared/VitaScore.swift
       - Shared/Distance.swift
