@@ -1,7 +1,7 @@
 import Foundation
 
 enum ReminderType: String, Codable, CaseIterable {
-    case logFood, logSleep, logWorkout, logWeight, checkIn, weeklyRecap, walking, windDown, noWorkout
+    case logFood, logSleep, logWorkout, logWeight, checkIn, weeklyRecap, windDown, noWorkout
 
     static let logs: [ReminderType] = [.logFood, .logSleep, .logWorkout, .logWeight]
     var isLog: Bool { Self.logs.contains(self) }
@@ -14,7 +14,6 @@ enum ReminderType: String, Codable, CaseIterable {
         case .logWeight: "Log your weight"
         case .checkIn: "Daily check-in"
         case .weeklyRecap: "Weekly recap"
-        case .walking: "Behind on walking"
         case .windDown: "Wind down"
         case .noWorkout: "No workout in 3 days"
         }
@@ -40,12 +39,21 @@ struct Reminder: Codable, Identifiable, Equatable {
         case .logWeight: 8 * 60
         case .checkIn: 21 * 60
         case .logWorkout, .weeklyRecap: 19 * 60
-        case .walking, .noWorkout, .windDown: 18 * 60
+        case .noWorkout, .windDown: 18 * 60
         }
         var r = Reminder(type: type, enabled: enabled, minutes: minutes)
         if type == .weeklyRecap { r.weekdays = [1] }
         if type == .logWeight { r.weekdays = [2] }
         return r
+    }
+
+    /// The saved list. A kind that no longer exists (the old walking nudge) is dropped, the rest kept.
+    static func decodeList(_ data: Data) -> [Reminder]? {
+        struct Saved: Decodable {
+            var reminder: Reminder?
+            init(from decoder: Decoder) { reminder = try? Reminder(from: decoder) }
+        }
+        return (try? JSONDecoder().decode([Saved].self, from: data))?.compactMap(\.reminder)
     }
 
     /// A new install: only the food reminder is on.

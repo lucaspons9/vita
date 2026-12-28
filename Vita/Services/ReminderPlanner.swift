@@ -11,9 +11,6 @@ struct ReminderContext {
     var weighedAt: Date?
     /// Last workout, or when tracking started.
     var lastWorkout: Date
-    /// Nil without Apple Health: no walking nudge then.
-    var walkedMeters: Int?
-    var walkGoalMeters = 0
     /// Minutes after midnight.
     var bedMinutes = 23 * 60
     var todaySummary = ""
@@ -66,9 +63,6 @@ enum ReminderPlanner {
             ("How did today go?", today ? "\(c.todaySummary). Tap to adjust anything."
                                         : "A quick look at sleep, activity and food. Tap to adjust anything.")
         case .weeklyRecap: ("Your week", today ? c.weekSummary : "See how your sleep, walking and workouts went.")
-        case .walking:
-            ("Time for a walk?", today ? "\((Double(c.walkedMeters ?? 0) / 1000).formatted(.number.precision(.fractionLength(1)))) km of \((Double(c.walkGoalMeters) / 1000).formatted(.number.precision(.fractionLength(1)))) km so far today."
-                                       : "Check how far you've walked today.")
         case .windDown: ("Time to wind down", "Bedtime is in 30 minutes.")
         case .noWorkout: ("Time to move?", "No workout logged for a few days.")
         }
@@ -109,9 +103,6 @@ enum ReminderPlanner {
         case .logWeight:
             guard let weighed = c.weighedAt else { return true }
             return !sameWeek(day, weighed, c.calendar)
-        case .walking:
-            guard let walked = c.walkedMeters else { return false }
-            return !isToday || walked < c.walkGoalMeters / 2
         case .noWorkout:
             let cal = c.calendar
             let gap = cal.dateComponents([.day], from: cal.startOfDay(for: c.lastWorkout), to: day).day ?? 0

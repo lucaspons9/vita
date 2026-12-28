@@ -12,10 +12,10 @@ final class ReminderPlannerTests: XCTestCase {
         cal.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
     }
 
-    private func context(meals: Set<MealType> = [], walked: Int? = nil, lastWorkout: Int = 28,
+    private func context(meals: Set<MealType> = [], lastWorkout: Int = 28,
                          weighedAt: Date? = nil) -> ReminderContext {
         ReminderContext(now: date(28), calendar: cal, mealsToday: meals, weighedAt: weighedAt,
-                        lastWorkout: date(lastWorkout, 8), walkedMeters: walked, walkGoalMeters: 6000)
+                        lastWorkout: date(lastWorkout, 8))
     }
 
     private func days(_ planned: [PlannedNotification]) -> [Int] { planned.compactMap(\.components.day) }
@@ -49,10 +49,10 @@ final class ReminderPlannerTests: XCTestCase {
         XCTAssertEqual(r.meal, .breakfast)
     }
 
-    func testWalkingNeedsHealthAndSkipsTodayWhenOnTrack() {
-        XCTAssertTrue(ReminderPlanner.plan([.make(.walking)], context()).isEmpty)
-        XCTAssertEqual(days(ReminderPlanner.plan([.make(.walking)], context(walked: 1000))).first, 28)
-        XCTAssertEqual(days(ReminderPlanner.plan([.make(.walking)], context(walked: 4000))).first, 29)
+    func testRemovedKindIsDroppedAndTheRestKept() throws {
+        let saved = try JSONEncoder().encode([Reminder.make(.logFood), Reminder.make(.windDown)])
+        let old = String(decoding: saved, as: UTF8.self).replacingOccurrences(of: "windDown", with: "walking")
+        XCTAssertEqual(Reminder.decodeList(Data(old.utf8))?.map(\.type), [.logFood])
     }
 
     func testNoWorkoutStartsThreeDaysAfterTheLast() {
@@ -68,7 +68,7 @@ final class ReminderPlannerTests: XCTestCase {
 
     func testStaysUnderTheSystemLimit() {
         let all = ReminderType.allCases.map { Reminder.make($0) }
-        let planned = ReminderPlanner.plan(all, context(walked: 0, lastWorkout: 20))
+        let planned = ReminderPlanner.plan(all, context(lastWorkout: 20))
         XCTAssertEqual(planned.count, ReminderPlanner.limit)
     }
 }

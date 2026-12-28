@@ -100,7 +100,6 @@ struct NotificationsView: View {
         if r.type == .windDown { return "30 min before bedtime · \(r.daysText)" }
         var parts = [Date.todayAt(minutes: r.minutes).formatted(date: .omitted, time: .shortened), r.daysText]
         if let condition = r.conditionShort { parts.append(condition) }
-        if r.type == .walking { parts.append(state.healthConnected ? "if under half your goal" : "needs Apple Health") }
         return parts.joined(separator: " · ")
     }
 
@@ -139,7 +138,6 @@ private struct ReminderIcon: View {
         case .logWeight: ("scalemass.fill", Palette.fat)
         case .checkIn: ("checkmark", Palette.ink)
         case .weeklyRecap: ("chart.bar.fill", Palette.ink)
-        case .walking: ("figure.walk", Palette.steps)
         case .windDown: ("bed.double.fill", Palette.sleep)
         case .noWorkout: ("dumbbell.fill", Palette.steps)
         }

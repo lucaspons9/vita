@@ -141,7 +141,7 @@ final class AppState {
             d.set(false, forKey: "notificationsOn")
             d.set(true, forKey: "notificationsV2")
         }
-        reminders = d.data(forKey: "reminders").flatMap { try? JSONDecoder().decode([Reminder].self, from: $0) }
+        reminders = d.data(forKey: "reminders").flatMap(Reminder.decodeList)
             ?? Self.migratedReminders(d)
         weighedAt = d.object(forKey: "weighedAt") as? Date
         hasOnboarded = d.bool(forKey: "hasOnboarded")
@@ -673,7 +673,6 @@ final class AppState {
             sleptLogged: todaySleepLog != nil || sleepSource(for: .now) == .measured,
             workedOutToday: workoutMinutes(on: .now) > 0, weighedAt: weighedAt,
             lastWorkout: max(workouts.last?.date ?? .distantPast, activitySince),
-            walkedMeters: healthConnected ? walkMetersToday : nil, walkGoalMeters: plan.walkMeters,
             bedMinutes: profile.bedMinutes, todaySummary: todaySummary, weekSummary: weekRecap)
     }
 
