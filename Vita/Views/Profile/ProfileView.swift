@@ -110,9 +110,8 @@ struct ProfileView: View {
 
                 Section {
                     NavigationLink { NotificationsView() } label: {
-                        LabeledContent("Notifications", value: state.uploadReminder.enabled
-                                       ? Date.todayAt(minutes: state.uploadReminder.minutes).formatted(date: .omitted, time: .shortened)
-                                       : state.notificationsOn ? "On" : "Off")
+                        LabeledContent("Notifications", value: state.reminders.contains(where: \.enabled)
+                                       ? "\(state.reminders.filter(\.enabled).count) on" : "Off")
                     }
                     .accessibilityIdentifier("notifications")
                 }

@@ -9,13 +9,19 @@ final class AppState {
     static let shared = AppState()
     nonisolated static let refreshTaskID = "com.lucaspons.vita.refresh"
 
-    var profile: UserProfile { didSet { persist() } }
+    var profile: UserProfile {
+        didSet {
+            if profile.weightKg != oldValue.weightKg { weighedAt = .now }
+            persist()
+        }
+    }
     var hasOnboarded: Bool { didSet { persist() } }
     var focusSleep: Bool { didSet { persist(); refreshNudges() } }
-    var notificationsOn: Bool { didSet { persist(); refreshNudges() } }
     var healthConnected: Bool { didSet { persist() } }
-    /// The reminder to log data (You → Notifications).
-    var uploadReminder: UploadReminder { didSet { persist(); refreshNudges() } }
+    /// The notifications set up in You → Notifications.
+    var reminders: [Reminder] { didSet { persist(); refreshNudges() } }
+    /// When the weight was last entered, for the weigh-in reminder.
+    private(set) var weighedAt: Date? { didSet { AppGroup.defaults.set(weighedAt, forKey: "weighedAt") } }
     var paywallShownDay: String { didSet { persist() } }
     let pro = ProStore()
     /// Meals the user actually logged.
@@ -34,8 +40,6 @@ final class AppState {
     var activityPresets: [ActivityPreset] {
         didSet { SharedStore.activityPresets = activityPresets; updateWidget() }
     }
-    /// Time of the optional daily check-in notification, minutes after midnight.
-    var checkInMinutes: Int { didSet { persist(); refreshNudges() } }
     /// Bumped whenever the user logs a meal, workout or sleep; drives the success haptic.
     private(set) var entriesLogged = 0
     /// Start of workout tracking, so "no workout in 3 days" doesn't fire for brand-new users.
@@ -46,8 +50,8 @@ final class AppState {
 
     /// Set when a notification asks to open the voice log.
     var pendingVoiceLog: VoiceLogRequest?
-    /// Set when the reminder to log data is tapped.
-    var pendingLog: LogKind?
+    /// Set when a reminder is tapped.
+    var pendingReminder: ReminderType?
     private var nudgeTask: Task<Void, Never>?
 
     /// Daily walking + running distance from Apple Health, in meters.
@@ -95,7 +99,7 @@ final class AppState {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
             Keychain.set(Self.ownKeyAccount, nil)
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp", "uploadReminder"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp", "uploadReminder", "reminders", "weighedAt"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
         }
@@ -113,19 +117,19 @@ final class AppState {
         activitySince = d.object(forKey: "activitySince") as? Date ?? .now
         activityPresets = SharedStore.activityPresets
         dishes = SharedStore.dishes
-        checkInMinutes = d.object(forKey: "checkInMinutes") as? Int ?? 21 * 60
-        uploadReminder = d.data(forKey: "uploadReminder").flatMap { try? JSONDecoder().decode(UploadReminder.self, from: $0) } ?? UploadReminder()
-        // Notifications are now opt-in and once a day: switch off whatever an older version had on.
+        // Notifications are now opt-in: switch off whatever an older version had on.
         if !d.bool(forKey: "notificationsV2") {
             d.set(false, forKey: "notificationsOn")
             d.set(true, forKey: "notificationsV2")
         }
+        reminders = d.data(forKey: "reminders").flatMap { try? JSONDecoder().decode([Reminder].self, from: $0) }
+            ?? Self.migratedReminders(d)
+        weighedAt = d.object(forKey: "weighedAt") as? Date
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         // -aiOff (screenshots): as after answering "Don't allow".
         aiConsent = (d.bool(forKey: "aiConsent") || voiceDemo) && !args.contains("-aiOff")
         aiConsentAsked = d.bool(forKey: "aiConsentAsked") || args.contains("-aiOff")
         focusSleep = d.bool(forKey: "focusSleep")
-        notificationsOn = d.bool(forKey: "notificationsOn")
         healthConnected = d.bool(forKey: "healthConnected")
         // Leftovers of an older version: its own-key option (a different setting) and free-allowance counter.
         Keychain.set("openAIKey", nil)
@@ -136,6 +140,25 @@ final class AppState {
         aiNextUp = d.data(forKey: "aiNextUp").flatMap { try? JSONDecoder().decode(AINextUp.self, from: $0) }
         if isDemo { seedDemo() }
         if voiceDemo { pro.demoPro = true }
+    }
+
+    /// The defaults, keeping the check-in and the single log reminder of earlier builds.
+    private static func migratedReminders(_ d: UserDefaults) -> [Reminder] {
+        struct Old: Decodable { var enabled: Bool; var kind: String; var minutes: Int; var weekdays: Set<Int> }
+        var list = Reminder.defaults
+        if let i = list.firstIndex(where: { $0.type == .checkIn }) {
+            list[i].enabled = d.bool(forKey: "notificationsOn")
+            list[i].minutes = d.object(forKey: "checkInMinutes") as? Int ?? list[i].minutes
+        }
+        if let old = d.data(forKey: "uploadReminder").flatMap({ try? JSONDecoder().decode(Old.self, from: $0) }) {
+            let type: ReminderType = old.kind == "sleep" ? .logSleep : old.kind == "workout" ? .logWorkout : .logFood
+            var r = Reminder.make(type, enabled: old.enabled)
+            r.minutes = old.minutes
+            r.weekdays = old.weekdays
+            list.removeAll { $0.type == type || $0.type == .logFood }
+            list.insert(r, at: 0)
+        }
+        return list
     }
 
     // MARK: Derived
@@ -539,14 +562,10 @@ final class AppState {
         await refreshHealth()
     }
 
-    func enableNotifications() async {
-        notificationsOn = await NotificationManager.requestAuthorization()
-    }
-
-    /// The reminder to log data is on by default, so iOS is asked for permission once, after onboarding
-    /// (or on the first open after updating). Not with sample data: the alert would cover screenshots.
+    /// iOS is asked for permission once something is on: after onboarding (or on the first open after updating).
+    /// Not with sample data: the alert would cover screenshots.
     func askForReminderPermission() async {
-        guard hasOnboarded, uploadReminder.enabled, !isDemo, !voiceDemo,
+        guard hasOnboarded, reminders.contains(where: \.enabled), !isDemo, !voiceDemo,
               await NotificationManager.authorizationStatus() == .notDetermined,
               await NotificationManager.requestAuthorization() else { return }
         refreshNudges()
@@ -565,15 +584,46 @@ final class AppState {
 
     func refreshNudges() {
         guard hasOnboarded else { return }
-        let input = CheckInInput(enabled: notificationsOn, minutes: checkInMinutes, todaySummary: todaySummary,
-                                 reminder: uploadReminder)
+        let planned = ReminderPlanner.plan(reminders, reminderContext)
         // Chain so overlapping re-plans never interleave their remove/add calls.
         let previous = nudgeTask
         nudgeTask = Task {
             await previous?.value
-            await NotificationManager.reschedule(input)
+            await NotificationManager.schedule(planned)
         }
         updateWidget()
+    }
+
+    var reminderContext: ReminderContext {
+        ReminderContext(
+            now: .now, mealsToday: doneMealsToday,
+            sleptLogged: todaySleepLog != nil || sleepSource(for: .now) == .measured,
+            workedOutToday: workoutMinutes(on: .now) > 0, weighedAt: weighedAt,
+            lastWorkout: max(workouts.last?.date ?? .distantPast, activitySince),
+            walkedMeters: healthConnected ? walkMetersToday : nil, walkGoalMeters: plan.walkMeters,
+            bedMinutes: profile.bedMinutes, todaySummary: todaySummary, weekSummary: weekRecap)
+    }
+
+    /// "Sleep 7h 20m a night, walking goal met 4 days, 3 workouts."
+    private var weekRecap: String {
+        let start = Self.weekSoFar().start
+        let nights = sleepHistory.filter { $0.date >= start && $0.value > 0 }.map(\.value)
+        let walked = walkHistory.filter { $0.date >= start && Int($0.value) >= plan.walkMeters }.count
+        let count = weekWorkouts.count
+        var parts: [String] = []
+        if !nights.isEmpty { parts.append("Sleep \(Coach.formatHours(nights.reduce(0, +) / Double(nights.count))) a night") }
+        if healthConnected { parts.append("walking goal met \(walked) \(walked == 1 ? "day" : "days")") }
+        parts.append("\(count) \(count == 1 ? "workout" : "workouts")")
+        let text = parts.joined(separator: ", ") + "."
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    /// The weigh-in reminder's sheet: saving counts as weighing in, changed or not.
+    func logWeight(_ kg: Double) {
+        profile.weightKg = kg
+        weighedAt = .now
+        entriesLogged += 1
+        refreshNudges()
     }
 
     /// "5.4 km walked · Gym 30 min · slept 7h 30m · 1,450 kcal logged"
@@ -845,8 +895,9 @@ final class AppState {
         aiConsentAsked = false
         ownOpenAIKey = nil
         aiNextUp = nil
-        uploadReminder = UploadReminder()
-        // The reminder repeats on its own, so clear it, after any re-plan still running.
+        weighedAt = nil
+        reminders = Reminder.defaults
+        // Some reminders repeat on their own, so clear them, after any re-plan still running.
         let previous = nudgeTask
         nudgeTask = Task {
             await previous?.value
@@ -938,7 +989,6 @@ final class AppState {
         defaults.set(try? enc.encode(loggedMeals), forKey: "meals")
         defaults.set(hasOnboarded, forKey: "hasOnboarded")
         defaults.set(focusSleep, forKey: "focusSleep")
-        defaults.set(notificationsOn, forKey: "notificationsOn")
         defaults.set(healthConnected, forKey: "healthConnected")
         defaults.set(paywallShownDay, forKey: "paywallShownDay")
         defaults.set(skippedMeals, forKey: "skippedMeals")
@@ -946,8 +996,7 @@ final class AppState {
         defaults.set(sleepPromptedDay, forKey: "sleepPromptedDay")
         defaults.set(try? enc.encode(workoutLogs), forKey: "workoutLogs")
         defaults.set(activitySince, forKey: "activitySince")
-        defaults.set(checkInMinutes, forKey: "checkInMinutes")
-        defaults.set(try? enc.encode(uploadReminder), forKey: "uploadReminder")
+        defaults.set(try? enc.encode(reminders), forKey: "reminders")
     }
 
     // MARK: Demo data (launch with -demo)

@@ -18,12 +18,12 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         completionHandler([.banner, .list, .sound])
     }
 
-    /// Tapping the reminder to log data opens that log.
+    /// Tapping a reminder opens what it's about.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
-        let value = response.notification.request.content.userInfo[NotificationManager.logKey] as? String
+        let value = response.notification.request.content.userInfo[NotificationManager.typeKey] as? String
         if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let value {
-            Task { @MainActor in AppState.shared.pendingLog = LogKind(rawValue: value) }
+            Task { @MainActor in AppState.shared.pendingReminder = ReminderType(rawValue: value) }
         }
         completionHandler()
     }

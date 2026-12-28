@@ -88,6 +88,11 @@ final class ScreenshotTests: XCTestCase {
         guard row.waitForExistence(timeout: 3) else { shot("notifications-missing"); return }
         row.tap()
         shot("notifications")
+        let add = app.buttons["add-reminder"].firstMatch
+        for _ in 0..<3 where !(add.exists && add.isHittable) { app.swipeUp() }
+        guard add.waitForExistence(timeout: 3) else { shot("add-reminder-missing"); return }
+        add.tap()
+        shot("add-reminder")
     }
 
     /// Every onboarding step, one launch each (`-onboardingStep`), for reviewing the whole flow at once.
