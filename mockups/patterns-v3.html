@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Vita patterns analysis</title>
+<meta name="claude:search" content="Interactive phone mock-up of a health app's Patterns tab as real analysis: recovery, sleep, resting heart, HRV and stress over a week, a month or 6 months, the habits that go with each one, and a detail screen per habit. Sample data, light and dark.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#fff,#1b1b1f);--canvas:light-dark(#f2f2f5,#0b0b0b);--sf:light-dark(#fff,#1c1c1c);
+--ink:light-dark(#1c1c24,#f5f5f5);--sec:light-dark(#6f6f78,#9c9ca6);--tr:light-dark(#e9e9ee,#383838);--hero:light-dark(#1c1c24,#29292f);
+--food:light-dark(#ff8c42,#ff9952);--move:light-dark(#33c773,#40d180);--deep:light-dark(#4038b8,#6a62f0);--light:light-dark(#8f8bf5,#8f8aff);--rem:light-dark(#6b66f2,#b9b6ff);--wake:light-dark(#b9b9c4,#77777f);
+--bar:light-dark(#fffffff2,#1f1f1ff2);--on:light-dark(#e6e6ea,#3c3c3c);--heart:#ff6b78}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--page);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+header{max-width:1330px;margin:auto;padding:28px 16px 4px}
+h1{font-size:32px;line-height:1.05;letter-spacing:-.02em}header p{color:var(--sec);margin-top:8px;max-width:62ch}
+main{display:flex;gap:44px;overflow-x:auto;scroll-snap-type:x mandatory;padding:20px max(16px,calc((100vw - 1290px)/2)) 44px;scroll-padding:16px}
+figure{flex:none;width:min(390px,calc(100vw - 32px));scroll-snap-align:start}
+figcaption{height:86px;font-size:15px;color:var(--sec)}figcaption b{display:block;color:var(--ink);font-size:18px}
+.phone{height:844px;border-radius:52px;background:var(--canvas);overflow:hidden;position:relative;box-shadow:0 0 0 9px light-dark(#1c1c1e,#3a3a3e)}
+.view{height:100%;overflow-y:auto;scrollbar-width:none;padding:0 16px 116px}.view::-webkit-scrollbar{display:none}
+.stat{position:sticky;top:0;z-index:3;margin:0 -16px;height:52px;padding:17px 32px 0 46px;display:flex;justify-content:space-between;font-weight:600;font-size:16px;background:var(--canvas)}
+.stat svg{height:12px;margin-top:5px}
+.title{display:flex;align-items:center;gap:8px;padding-top:8px}.title b{font-size:32px;letter-spacing:-.02em}.title span{font-size:17px;font-weight:500;color:var(--sec);flex:1;padding-top:9px}
+.title i{width:38px;height:38px;border-radius:50%;background:var(--sf);display:grid;place-items:center}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:8px 14px 0;text-align:center}
+.week>div{height:62px;border-radius:14px;padding-top:9px;font-size:11px;font-weight:600;color:var(--sec)}.week b{display:block;font-size:17px;font-weight:600;color:var(--ink);line-height:1.35}
+.week .f{opacity:.35}.week .s{background:var(--hero);color:#ffffffa6}.week .s b{color:#fff}
+.d{display:flex;gap:3px;justify-content:center;margin-top:5px}.d i{width:5px;height:5px;border-radius:50%}
+.hero{position:relative;background:var(--hero);color:#fff;border-radius:24px;padding:18px;margin-top:15px}
+.hero::before{content:"";position:absolute;top:-8px;left:calc(14px + (100% - 28px)*4.5/7 - 11px);width:22px;height:9px;background:var(--hero);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.hero small{color:#ffffffa8;font-size:14px}.hero svg{display:block;width:100%;overflow:visible}
+.big{font-size:60px;font-weight:700;line-height:1;letter-spacing:-.04em}
+.row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.right{text-align:right}
+.rg{display:grid;grid-template-columns:104px minmax(0,1fr) 58px;gap:10px;align-items:center;font-size:15px;padding-top:15px}
+.rg b{text-align:right;font-weight:600}.rg u{position:relative;height:12px;border-radius:6px;background:#ffffff17}
+.rg u i{position:absolute;top:0;bottom:0;border-radius:6px;background:#ffffff42}.rg u em{position:absolute;top:-3px;width:6px;height:18px;margin-left:-3px;border-radius:3px;background:#fff}
+.out em{background:var(--heart)!important}
+.three{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;margin-top:16px;padding-top:14px;border-top:1px solid #ffffff1f}.three b{display:block;font-size:20px;font-weight:600}
+h2{font-size:22px;letter-spacing:-.01em;margin:26px 2px 9px;display:flex;justify-content:space-between;align-items:baseline}h2 span{font-size:15px;font-weight:400;letter-spacing:0;color:var(--sec)}
+.card{background:var(--sf);border-radius:20px;padding:16px}
+.n{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1}.n span,.q{font-size:15px;font-weight:400;letter-spacing:0;color:var(--sec)}
+.hyp{margin-top:14px;display:grid;grid-template-columns:44px minmax(0,1fr) 50px;font-size:13px}
+.hyp>span{height:30px;line-height:30px;color:var(--sec)}.hyp>span:nth-of-type(even){text-align:right;color:var(--ink);font-weight:500}
+.pl{grid-column:2;grid-row:1/5;position:relative;margin:0 8px}.pl i{position:absolute;height:20px;border-radius:4px}.pl s{position:absolute;width:1px;background:var(--tr)}
+.ax{display:flex;justify-content:space-between;font-size:13px;color:var(--sec);margin-top:6px}
+.meals{display:flex;gap:2px;margin-top:14px}.meals div{font-size:13px;color:var(--sec);white-space:nowrap}.meals i{display:block;height:34px;background:var(--food);border-radius:4px;margin-bottom:6px}.meals .left i{background:var(--tr)}.meals div:first-child i{border-radius:10px 4px 4px 10px}.meals div:last-child i{border-radius:4px 10px 10px 4px}.meals b{display:block;color:var(--ink);font-weight:600}
+.mac{display:flex;justify-content:space-between;margin:14px 0;font-size:14px;color:var(--sec)}.mac b{color:var(--ink);font-weight:600}
+.btn{display:flex;gap:8px}.btn div{flex:1;height:44px;border-radius:12px;background:var(--canvas);display:flex;gap:7px;align-items:center;justify-content:center;font-size:15px;font-weight:600}.btn .y{background:var(--move);color:#0b2916}
+.hrs{display:flex;gap:3px;height:62px;align-items:flex-end;margin-top:14px;position:relative}.hrs i{flex:1;background:var(--move);border-radius:4px 4px 0 0}.hrs .z{background:var(--tr);height:3px;border-radius:2px}
+.gym{position:absolute;top:0;font-size:13px;font-weight:600;transform:translateX(-50%)}
+.tabs{position:absolute;left:20px;right:20px;bottom:20px;display:flex;gap:8px;z-index:4}.tabs>div{height:60px;border-radius:30px;background:var(--bar);box-shadow:0 4px 22px #0002;display:grid;place-items:center}
+.tabs .t{flex:1;grid-template-columns:repeat(3,1fr);padding:4px;font-size:11px;font-weight:600;text-align:center}.t div{height:52px;border-radius:26px;display:grid;place-items:center;align-content:center;gap:2px;width:100%}.t .o{background:var(--on)}.tabs .p{width:60px}
+.k{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:480px){main{gap:20px}.phone{border-radius:34px;box-shadow:0 0 0 1px var(--tr)}}
+
+button{padding:0;font:inherit;color:inherit;border:0;background:none;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:3px solid var(--rem);outline-offset:2px}
+.view{height:auto;position:absolute;inset:52px 0 0;padding-bottom:104px;overflow-y:auto;scrollbar-width:none}.view>*{flex:none}
+.pick{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin:6px 0 10px}.pick button{padding:9px 0 8px;border-radius:14px;text-align:center;min-height:58px}.pick span{display:block;font-size:12px;color:var(--sec)}.pick b{display:block;font-size:17px;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}.pick .on{background:var(--sf)}.pick .on span{color:var(--ink);font-weight:600}
+.hc{background:var(--hero);color:#fff;border-radius:24px;padding:18px 16px 12px}.hc .top{display:flex;justify-content:space-between;align-items:flex-start}.hc .big{font-size:52px;font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}.hc .big small{font-size:18px;font-weight:500;letter-spacing:0;color:#ffffffa8;margin-left:5px}.hc .cmp{font-size:15px;color:#ffffffc4;margin-top:7px;min-height:20px;text-align:left;display:block}
+.seg{display:flex;background:#ffffff17;border-radius:12px;padding:3px}.seg button{min-width:38px;height:34px;border-radius:9px;font-size:13px;font-weight:600;text-align:center;color:#ffffffb8}.seg .on{background:#ffffff2e;color:#fff}
+.hc svg{display:block;width:100%;height:172px;margin-top:12px;touch-action:pan-y;overflow:visible}.hc text{font-size:11.5px;fill:#ffffff94}
+h3{font-size:22px;letter-spacing:-.01em;margin:24px 2px 3px}.sub{font-size:14px;color:var(--sec);margin:0 2px 10px}
+.dr{background:var(--sf);border-radius:20px;padding:4px 14px}.dr button{display:grid;width:100%;grid-template-columns:minmax(0,1fr) 92px 58px;gap:6px;align-items:center;min-height:54px;border-top:1px solid var(--tr);font-size:15px;white-space:nowrap}.dr button:first-child{border:0}.dr em{font-style:normal;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:15px}
+.bar{position:relative;height:14px}.bar::before{content:"";position:absolute;left:50%;top:-8px;bottom:-8px;border-left:1px solid var(--sec);opacity:.35}.bar i{position:absolute;top:0;bottom:0;border-radius:4px}
+.none{font-size:14px;color:var(--sec);margin:11px 2px 0}
+.bk{height:44px;font-size:16px;font-weight:600;color:var(--sec)}.dt{font-size:32px;font-weight:700;letter-spacing:-.03em;line-height:1.08;margin:2px 2px 6px}
+.sp{background:var(--hero);color:#fff;border-radius:24px;padding:16px;margin-top:14px}.sp .r{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;color:#ffffffc4}.sp .r b{font-size:24px;color:#fff;letter-spacing:-.02em}.sp svg{display:block;width:100%;height:62px;margin:2px 0 12px;overflow:visible}
+.tb{background:var(--sf);border-radius:20px;padding:4px 14px}.tb div{display:grid;grid-template-columns:minmax(0,1fr) 74px 74px;min-height:48px;align-items:center;border-top:1px solid var(--tr);font-size:16px;font-variant-numeric:tabular-nums}.tb div:first-child{border:0;font-size:13px;color:var(--sec);min-height:36px}.tb div>*{text-align:right}.tb div>:first-child{text-align:left}.tb b.w{color:var(--sec);font-weight:500}
+</style></head><body>
+<header><h1>Patterns, as real analysis</h1><p>One page, one order: pick what you care about, see how it's going, see what goes with it. Tap a number at the top, change W / M / 6M, slide over the chart, tap a habit. Sample data.</p></header>
+<main id="m"></main>
+<script>{
+const svg=(p,s=21)=>`<svg class="k" width="${s}" height="${s}" viewBox="0 0 24 24">${p}</svg>`;
+const I={h:'<path fill="currentColor" d="M3 11l9-8 9 8h-2v9h-5v-6h-4v6H5v-9z"/>',p:'<circle cx="7" cy="7" r="2.6" fill="currentColor"/><circle cx="17" cy="7" r="2.6"/><circle cx="7" cy="17" r="2.6"/><circle cx="17" cy="17" r="2.6" fill="currentColor"/>',u:'<circle cx="12" cy="7.5" r="4" fill="currentColor"/><path fill="currentColor" d="M4 20c0-8 16-8 16 0z"/>'};
+// ---- 182 sample days ending today. Each morning depends on the day before, plus noise; every figure below is computed from them.
+let sd=77;const u=()=>(sd=sd*16807%2147483647)/2147483647,g=()=>u()+u()+u()-1.5;
+const N=182,end=new Date(2026,11,28),days=[];
+const DR=[['late','Dinner after 10 PM','a late dinner'],['gym','Workout','a workout'],['walk','Walked over 8 km','walking over 8 km'],['big','Ate over 2,600 kcal','eating over 2,600 kcal'],['prot','Hit protein goal','hitting your protein goal'],['desk','Walked under 3 km','walking under 3 km']];
+for(let i=0;i<N;i++){const d=new Date(end);d.setDate(d.getDate()-(N-1-i));const w=d.getDay(),we=w===5||w===6;
+ const h={gym:[1,3,5].includes(w)&&u()<.8,late:u()<(we?.55:.14),big:u()<(we?.4:.12),prot:u()<.55};const k=u();h.walk=k>.72;h.desk=k<.2;
+ const p=i?days[i-1].h:h,t=i/N;
+ const sl=6.95-(p.late?.45:0)+(p.gym?.42:0)+(p.walk?.22:0)+g()*.75;
+ const hr=55.2-t*3+(p.late?1.7:0)+(p.big?1.1:0)-(p.walk?1:0)-(sl-7)*.7+g()*1.7;
+ const hv=54+t*8-(p.late?3.4:0)-(p.big?2.2:0)+(p.walk?3.2:0)+(sl-7)*2.5+g()*6;
+ const st=37-t*3+(p.desk?6:0)-(p.gym?4:0)-(sl-7)*3+g()*7;
+ const rc=Math.max(18,Math.min(98,68+(hv-58)*.75-(hr-53.5)*1.5+(sl-7)*6+g()*4));
+ days.push({d,h,p,sleep:sl,heart:hr,hrv:hv,stress:st,rec:rc})}
+const hm=v=>{const t=Math.round(Math.abs(v)*60);return t>=60?`${t/60|0}h ${String(t%60).padStart(2,'0')}m`:`${t}m`},R=Math.round;
+const M={rec:{n:'Recovery',c:'#40d180',k:'light-dark(#1f9d57,#40d180)',f:R,u:'of 100',s:1,e:4,q:'better recovery',ax:R,un:''},sleep:{n:'Sleep',c:'#9a94ff',k:'light-dark(#6a64f1,#9a94ff)',f:hm,u:'a night',s:1,e:.2,q:'longer sleep',ax:v=>v.toFixed(0)+'h',un:''},heart:{n:'Heart',long:'Resting heart',c:'#ff7185',k:'light-dark(#e2445c,#ff7185)',f:R,u:'bpm resting',s:-1,e:.8,q:'a lower pulse',ax:R,un:' bpm'},hrv:{n:'HRV',c:'#58c4ea',k:'light-dark(#1687b0,#58c4ea)',f:R,u:'ms',s:1,e:2,q:'higher HRV',ax:R,un:' ms'},stress:{n:'Stress',c:'#ffb45c',k:'light-dark(#c2710c,#ffb45c)',f:R,u:'of 100',s:-1,e:2,q:'less stress',ax:R,un:''}};
+const av=(a,k)=>a.reduce((s,x)=>s+x[k],0)/a.length,sd_=(a,k)=>{const m=av(a,k);return Math.sqrt(a.reduce((s,x)=>s+(x[k]-m)**2,0)/a.length)};
+const eff=(d,k)=>{const a=days.slice(1),y=a.filter(x=>x.p[d]),n=a.filter(x=>!x.p[d]);return{y,n,v:av(y,k)-av(n,k)}};
+const fd=(v,k)=>{const m=M[k];if(k==='sleep')return(v<0?'−':'+')+Math.round(Math.abs(v)*60)+' min';return(v<0?'−':'+')+Math.abs(R(v))+m.un};
+const PD={w:[7,'the week before'],m:[30,'the 30 days before'],s:[91,'the 3 before']};
+const W=330,H=172,B=20,dl=(d,o)=>d.toLocaleDateString('en',o);
+const chart=(k,per)=>{const m=M[k];let pts;
+ if(per==='s'){pts=[];for(let i=0;i<26;i++){const a=days.slice(i*7,i*7+7);pts.push({v:av(a,k),l:'Week of '+dl(a[0].d,{day:'numeric',month:'short'}),d:a[0].d})}}
+ else pts=days.slice(-PD[per][0]).map(x=>({v:x[k],l:dl(x.d,{weekday:'short',day:'numeric',month:'short'}),d:x.d}));
+ const base=days.slice(-90),mu=av(base,k),s=sd_(base,k);let lo=Math.min(mu-s,...pts.map(p=>p.v)),hi=Math.max(mu+s,...pts.map(p=>p.v));const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
+ const X=i=>6+(W-12-30)*(i/(pts.length-1)),Y=v=>(H-B)*(1-(v-lo)/(hi-lo));
+ pts.forEach((p,i)=>{p.x=X(i);p.y=Y(p.v)});const r=per==='w'?6:per==='m'?4:0;
+ const line=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join('');
+ let ax='';if(per==='w')ax=pts.map(p=>`<text x="${p.x}" y="${H}" text-anchor="middle">${dl(p.d,{weekday:'narrow'})}</text>`).join('');
+ else if(per==='m')ax=[0,7,14,21,28].map(i=>`<text x="${pts[i].x}" y="${H}" text-anchor="${i?'middle':'start'}">${dl(pts[i].d,{day:'numeric',month:'short'})}</text>`).join('');
+ else{let last=-1;ax=pts.map((p,i)=>{const q=p.d.getMonth();if(q===last||i===0){last=q;return''}last=q;return`<text x="${p.x}" y="${H}" text-anchor="middle">${dl(p.d,{month:'short'})}</text>`}).join('')}
+ const top=Y(mu+s),bot=Y(mu-s);
+ return{pts,h:`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${m.long||m.n}, ${pts.length} points"><rect x="0" y="${top}" width="${W-30}" height="${bot-top}" rx="6" fill="#ffffff14"/><text x="${W}" y="${top+9}" text-anchor="end">${m.ax(mu+s)}</text><text x="${W}" y="${bot}" text-anchor="end">${m.ax(mu-s)}</text>
+ <path d="${line}" fill="none" stroke="${m.c}" stroke-width="${per==='m'?1.2:2.5}" stroke-opacity="${per==='m'?.35:1}" stroke-linejoin="round"/>${r?pts.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${m.c}" stroke="var(--hero)" stroke-width="1.5"/>`).join(''):`<circle cx="${pts.at(-1).x}" cy="${pts.at(-1).y}" r="5" fill="${m.c}"/>`}<g class="cur"></g>${ax}</svg>`}};
+const head=(k,per)=>{const n=PD[per][0],a=days.slice(-n),b=days.slice(-2*n,-n),v=av(a,k),df=v-av(b,k),m=M[k],small=Math.abs(df)<m.e*.5;
+ const pre=per==='s'?'Last 3 months: ':'';return[m.f(v),pre+(small?`${pre?'about':'About'} the same as ${PD[per][1]}`:`${k==='sleep'?Math.round(Math.abs(df)*60)+' min':Math.max(1,Math.abs(R(df)))+m.un} ${df>0?(k==='sleep'?'more':'higher'):(k==='sleep'?'less':'lower')} than ${PD[per][1]}`)]};
+const strip=(a,k,c)=>{const all=days.map(x=>x[k]),lo=Math.min(...all),hi=Math.max(...all),X=v=>6+(W-12)*(v-lo)/(hi-lo),b={};
+ return`<svg viewBox="0 0 ${W} 62"><path d="M0 60H${W}" stroke="#ffffff2b"/>${a.map(x=>{const q=Math.round(X(x[k])/5);b[q]=(b[q]||0)+1;return`<circle cx="${q*5}" cy="${60-b[q]*5}" r="2.1" fill="${c}"/>`}).join('')}<path d="M${X(av(a,k))} 0V60" stroke="#fff" stroke-width="2.5"/></svg>`};
+const phones=[{k:'rec',per:'m',t:'1. The page',s:'Your five body numbers on top. Recovery opens first, because it sums up the others.'},{k:'heart',per:'s',t:'2. Tap another number',s:'Same page, same order, for resting heart over 6 months.'},{k:'rec',per:'m',o:'late',t:'3. Tap a habit',s:'How your body looks the morning after it, next to every other morning.'}];
+m.innerHTML=phones.map((p,i)=>`<figure><figcaption><b>${p.t}</b>${p.s}</figcaption><div class="phone"><div class="stat" style="position:relative;z-index:2"></div><div class="view" id="v${i}"></div><div class="tabs"><div class="t"><div>${svg(I.h)}Home</div><div class="o">${svg(I.p)}Patterns</div><div>${svg(I.u)}You</div></div><div class="p">${svg('<circle cx="12" cy="12" r="11" fill="currentColor"/><path style="stroke:var(--sf)" d="M12 7.5v9M7.5 12h9"/>',27)}</div></div></div></figure>`).join('');
+document.querySelectorAll('.stat').forEach(e=>e.innerHTML='5:40<svg viewBox="0 0 66 12" fill="currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" width="3" height="12" rx="1"/><rect x="40" y=".5" width="22" height="11" rx="3.5"/></svg>');
+const draw=i=>{const s=phones[i],v=document.getElementById('v'+i),m=M[s.k];
+ if(s.o){const d=DR.find(x=>x[0]===s.o),e=eff(s.o,s.k),sm=Object.keys(M);
+  v.innerHTML=`<button class="bk">‹ ${m.long||m.n}</button><p class="dt">The morning after ${d[2]}</p><p class="sub">Last 6 months: ${e.y.length} mornings after, ${e.n.length} others</p>
+  <div class="sp"><p class="r"><span>After ${d[2]}</span><b>${m.f(av(e.y,s.k))}</b></p>${strip(e.y,s.k,m.c)}<p class="r"><span>Other mornings</span><b>${m.f(av(e.n,s.k))}</b></p>${strip(e.n,s.k,m.c)}<p class="r" style="font-size:13px">Each dot is one morning. The line is the average.</p></div>
+  <h3>Everything else that morning</h3><div class="tb" style="margin-top:8px"><div><span></span><span>After</span><span>Others</span></div>${sm.filter(k=>k!==s.k).map(k=>{const q=eff(s.o,k);return`<div><span>${M[k].long||M[k].n}</span><b>${M[k].f(av(q.y,k))}</b><b class="w">${M[k].f(av(q.n,k))}</b></div>`}).join('')}</div>`;
+  v.querySelector('.bk').onclick=()=>{s.o=null;draw(i)};v.scrollTop=0;return}
+ const c=chart(s.k,s.per),[big,sub]=head(s.k,s.per);
+ const E=DR.map(d=>({d,...eff(d[0],s.k)})),good=E.filter(e=>Math.abs(e.v)>=m.e&&e.y.length>7&&e.n.length>7).sort((a,b)=>b.v*m.s-a.v*m.s),no=E.filter(e=>!good.includes(e)),mx=Math.max(...good.map(e=>Math.abs(e.v)));
+ v.innerHTML=`<div class="pick">${Object.entries(M).map(([k,x])=>`<button data-k="${k}" class="${k===s.k?'on':''}" aria-pressed="${k===s.k}"><span>${x.n}</span><b>${k==='sleep'?hm(av(days.slice(-PD[s.per][0]),k)).replace('h ',':').replace('m',''):x.f(av(days.slice(-PD[s.per][0]),k))}</b></button>`).join('')}</div>
+ <div class="hc"><div class="top"><div><div class="big">${big}<small>${m.u}</small></div></div><div class="seg">${[['w','W'],['m','M'],['s','6M']].map(([a,b])=>`<button data-p="${a}" class="${a===s.per?'on':''}" aria-label="${{w:'Week',m:'Month',s:'6 months'}[a]}">${b}</button>`).join('')}</div></div><p class="cmp">${sub}</p>${c.h}</div>
+ <h3>What goes with ${m.q}</h3><p class="sub">The morning after, over 6 months</p>
+ <div class="dr">${good.map(e=>{const w=Math.abs(e.v)/mx*50,b=e.v*m.s>0;return`<button data-o="${e.d[0]}"><span>${e.d[1]}</span><span class="bar"><i style="${b?'left:50%':'right:50%'};width:${w}%;background:${b?'light-dark(#1f9d57,#40d180)':'light-dark(#9a9aa3,#7d7d86)'}"></i></span><em>${fd(e.v,s.k)}</em></button>`}).join('')}</div>
+ ${no.length?`<p class="none">Makes no real difference: ${no.map(e=>e.d[1].charAt(0).toLowerCase()+e.d[1].slice(1)).join(', ')}.</p>`:''}`;
+ v.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{s.k=b.dataset.k;draw(i)});v.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{s.per=b.dataset.p;draw(i)});v.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{s.o=b.dataset.o;draw(i)});
+ const sv=v.querySelector('.hc svg'),cu=sv.querySelector('.cur'),bg=v.querySelector('.big'),dd=v.querySelector('.cmp');
+ sv.onpointermove=ev=>{const r=sv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*W,p=c.pts.reduce((a,b)=>Math.abs(b.x-x)<Math.abs(a.x-x)?b:a);cu.innerHTML=`<path d="M${p.x} 0V${H-B}" stroke="#ffffff80"/><circle cx="${p.x}" cy="${p.y}" r="6" fill="#fff"/>`;bg.innerHTML=`${m.f(p.v)}<small>${m.u}</small>`;dd.textContent=p.l};
+ sv.onpointerleave=()=>{cu.innerHTML='';bg.innerHTML=`${big}<small>${m.u}</small>`;dd.textContent=sub}};
+phones.forEach((_,i)=>draw(i));
+}</script></body></html>
