@@ -155,6 +155,7 @@ Tags: screens at bedtime, intense workout, alcohol, late dinner, stressful day, 
 | Cards: sleep, heart, HRV, stress, SpO2, steps | 🟡 | One card each with detail screen and history |
 | Guided breathing | ⬜ | 1-minute paced breathing with progress dots |
 | Activities | 🟡 | Vita logs workouts; add live start/stop with HR and phone GPS. DuckDik advertises 170+ sport types |
+| Suggest saving a workout nobody started | 🟡 | Walks and runs from Apple Health distance are offered on Home. Band heart rate and steps come with sync |
 | Training and fitness cards | 🟡 | §3 |
 | Energy balance | 🟡 | §3 |
 | Internal clock, environmental health | ⬜ | §3 |

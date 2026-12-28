@@ -8,6 +8,7 @@ struct TodayView: View {
     @State private var voiceType: MealType?
     @State private var showWorkoutLog = false
     @State private var showFocus = false
+    @State private var modifyingWalk: DetectedWalk?
     @State private var detailDay: SelectedDay?
     /// 0 is this week, -1 last week…
     @State private var weekOffset = 0
@@ -28,6 +29,11 @@ struct TodayView: View {
                 VStack(spacing: 0) {
                     titleRow
                         .padding(.top, 10)
+
+                    if cal.isDateInToday(selected), let walk = state.walkSuggestion {
+                        FoundWalkCard(walk: walk, onModify: { modifyingWalk = walk })
+                            .padding(.top, 10)
+                    }
 
                     HStack(spacing: 0) {
                         arrow("chevron.left", label: "Previous week") { moveWeek(-1) }
@@ -69,6 +75,7 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType, day: selected) }
             .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet(day: selected).workoutSheetStyle() }
+            .sheet(item: $modifyingWalk) { WorkoutLogSheet(found: $0).workoutSheetStyle() }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.fraction(0.75), .large]) }
             .sheet(item: $detailDay) { DayDetailView(day: $0.date) }
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
@@ -289,6 +296,59 @@ private struct WeekStrip: View {
         let date = day.formatted(.dateTime.weekday(.wide).day())
         guard !isFuture, let m else { return date }
         return "\(date). Food \(m.food.spoken), sleep \(m.sleep.spoken), walking \(m.move.spoken)"
+    }
+}
+
+/// "Was this a workout?": a long walk or run Health saw that isn't logged. Save it as it is, change it first,
+/// or close it.
+private struct FoundWalkCard: View {
+    @Environment(AppState.self) private var state
+    var walk: DetectedWalk
+    var onModify: () -> Void
+
+    var body: some View {
+        let kind = walk.looksLike
+        let day = Calendar.current.isDateInToday(walk.interval.start) ? "Today" : "Yesterday"
+        let time = Date.FormatStyle(date: .omitted, time: .shortened)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: kind.symbol)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Palette.steps)
+                    .frame(width: 40, height: 40)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Palette.steps.opacity(0.14)))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Was this a workout?")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text("\(kind.title) · \(day) \(walk.interval.start.formatted(time))–\(walk.interval.end.formatted(time))\n\(walk.minutes) min · \(formatMeters(walk.meters))")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.secondary)
+                }
+                Spacer(minLength: 0)
+                Button { state.answerWalk(walk) } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Palette.secondary)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Palette.canvas))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("Dismiss")
+                // The tap area reaches into the card's padding.
+                .padding(.top, -10)
+                .padding(.trailing, -10)
+            }
+            HStack(spacing: 8) {
+                CardButton(text: "Save", symbol: "checkmark", color: Palette.steps, filled: true) {
+                    state.saveWalk(walk, as: kind)
+                }
+                CardButton(text: "Modify", symbol: "pencil", color: Palette.steps, action: onModify)
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Palette.surface))
     }
 }
 

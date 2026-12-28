@@ -190,6 +190,23 @@ final class ScreenshotTests: XCTestCase {
         shot("ai-off-food-log")
     }
 
+    /// Home with a found walk to save (`-detectedWalk`).
+    func testFoundWalk() {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-detectedWalk"]
+        app.launch()
+        _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
+        shot("home-found-walk")
+        let modify = app.buttons["Modify"].firstMatch
+        guard modify.waitForExistence(timeout: 3) else { return }
+        modify.tap()
+        let save = app.buttons["save-workout"].firstMatch
+        guard save.waitForExistence(timeout: 3) else { shot("found-walk-sheet-missing"); return }
+        shot("found-walk-modify")
+        save.tap()
+        shot("home-found-walk-saved")
+    }
+
     func testDarkWidgets() {
         app = XCUIApplication()
         app.launchArguments = ["-demo", "-widgetGallery", "-appearance", "dark"]

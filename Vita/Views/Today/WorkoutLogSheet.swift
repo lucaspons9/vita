@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Two taps: what you did, how long.
+/// Two taps: what you did, how long. With `found`, it opens filled in with a walk the app spotted.
 struct WorkoutLogSheet: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
@@ -10,9 +10,24 @@ struct WorkoutLogSheet: View {
     /// Counts taps (not the prefilled pick) so opening the sheet stays silent.
     @State private var picks = 0
 
-    init(day: Date = .now) { _day = State(initialValue: day) }
+    private let found: DetectedWalk?
 
-    private let durations = [15, 30, 45, 60, 90]
+    init(day: Date = .now) {
+        found = nil
+        _day = State(initialValue: day)
+    }
+
+    init(found: DetectedWalk) {
+        self.found = found
+        _day = State(initialValue: Calendar.current.startOfDay(for: found.interval.start))
+        _kind = State(initialValue: found.looksLike)
+        _minutes = State(initialValue: found.minutes)
+    }
+
+    /// The usual lengths, plus the found walk's own.
+    private var durations: [Int] {
+        Set([15, 30, 45, 60, 90] + (found.map { [$0.minutes] } ?? [])).sorted()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -47,6 +62,8 @@ struct WorkoutLogSheet: View {
                     Button { if minutes != d { minutes = d; picks += 1 } } label: {
                         Text("\(d) min")
                             .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)
                             .foregroundStyle(minutes == d ? Palette.onInk : Palette.ink)
@@ -60,17 +77,22 @@ struct WorkoutLogSheet: View {
 
             Button("Save") {
                 guard let kind else { return }
-                state.addWorkout(kind, minutes: minutes, on: day)
+                if let found {
+                    state.saveWalk(found, as: kind, minutes: minutes, on: day)
+                } else {
+                    state.addWorkout(kind, minutes: minutes, on: day)
+                }
                 dismiss()
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(kind == nil)
             .opacity(kind == nil ? 0.4 : 1)
+            .accessibilityIdentifier("save-workout")
         }
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 22)
         .padding(.bottom, 12)
         .sensoryFeedback(.selection, trigger: picks)
-        .onAppear { kind = state.workoutLogs.last?.kind }
+        .onAppear { if found == nil { kind = state.workoutLogs.last?.kind } }
     }
 }
