@@ -5,6 +5,8 @@ import SwiftUI
 struct HeartCard: View {
     var heart: HeartDay
     var workouts: [Workout]
+    var lastSync: Date?
+    var isSyncing = false
 
     private let faint = Color.white.opacity(0.66)
 
@@ -20,8 +22,10 @@ struct HeartCard: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
-                    if heart.isToday, let resting = heart.resting { Text("Resting \(resting)") }
-                    if heart.resting != nil { Text(usual) }
+                    if heart.isToday, let resting = heart.resting {
+                        Text("Resting \(resting)").contentTransition(.numericText())
+                    }
+                    if heart.resting != nil { Text(usual).contentTransition(.numericText()) }
                 }
                 .font(.system(size: 14))
                 .foregroundStyle(faint)
@@ -30,10 +34,14 @@ struct HeartCard: View {
             .lineLimit(1)
             .accessibilityElement(children: .combine)
             chart
+            if isSyncing || lastSync != nil {
+                BandStatus(lastSync: lastSync, isSyncing: isSyncing).foregroundStyle(faint)
+            }
         }
         .padding(18)
         .foregroundStyle(.white)
         .background(RoundedRectangle(cornerRadius: 24).fill(Palette.hero))
+        .animation(.smooth(duration: 0.8), value: heart.latest)
     }
 
     private var title: String {

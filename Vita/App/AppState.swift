@@ -1,6 +1,7 @@
 import BackgroundTasks
 import Foundation
 import Observation
+import SwiftUI
 import WidgetKit
 
 @MainActor
@@ -55,8 +56,15 @@ final class AppState {
     var healthWorkouts: [Workout] = []
     /// Meters walked in each hour, per day looked at on Home (keyed by start of day).
     private(set) var hourlyWalk: [Date: [DayStat]] = [:]
-    /// Heart rate and nights from the band. Empty until band sync is built, except in the demo.
+    /// Heart rate and nights from the band (sample ones in the demo).
     private(set) var band = BandData()
+    private var bandHistory = BandHistory()
+    private(set) var isSyncingBand = false
+    /// When the band was last read successfully.
+    var bandLastSync: Date? { bandHistory.lastSync }
+    /// Goes up after each successful sync, for the "Updated" message.
+    private(set) var bandUpdates = 0
+    private var bandTried = Date.distantPast
 
     /// Permission to send food descriptions to Vita's server and OpenAI. Nothing is sent without it.
     var aiConsent: Bool { didSet { AppGroup.defaults.set(aiConsent, forKey: "aiConsent") } }
@@ -98,6 +106,7 @@ final class AppState {
             for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
+            BandHistory.erase()
         }
         isDemo = args.contains("-demo")
         let voiceDemo = args.contains("-voiceDemo")
@@ -133,7 +142,12 @@ final class AppState {
         paywallShownDay = d.string(forKey: "paywallShownDay") ?? ""
         ownOpenAIKey = Keychain.get(Self.ownKeyAccount)
         aiNextUp = d.data(forKey: "aiNextUp").flatMap { try? JSONDecoder().decode(AINextUp.self, from: $0) }
-        if isDemo { seedDemo() }
+        if isDemo {
+            seedDemo()
+        } else {
+            bandHistory = BandHistory.load()
+            showBandHistory()
+        }
         if voiceDemo { pro.demoPro = true }
     }
 
@@ -551,6 +565,30 @@ final class AppState {
             walkLastWeekByNow = await lastWeekWalk
         }
         updateWidget()
+    }
+
+    /// Reads the band when Vita comes to the front. Quietly does nothing when it's out of reach, or when Bluetooth
+    /// was never allowed.
+    func syncBand() async {
+        guard !isDemo, BandSync.isAllowed, !isSyncingBand, Date.now.timeIntervalSince(bandTried) > 60 else { return }
+        isSyncingBand = true
+        defer { isSyncingBand = false }
+        bandTried = .now
+        guard let result = await BandSync().read(days: bandHistory.daysToRead(now: .now)) else { return }
+        // Animated, so the numbers on Home roll to their new values.
+        withAnimation(.smooth(duration: 0.8)) {
+            bandHistory.merge(heart: result.heart, nights: result.nights, at: .now)
+            showBandHistory()
+            bandUpdates += 1
+        }
+        bandHistory.save()
+        updateWidget()
+    }
+
+    /// Band nights also count as measured sleep for the score, the week's dots, Stats and the widgets.
+    private func showBandHistory() {
+        band = BandData(heart: bandHistory.heart, nights: bandHistory.nights)
+        healthSleep = bandHistory.nights.map { DayStat(date: Calendar.current.startOfDay(for: $0.end), value: $0.asleepHours) }
     }
 
     /// Walking hour by hour for Home's Activity section.

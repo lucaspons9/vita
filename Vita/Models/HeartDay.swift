@@ -22,8 +22,9 @@ struct HeartDay {
         guard let latest = samples.last else { return nil }
         self.latest = latest
         runs = Self.runs(Self.averaged(samples, from: start))
-        let night = band.night(endingOn: day)
-        self.night = night.flatMap { $0.end <= end && $0.end > start ? $0 : nil }
+        // Copies: a closure can't reach `self` before every property is set.
+        let window = (start: start, end: end)
+        night = band.night(endingOn: day).flatMap { $0.end <= window.end && $0.end > window.start ? $0 : nil }
         resting = band.restingHeartRate(on: day).map { Int($0.rounded()) }
         usualResting = band.usualResting(before: day)
         nightsUntilUsual = band.nightsUntilUsual(before: day)

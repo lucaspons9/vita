@@ -46,11 +46,16 @@ struct TodayView: View {
                     VStack(spacing: 26) {
                         // Only with band data: nothing is made up without it.
                         if let heart {
-                            HeartCard(heart: heart, workouts: workouts(in: heart))
+                            HeartCard(heart: heart, workouts: workouts(in: heart),
+                                      lastSync: state.bandLastSync, isSyncing: state.isSyncingBand)
                                 .background(alignment: .top) {
                                     DayNotch(index: Double(week.firstIndex { cal.isDate($0, inSameDayAs: selected) } ?? 0))
                                         .fill(Palette.hero).frame(height: 14).offset(y: -13)
                                 }
+                        } else if state.isSyncingBand || state.bandLastSync != nil {
+                            // No heart card for this day: the band's status still shows.
+                            BandStatus(lastSync: state.bandLastSync, isSyncing: state.isSyncingBand)
+                                .foregroundStyle(Palette.secondary)
                         }
                         SleepSection(day: selected)
                         FoodSection(day: selected, onVoice: { voiceType = nil; showVoiceLog = true })
@@ -66,6 +71,7 @@ struct TodayView: View {
             .scrollBounceBehavior(.basedOnSize)
             .background(Palette.canvas)
             .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield(color: Palette.canvas) }
+            .overlay(alignment: .top) { UpdatedToast(trigger: state.bandUpdates) }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType, day: selected) }
             .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet(day: selected).workoutSheetStyle() }
@@ -82,6 +88,8 @@ struct TodayView: View {
                 lastActive = .now
                 state.reloadShared()
                 await state.refreshHealth()
+                // Its own task: leaving Home must not cut a sync halfway.
+                Task { await state.syncBand() }
             }
         }
     }

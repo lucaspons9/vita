@@ -1,12 +1,12 @@
 import Foundation
 
-struct HeartSample: Equatable {
+struct HeartSample: Equatable, Codable {
     var date: Date
     var bpm: Double
 }
 
 /// In the order the night chart shows them, top to bottom.
-enum SleepStage: Int, CaseIterable, Identifiable {
+enum SleepStage: Int, CaseIterable, Identifiable, Codable {
     case awake, rem, light, deep
 
     var id: Int { rawValue }
@@ -22,8 +22,8 @@ enum SleepStage: Int, CaseIterable, Identifiable {
 }
 
 /// One night as the band recorded it: back-to-back stretches, oldest first.
-struct BandNight: Equatable {
-    struct Stretch: Equatable {
+struct BandNight: Equatable, Codable {
+    struct Stretch: Equatable, Codable {
         var stage: SleepStage
         var start: Date
         var end: Date
@@ -51,7 +51,46 @@ struct BandNight: Equatable {
     }
 }
 
-/// What the band measured. Empty until band sync exists (BAND_SPEC.md, phase 1); `-demo` fills it with sample data.
+/// Everything read from the band so far, kept on the phone because the band only holds about a week.
+struct BandHistory: Codable, Equatable {
+    var heart: [HeartSample] = []
+    var nights: [BandNight] = []
+    var lastSync: Date?
+
+    /// Adds a sync's readings. The same moment or night read twice counts once, the newer reading winning.
+    mutating func merge(heart new: [HeartSample], nights newNights: [BandNight], at now: Date, calendar: Calendar = .current) {
+        let oldest = calendar.date(byAdding: .day, value: -BandHistory.daysKept, to: now) ?? .distantPast
+        let byDate = Dictionary((heart + new).map { ($0.date, $0) }, uniquingKeysWith: { $1 })
+        heart = byDate.values.filter { $0.date >= oldest }.sorted { $0.date < $1.date }
+        let byDay = Dictionary((nights + newNights).map { (calendar.startOfDay(for: $0.end), $0) }, uniquingKeysWith: { $1 })
+        nights = byDay.values.filter { $0.end >= oldest }.sorted { $0.start < $1.start }
+        lastSync = now
+    }
+
+    /// Days to ask the band for: since the last sync, or all it holds the first time.
+    func daysToRead(now: Date, calendar: Calendar = .current) -> Int {
+        guard let lastSync else { return 7 }
+        let since = calendar.dateComponents([.day], from: calendar.startOfDay(for: lastSync), to: calendar.startOfDay(for: now)).day ?? 6
+        return min(max(since + 1, 1), 7)
+    }
+
+    static let daysKept = 45
+
+    private static var file: URL { URL.applicationSupportDirectory.appending(path: "band.json") }
+
+    static func load() -> BandHistory {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(BandHistory.self, from: $0) } ?? BandHistory()
+    }
+
+    func save() {
+        try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(self).write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    static func erase() { try? FileManager.default.removeItem(at: file) }
+}
+
+/// What the band measured, ready to draw. Filled by band sync; `-demo` fills it with sample data.
 struct BandData {
     /// Nights needed before "usually" is shown.
     static let nightsForUsual = 14
