@@ -58,6 +58,9 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Decision:** each card has a "more info" arrow at the top right that opens its detail.
 - **Activity:** shows distance by default, with a very easy switch to steps on the card. Calories burned appear in the detail. (Steps and calories burned still need a data source wired in.)
 
+- **Food:** calories and protein only, each a progress bar against the goal, with one headline ("950 kcal left"). Add food with a small + button on the card, not a full-width "Dictate" button.
+  - Detail: today's meals (editable), carbs and fat, last 7 days, what you eat most.
+
 ### 10. Cards can be reordered (decided, to build)
 - Press and hold a card on Home, then drag it up or down. The section titles update to match.
 - The order is personal and saved. Related code: `Vita/Views/Profile/HomeOrderView.swift`, `HomeSection.swift`.
