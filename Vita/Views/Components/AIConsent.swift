@@ -1,15 +1,16 @@
 import SwiftUI
 
 extension View {
-    /// Asks before food descriptions (voice recordings or text) are sent to a third-party AI. `then` runs after either answer;
-    /// without permission the estimate comes from the built-in food list. Shown once on its own (`state.shouldAskAI`);
-    /// after that only when the user taps Turn on (AIOffNote).
+    /// Asks before anything is sent to a third-party AI: food descriptions (voice recordings or text) and, for the
+    /// coach, a summary of your health data. `then` runs after either answer; without permission food estimates come
+    /// from the built-in food list. Shown once on its own (`state.shouldAskAI`); after that only when the user taps
+    /// Turn on (AIOffNote), or opens the coach without having allowed health data (`state.aiHealthConsent`).
     func aiConsentAlert(isPresented: Binding<Bool>, state: AppState, then: @escaping () -> Void) -> some View {
-        alert("Use AI estimates?", isPresented: isPresented) {
-            Button("Allow") { state.aiConsentAsked = true; state.aiConsent = true; then() }
+        alert("Use AI features?", isPresented: isPresented) {
+            Button("Allow") { state.aiConsentAsked = true; state.aiConsent = true; state.aiHealthConsent = true; then() }
             Button("Don't allow", role: .cancel) { state.aiConsentAsked = true; then() }
         } message: {
-            Text("Vita will send what you say or type about your food (the voice recording or the text) to OpenAI, a third-party AI service, to estimate calories and macros (through Vita's server, or directly if you use your own OpenAI key). Recordings aren't kept. Your name and Apple Health data are not sent. You can change this in You.")
+            Text("Vita sends to OpenAI, a third-party AI service: what you say or type about your food, to estimate calories and macros; and, when you ask the coach, your question with a summary of your health data (age, sex, height, weight, goals, sleep, heart readings, stress, steps, workouts and meals, from the band, Apple Health and what you log). It goes through Vita's server, or directly if you use your own OpenAI key. Recordings aren't kept. Your name is never sent. You can change this in You.")
         }
     }
 }

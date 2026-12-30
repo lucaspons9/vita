@@ -17,7 +17,7 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Vita connects to your band to read your heart rate, HRV, stress, sleep, steps and battery.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Vita records what you say you ate, only while the mic button is on, to log your meals.</string>
+	<string>Vita records what you say, only while the mic button is on, to log your meals or answer your question.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

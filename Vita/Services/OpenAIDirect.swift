@@ -91,6 +91,47 @@ enum OpenAIDirect {
         }
     }
 
+    /// A question to the coach, with your data summary and the conversation so far. Same instructions as the server's.
+    static func chat(context: String, turns: [CoachService.Turn], audio: Data?, key: String) async -> CoachService.Answer {
+        do {
+            var turns = turns
+            var heard: String?
+            if let audio {
+                let said = try await transcribe(audio, key: key, hint: chatHint)
+                guard !said.isEmpty else { return .noSpeech }
+                heard = said
+                turns.append(.init(role: "user", content: String(said.prefix(CoachService.maxChars))))
+            }
+            var req = URLRequest(url: baseURL.appending(path: "chat/completions"))
+            req.httpMethod = "POST"
+            req.timeoutInterval = 40
+            req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let system = ["role": "system", "content": chatPrompt + "\n\nTheir data:\n" + context]
+            let body: [String: Any] = [
+                "model": model,
+                "temperature": 0.4,
+                "max_tokens": 400,
+                "messages": [system] + turns.map { ["role": $0.role, "content": $0.content] },
+            ]
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+            struct Completion: Decodable {
+                struct Choice: Decodable { struct Message: Decodable { var content: String? }; var message: Message }
+                var choices: [Choice]
+            }
+            let completion = try JSONDecoder().decode(Completion.self, from: try await send(req))
+            let reply = (completion.choices.first?.message.content ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return reply.isEmpty ? .unreachable : .ok(reply: reply, heard: heard)
+        } catch Failure.invalidKey {
+            return .keyProblem(.invalid)
+        } catch Failure.noCredit {
+            return .keyProblem(.noCredit)
+        } catch {
+            return .unreachable
+        }
+    }
+
     // MARK: OpenAI calls
 
     private enum Failure: Error {
@@ -159,7 +200,11 @@ enum OpenAIDirect {
         }
     }
 
-    private static func transcribe(_ audio: Data, key: String) async throws -> String {
+    private static let mealsHint = "Someone lists what they ate, in Spanish or English: dishes, quantities, desayuno, comida, cena, "
+        + "merienda, breakfast, lunch, dinner, ayer, yesterday."
+    private static let chatHint = "Someone asks a health coach about their sleep, activity, food or heart rate, in Spanish or English."
+
+    private static func transcribe(_ audio: Data, key: String, hint: String? = nil) async throws -> String {
         let boundary = "vita-\(UUID().uuidString)"
         var req = URLRequest(url: baseURL.appending(path: "audio/transcriptions"))
         req.httpMethod = "POST"
@@ -172,8 +217,7 @@ enum OpenAIDirect {
         }
         field("model", transcribeModel)
         field("response_format", "json")
-        field("prompt", "Someone lists what they ate, in Spanish or English: dishes, quantities, desayuno, comida, cena, "
-              + "merienda, breakfast, lunch, dinner, ayer, yesterday.")
+        field("prompt", hint ?? mealsHint)
         body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"meal.m4a\"\r\nContent-Type: audio/mp4\r\n\r\n".data(using: .utf8)!)
         body.append(audio)
         body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
@@ -217,6 +261,16 @@ enum OpenAIDirect {
         If there is no food at all, return an empty meals list.
         """
     }
+
+    private static let chatPrompt = """
+    You are the coach in Vita, a health app. You get a summary of the user's own data and their questions.
+    - Answer from that data. When it isn't enough to say, say so. Never invent numbers.
+    - Be short and plain: at most about 100 words, no headings or markdown. Add one concrete next step when useful.
+    - You are not a doctor: no diagnosis or treatment. For symptoms or worrying readings, tell them to see a doctor.
+    - Calories burned and the scores are estimates. Recovery already includes sleep, so don't present their link as a finding.
+    - Never suggest foods they don't eat, or extreme diets, fasting or training through pain.
+    - Reply in the language of the question.
+    """
 
     private static let nextUpPrompt = """
     You suggest what to eat next in a calorie and macro tracker. You get JSON: meal (breakfast, lunch, dinner or

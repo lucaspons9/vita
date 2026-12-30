@@ -34,6 +34,8 @@ Dictating meals and AI estimates need AI features (You → AI features), unlocke
 
 Subscription details: The app sends the signed StoreKit 2 transaction to Vita's hosted AI (`supabase/functions/analyze-meal`, URL in `VITA_API_URL` in `project.yml`); the function verifies it with Apple's root certificate and only then calls OpenAI (daily fair-use cap `PRO_DAILY_LOGS`, default 60). Voice logs send the recording as base64 m4a (`audio`, up to ~2 min) plus the phone's local date (`today`); the function transcribes it (`OPENAI_TRANSCRIBE_MODEL`, default `gpt-4o-mini-transcribe`), then extracts meals with a strict JSON schema (`OPENAI_MODEL`, default `gpt-4o-mini`), each with an optional `date` within the last 14 days, and answers `422 no_food` when there's no food in it. Audio is never stored. Without a verified, active subscription or an own key it answers `402 pro_required` and the app falls back to the built-in food list. Vita's own OpenAI key lives only in the function's secrets.
 
+The coach (`"purpose": "chat"`: `chat.context`, `chat.messages`, optional `chat.audio`) is for subscribers, `CHAT_DAILY` questions a day (default 30), counted apart from meal logs.
+
 Server: `supabase start && supabase functions serve analyze-meal --env-file supabase/functions/.env` locally; deploy with `supabase db push` and `supabase functions deploy analyze-meal`, secrets `OPENAI_API_KEY` (required), `APP_APPLE_ID` (required for App Store / TestFlight-production receipts), `ALLOW_XCODE_PURCHASES=true` only on a dev project (Xcode StoreKit transactions are unsigned, so this lets anyone claim Pro).
 
 ### Launch arguments
