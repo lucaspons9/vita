@@ -167,3 +167,15 @@ Calories burned are an estimate, even from the band.
 - **Coach screen:** opens from the hero. To be designed.
 - **Onboarding goals:** make the last page ("Your plan is ready", `PlanReadyStep`) editable, with worked-out values filled in, a slider for each, and **steps per day** instead of km. You can change them or just continue.
 - **Stats chat:** a text field above the bottom menu, as in the Claude or ChatGPT iPhone apps. Type or talk to an assistant with the context of all your data, with a very smooth transition. It sends health data to the AI, so it needs consent (`AIConsent.swift`) and an updated privacy text.
+
+## 7. Choices for the first build
+The go-ahead to build everything came on 2026-12-30: where something is **Proposed** or **Open**, take one approach and iterate later. This replaces "ask before building" at the top, and "Nothing here is implemented yet".
+
+- Hero: three circles (Recovery, Activity, Food) and a short message. Tapping it opens the Coach, which is the same chat as on Stats.
+- Recovery: "/ 100" with Low (<55), Fair (55–64), Good (65–79), Great (80+) and one line on what moved it. Tapping the Recovery circle shows the breakdown. The swipeable Recovery card goes.
+- Light mode: Home has a white background and light grey cards, the top card included. One constant each, easy to change.
+- Body card: verdict, today's chart, resting heart rate, HRV and stress.
+- Data: one source per day. Food headline "950 kcal left".
+- Patterns: sleep against next-day steps, calories and Recovery. Before there is enough data: "Still learning".
+- Long term: resting heart rate and sleep score.
+- Widgets are left as they are.
