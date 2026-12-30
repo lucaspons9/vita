@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// What the "+" can log.
+/// What a log sheet can record. The "+" menus offer only `addable`.
 enum LogKind: String, Identifiable, CaseIterable {
     case food, workout, sleep
     var id: String { rawValue }
+
+    /// Sleep is left out: it comes from the band, or is logged from the sleep screens and reminder.
+    static let addable: [LogKind] = [.food, .workout]
 
     var title: String {
         switch self {
@@ -22,14 +25,14 @@ enum LogKind: String, Identifiable, CaseIterable {
     }
 }
 
-/// The floating "+" inside a day: log food, a workout or sleep for `day`.
+/// The floating "+" inside a day: log food or a workout for `day`.
 struct AddMenuButton: View {
     var day: Date = .now
     @State private var sheet: LogKind?
 
     var body: some View {
         Menu {
-            ForEach(LogKind.allCases.reversed()) { kind in
+            ForEach(LogKind.addable.reversed()) { kind in
                 Button { sheet = kind } label: { Label(kind.title, systemImage: kind.symbol) }
             }
         } label: {
@@ -41,7 +44,7 @@ struct AddMenuButton: View {
                 .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
         }
         .menuOrder(.fixed)
-        .accessibilityLabel("Add food, workout or sleep")
+        .accessibilityLabel("Add food or workout")
         .padding(.trailing, 20)
         .padding(.bottom, 16)
         .sensoryFeedback(trigger: sheet) { _, new in new == nil ? nil : .impact(weight: .light) }
@@ -63,7 +66,7 @@ struct LogSheet: View {
     }
 }
 
-/// Tab bar "+": three Liquid Glass buttons that bloom above the "+" slot, over a dimmed screen.
+/// Tab bar "+": two Liquid Glass buttons that bloom above the "+" slot, over a dimmed screen.
 struct AddGlassMenu: View {
     @Binding var isOpen: Bool
     var onPick: (LogKind) -> Void
@@ -89,7 +92,7 @@ struct AddGlassMenu: View {
 
     private var options: some View {
         VStack(alignment: .trailing, spacing: 8) {
-            ForEach(LogKind.allCases) { kind in
+            ForEach(LogKind.addable) { kind in
                 Button { pick(kind) } label: { Text(kind.title) }
                     .buttonStyle(AddOptionStyle())
                     .accessibilityLabel("Log \(kind.title.lowercased())")

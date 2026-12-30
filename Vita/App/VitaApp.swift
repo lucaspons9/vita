@@ -164,7 +164,7 @@ struct MainView: View {
                 Palette.background
                     .tabItem { Label { Text("Add") } icon: { Image(uiImage: .addTabIcon) } }
                     .tag(MainTab.add)
-                    .accessibilityLabel("Add food, workout or sleep")
+                    .accessibilityLabel("Add food or workout")
             }
         }
     }
