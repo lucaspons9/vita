@@ -79,6 +79,11 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Chat on Stats** (whatever Stats ends up looking like): a text field just above the bottom menu, as in the Claude or ChatGPT iPhone apps. Tap it to type or talk to an assistant that has the context of all your data. The move into the chat, by text or voice, should be very smooth.
   - Check when building: it sends health data to the AI, so it needs consent (see `AIConsent.swift`) and an update to the privacy text.
 
+## Band data
+- Read today: heart rate, HRV, stress, sleep stages (`BandSync`).
+- Not read yet: steps, calories and distance (every 15 min, `0x43`), SpO2 (hourly), live readings, battery. Steps and calories are needed for the Activity card (see 9).
+- Frequencies and commands: `BAND_SPEC.md` section 1.
+
 ## Stats
 - **Purpose:** Home is today's results; Stats is what to improve.
 - **Chat bar:** always visible while scrolling Stats, with a short placeholder like "Ask about your stats". No separate card promoting the chat.
