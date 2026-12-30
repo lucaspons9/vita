@@ -61,6 +61,9 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Food:** calories and protein only, each a progress bar against the goal, with one headline ("950 kcal left"). Add food with a small + button on the card, not a full-width "Dictate" button.
   - Detail: today's meals (editable), carbs and fat, last 7 days, what you eat most.
 
+- **Adding:** Food and Activity each have a small, easy + on the card, as well as the bottom menu. This replaces the "problem" above. Body and Sleep have no +, since they are measured.
+  - **To confirm:** without the band, sleep still needs a way to correct the hours (in the detail).
+
 ### 10. Cards can be reordered (decided, to build)
 - Press and hold a card on Home, then drag it up or down. The section titles update to match.
 - The order is personal and saved. Related code: `Vita/Views/Profile/HomeOrderView.swift`, `HomeSection.swift`.
