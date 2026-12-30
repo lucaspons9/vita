@@ -4,6 +4,8 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 
 ## Home
 
+**Principle:** Home is about today. History belongs in Stats. A little comparison with the past is fine when it helps read today.
+
 ### 1. Heart card follows the appearance
 - **Decision:** in light mode the top (heart) card has a white background. Today it is dark in both modes.
 - **Code:** `Vita/Views/Today/HeartCard.swift` hardcodes white text, grid lines and scrub marks; `Palette.hero` in `Shared/Palette.swift` is dark in light and dark. Both need light values.
@@ -14,7 +16,13 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Decision:** the chart runs from midnight to midnight of the day shown, not the past 24 hours. At 12:00 the line reaches the middle and the right half is empty.
 - **Decision:** a clear heart-rate scale on the left, and hours that are easy to read along the bottom.
 - **Today:** scale on the right, hour labels every 4 h, rolling 24 h window (`HeartDay.start` / `end`, `HeartCard.chart`).
+- **Confirmed:** fixed axis, the chart fills in through the day.
 - **Proposed, not decided:** label 00, 06, 12, 18, 24; the night starts at the left edge (the part before midnight is not drawn).
+
+### 3. Heart card values need to mean something (open)
+- **Problem:** a line, the number, "Resting" and the usual range don't tell you whether today is good or what to do.
+- **Options:** (a) a one-line verdict; (b) a faint "usual day" line behind today's; (c) a small chart below, inside the card.
+- **Note:** the Recovery card (swipe from the heart card) already charts resting heart rate over 7 nights.
 
 ## Stats
 Parked. To discuss after Home.
