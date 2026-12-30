@@ -14,13 +14,14 @@
 </head>
 <body>
 <h1>Privacy Policy</h1>
-<p class="muted">Vita · Last updated December 14, 2026</p>
+<p class="muted">Vita · Last updated December 30, 2026</p>
 
-<p>Vita is built to keep your data on your iPhone. There are no accounts, no ads and no tracking. This page explains the few things that do leave your device, and why.</p>
+<p>Vita is built to keep your data on your iPhone. There are no accounts, no ads and no tracking. This page explains the few things that do leave your device, and why. The AI features, which you have to allow first, send data to OpenAI; asking the coach a question sends a summary of your health data.</p>
 
 <h2>Data that stays on your iPhone</h2>
 <ul>
-  <li><strong>Apple Health data</strong> (walking distance only). Vita reads it to show your progress and suggestions, and writes nothing to Apple Health. Health data is never sent to our servers or to anyone else, and is never used for advertising.</li>
+  <li><strong>Apple Health data</strong> (steps and walking distance). Vita reads it to show your progress and suggestions, and writes nothing to Apple Health. It leaves your iPhone only as part of a question to the coach (below), and is never used for advertising.</li>
+  <li><strong>Band data</strong> (heart rate, HRV, stress, sleep, steps, calories and battery), if you connect a band. It is read over Bluetooth and stored on your iPhone. It leaves your iPhone only as part of a question to the coach (below).</li>
   <li><strong>Your profile and plan</strong> (age, height, weight, goal, schedule), your meals, dishes, workouts and sleep adjustments. These are stored only on your device, shared with Vita's widgets on the same device.</li>
   </ul>
 
@@ -28,20 +29,28 @@
 <p>When you log food by voice (with AI features, and AI estimates allowed), Vita records what you say only while the microphone button is on, up to two minutes. The recording is sent to Vita's server, which passes it to OpenAI to turn it into text and estimate your meals, then discards it (with your own OpenAI key, it goes straight to OpenAI instead). The recording is deleted from your iPhone right after it is sent. Neither Vita's server nor the app keeps the audio.</p>
 <p>When you set up your dishes ("What do you usually eat?", in onboarding or in My dishes, free and optional), Vita records the dishes you say only while the microphone is on. The recording is sent to Vita's server, which passes it to OpenAI to turn it into text and into a list of dishes with estimated calories and nutrients, then discards it. Only the dishes you keep are saved, on your iPhone, in My dishes. You can skip this and add dishes by hand.</p>
 
-<h2>Data that leaves your iPhone</h2>
+<h2>The coach</h2>
+<p>You can ask Vita's coach about your data, by typing or by voice. It is optional, needs AI features, and Vita asks for your permission before sending anything. Each question sends to OpenAI:</p>
+<ul>
+  <li>your question (as text, or the voice recording, which is turned into text and then discarded) and the last few messages of the conversation;</li>
+  <li>a summary of your data: age, sex, height, weight, goal and activity level; your daily goals and the foods you don't eat; and daily or weekly figures for sleep and sleep score, Recovery, resting heart rate, HRV, stress, steps or walking distance, calories burned, workouts, calories and protein eaten, and the names of dishes you ate. These come from the band, Apple Health and what you log.</li>
+</ul>
+<p>Your name is not part of it, and neither are raw sensor signals. With the subscription it goes through Vita's server (hosted by Supabase), which passes it to OpenAI without storing it; with your own OpenAI key it goes straight from your iPhone to OpenAI. OpenAI handles it under its <a href="https://openai.com/policies/api-data-usage-policies">API data usage policies</a>, which do not use API data to train its models by default. The conversation is not saved: it is gone when the app closes.</p>
+
+<h2>Data that leaves your iPhone for food estimates</h2>
 <p>AI estimates are optional. Vita asks for your permission before sending anything, and they are used when you log a meal with AI features (the subscription or your own OpenAI key) or estimate a saved dish (free). Then:</p>
 <ul>
-  <li><strong>Your voice recording or the text describing your food</strong> (for example "two eggs and toast"), and today's date so "yesterday" can be placed on the right day, is sent to Vita's server, hosted by Supabase, which passes it to OpenAI to estimate calories and nutrients (with your own OpenAI key, it goes straight to OpenAI instead). Vita does not attach your name or Apple Health data to it. OpenAI handles it under its <a href="https://openai.com/policies/api-data-usage-policies">API data usage policies</a>, which do not use API data to train its models by default.</li>
-  <li><strong>A random device identifier</strong> created by Vita, used only to apply daily limits on AI estimates. It is not your Apple ID.</li>
+  <li><strong>Your voice recording or the text describing your food</strong> (for example "two eggs and toast"), and today's date so "yesterday" can be placed on the right day, is sent to Vita's server, hosted by Supabase, which passes it to OpenAI to estimate calories and nutrients (with your own OpenAI key, it goes straight to OpenAI instead). Vita does not attach your name or health data to it. OpenAI handles it under its <a href="https://openai.com/policies/api-data-usage-policies">API data usage policies</a>, which do not use API data to train its models by default.</li>
+  <li><strong>A random device identifier</strong> created by Vita, used only to apply daily limits on AI estimates and coach questions. It is not your Apple ID.</li>
   <li><strong>Your AI features subscription transaction</strong>, if you subscribe, so the server can confirm your subscription is active. Payments are handled by Apple; we never see your payment details.</li>
-  <li><strong>Your OpenAI API key</strong>, if you chose to use your own instead of subscribing. It is kept only in your iPhone's Keychain, and your iPhone then sends your food descriptions and recordings directly to OpenAI with it: neither the key nor those requests go through Vita's server. OpenAI handles them under your own OpenAI account and bills it. Remove it at any time in You → AI features.</li>
+  <li><strong>Your OpenAI API key</strong>, if you chose to use your own instead of subscribing. It is kept only in your iPhone's Keychain, and your iPhone then sends your food descriptions, recordings and coach questions directly to OpenAI with it: neither the key nor those requests go through Vita's server. OpenAI handles them under your own OpenAI account and bills it. Remove it at any time in You → AI features.</li>
 </ul>
-<p>Vita's server keeps only the device identifier and how many AI estimates and dish set-ups it has used. It does not keep your recordings or the text of your food.</p>
-<p>If you don't allow AI estimates, Vita still works: it uses a built-in food list.</p>
+<p>Vita's server keeps only the device identifier and how many AI estimates, coach questions and dish set-ups it has used. It does not keep your recordings, the text of your food, your questions or your data.</p>
+<p>If you don't allow AI features, Vita still works: it uses a built-in food list, and there is no coach.</p>
 
 <h2>Your choices</h2>
 <ul>
-  <li>Turn AI estimates on or off in Vita → You.</li>
+  <li>Turn AI features on or off in Vita → You. Turning them off also withdraws the coach's permission to send health data.</li>
   <li>Manage Health access in the Settings app → Health → Data Access &amp; Devices → Vita.</li>
   <li>"Start over" in Vita → You erases your data on this iPhone. Deleting the app removes it completely.</li>
   <li>Manage or cancel the AI features subscription in Settings → your name → Subscriptions.</li>

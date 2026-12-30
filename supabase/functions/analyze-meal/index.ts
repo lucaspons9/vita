@@ -6,6 +6,8 @@
 // onboardings per device, ONBOARDING_RECORDINGS recordings each, and at most MAX_DISHES dishes back.
 // Onboarding "Try it" ("purpose": "try", a recording → meals, like a Pro voice log) is free, on those same caps.
 // "Foods you don't eat" ("purpose": "avoid", a recording → short food names) is free, on the daily dish counter.
+// The coach ("purpose": "chat", a question about your own data, typed or recorded) is for subscribers, CHAT_DAILY
+// questions a day. The data summary and the conversation are passed to OpenAI and not stored or logged.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Environment, SignedDataVerifier } from "npm:@apple/app-store-server-library@1.6.0";
 import { Buffer } from "node:buffer";
@@ -13,6 +15,7 @@ import { APPLE_ROOT_CA_G3 } from "./apple_root.ts";
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const PRO_DAILY_LOGS = Number(env("PRO_DAILY_LOGS", "60"));
+const CHAT_DAILY = Number(env("CHAT_DAILY", "30"));
 const FREE_DISH_DAILY = Number(env("FREE_DISH_DAILY", "30"));
 const DISH_MAX_CHARS = 60;
 const ONBOARDING_RUNS = Number(env("ONBOARDING_RUNS", "5"));
@@ -323,6 +326,7 @@ Deno.serve(async (req) => {
   if (body.purpose === "try") return onboardingTry(device, body.session_id ?? "", body.audio, body.today);
   if (body.purpose === "avoid") return avoidFoods(device, body.audio, pro);
   if (body.purpose === "nextup") return nextUp(device, pro, (body as Record<string, unknown>).nextup);
+  if (body.purpose === "chat") return chat(device, pro, (body as Record<string, unknown>).chat);
 
   const dish = body.purpose === "dish";
   // AI meal logging is a Vita Pro feature: no verified subscription, no OpenAI call. Dish estimates are free.
@@ -614,6 +618,75 @@ async function nextUp(device: string, pro: boolean, raw: unknown): Promise<Respo
   } catch (e) {
     console.error(e);
     await db.rpc("refund_log", { p_device: device, p_pro: true });
+    return json({ error: "ai_unavailable" }, 502);
+  }
+}
+
+// MARK: The coach ("purpose": "chat"): questions about your own data. Keep the prompt and limits in step with the app.
+
+const CHAT_MAX_TURNS = 10;
+const CHAT_MAX_CHARS = 1000;
+const CHAT_MAX_CONTEXT = 8000;
+const CHAT_PROMPT = [
+  "You are the coach in Vita, a health app. You get a summary of the user's own data and their questions.",
+  "- Answer from that data. When it isn't enough to say, say so. Never invent numbers.",
+  "- Be short and plain: at most about 100 words, no headings or markdown. Add one concrete next step when useful.",
+  "- You are not a doctor: no diagnosis or treatment. For symptoms or worrying readings, tell them to see a doctor.",
+  "- Calories burned and the scores are estimates. Recovery already includes sleep, so don't present their link as a finding.",
+  "- Never suggest foods they don't eat, or extreme diets, fasting or training through pain.",
+  "- Reply in the language of the question.",
+].join("\n");
+const CHAT_HINT = "Someone asks a health coach about their sleep, activity, food or heart rate, in Spanish or English.";
+
+type Turn = { role: "user" | "assistant"; content: string };
+
+/** A question to the coach, typed or recorded. Subscribers only, with its own daily cap. */
+async function chat(device: string, pro: boolean, raw: unknown): Promise<Response> {
+  if (!pro) return json({ error: "pro_required", pro: false, free_remaining: 0 }, 402);
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object") return json({ error: "bad_request" }, 400);
+  const audio = typeof r.audio === "string" ? r.audio : "";
+  if (audio.length > AUDIO_MAX_B64) return json({ error: "audio_too_long" }, 413);
+  const context = str(r.context, CHAT_MAX_CONTEXT);
+  const messages: Turn[] = (Array.isArray(r.messages) ? r.messages.slice(-CHAT_MAX_TURNS) : [])
+    .map((m: any): Turn => ({ role: m?.role === "assistant" ? "assistant" : "user", content: str(m?.content, CHAT_MAX_CHARS) }))
+    .filter((m) => m.content);
+  // A recording is the new question; otherwise the last message is.
+  if (!audio && messages.at(-1)?.role !== "user") return json({ error: "bad_request" }, 400);
+
+  const { data: remaining, error } = await db.rpc("consume_chat", { p_device: device, p_daily: CHAT_DAILY });
+  if (error) return json({ error: "server" }, 500);
+  if (remaining < 0) return json({ error: "daily_limit", pro }, 402);
+  const refund = () => db.rpc("refund_chat", { p_device: device });
+
+  try {
+    let transcript: string | null = null;
+    if (audio) {
+      transcript = await transcribe(audio, CHAT_HINT);
+      if (!transcript) {
+        await refund();
+        return json({ error: "no_speech" }, 422);
+      }
+      messages.push({ role: "user", content: transcript.slice(0, CHAT_MAX_CHARS) });
+    }
+    const res = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0.4,
+        max_tokens: 400,
+        messages: [{ role: "system", content: `${CHAT_PROMPT}\n\nTheir data:\n${context}` }, ...messages],
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) throw new Error(`openai ${res.status}`);
+    const reply = String((await res.json()).choices?.[0]?.message?.content ?? "").trim();
+    if (!reply) throw new Error("empty reply");
+    return json({ reply, transcript, pro });
+  } catch (e) {
+    console.error(e);
+    await refund();
     return json({ error: "ai_unavailable" }, 502);
   }
 }

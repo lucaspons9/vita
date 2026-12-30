@@ -91,7 +91,10 @@ final class AppState {
     }
 
     /// Permission to send food descriptions to Vita's server and OpenAI. Nothing is sent without it.
-    var aiConsent: Bool { didSet { AppGroup.defaults.set(aiConsent, forKey: "aiConsent") } }
+    var aiConsent: Bool { didSet { AppGroup.defaults.set(aiConsent, forKey: "aiConsent"); if !aiConsent { aiHealthConsent = false } } }
+    /// Permission to also send a summary of your health data, for the coach. Separate, so that an earlier "Allow"
+    /// that only spoke about food doesn't cover it.
+    var aiHealthConsent: Bool { didSet { AppGroup.defaults.set(aiHealthConsent, forKey: "aiHealthConsent") } }
     /// The permission question was answered (either way). It's asked once: after a "Don't allow" the app shows a small
     /// "AI estimates are off · Turn on" line instead, and only asks again when the user taps Turn on.
     var aiConsentAsked: Bool { didSet { AppGroup.defaults.set(aiConsentAsked, forKey: "aiConsentAsked") } }
@@ -127,7 +130,7 @@ final class AppState {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
             Keychain.set(Self.ownKeyAccount, nil)
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks", "homeOrder", "bandPaired"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiHealthConsent", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks", "homeOrder", "bandPaired"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
             BandHistory.erase()
@@ -158,6 +161,7 @@ final class AppState {
         // -aiOff (screenshots): as after answering "Don't allow".
         aiConsent = (d.bool(forKey: "aiConsent") || voiceDemo) && !args.contains("-aiOff")
         aiConsentAsked = d.bool(forKey: "aiConsentAsked") || args.contains("-aiOff")
+        aiHealthConsent = (d.bool(forKey: "aiHealthConsent") || voiceDemo) && !args.contains("-aiOff")
         focusSleep = d.bool(forKey: "focusSleep")
         healthConnected = d.bool(forKey: "healthConnected")
         // Leftovers of an older version: its own-key option (a different setting) and free-allowance counter.
