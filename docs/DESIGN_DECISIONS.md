@@ -32,13 +32,15 @@ From the design session of 2026-12-30. **Nothing here is implemented yet.**
 - Three verticals: **Recovery, Activity, Food**. Recovery combines sleep and body signals.
 - It works as a coach: it sums up the day and gives suggestions, showing what went well as well as what is missing.
 
+**Without the band (decided)**
+- The hero shows only Activity and Food (no Recovery), and the Body card is hidden.
+
 **Proposed**
 - Layout: three circles with a short message below (alternatives drawn: message first with bars, or one combined ring).
 - Advice follows the time of day ("Have protein at lunch", not "you're behind" at 9 am).
 
 **Open**
 - Final look.
-- What it shows without the band.
 - Recovery wording: "75 / 100", a word and colour (Low under 55, Fair 55–64, Good 65–79, Great 80+) and one line on what moved it. The cut-offs are not validated.
 - Where the Recovery breakdown lives. Proposed: tap the Recovery value, which replaces today's swipeable Recovery card.
 
@@ -55,7 +57,7 @@ For reference, Recovery today is HRV 40%, resting heart rate 25%, sleep 35% (`Vi
 - A verdict ("All normal"), the chart, and three numbers: resting heart rate, HRV, stress, each against your usual.
 - Hour labels 00, 06, 12, 18, 24. The night is shaded from the left edge; the part before midnight is not drawn.
 - A faint "usual day" line behind today's.
-- Hidden without the band.
+- (Without the band this card is hidden: decided, see 2.2.)
 
 **Code:** `HeartCard.swift` hardcodes white text, grid and scrub marks and uses a rolling 24 h window (`HeartDay.start` / `end`). `Palette.hero` needs light values. Also check the selected day and its connector to the card, sleep shading and band status.
 
