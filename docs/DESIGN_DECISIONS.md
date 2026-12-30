@@ -79,6 +79,16 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Chat on Stats** (whatever Stats ends up looking like): a text field just above the bottom menu, as in the Claude or ChatGPT iPhone apps. Tap it to type or talk to an assistant that has the context of all your data. The move into the chat, by text or voice, should be very smooth.
   - Check when building: it sends health data to the AI, so it needs consent (see `AIConsent.swift`) and an update to the privacy text.
 
+### 11. Band button and status dot (decided)
+- A band icon at the top of Home (no new tab) opens the device page: connect, sync, settings. It must look good.
+- A small coloured dot below the icon, with no loading or error messages on Home:
+  - **Yellow:** looking for the band, connecting or syncing. This is the default, including on app open.
+  - **Green:** data loaded recently.
+  - **Red:** only when it really cannot connect, after trying. Never while still searching.
+- The starting colour comes from the real connection state, not hardcoded.
+- Proposed, not decided: "recently" means the last 15 minutes; red after about 30 seconds of retries; with no band paired, show "Connect your band"; give the dot a VoiceOver label.
+- Code today: `BandStatus.swift`, `BandSync.swift` (10 s connect timeout).
+
 ## Band data
 - Read today: heart rate, HRV, stress, sleep stages (`BandSync`).
 - Not read yet: steps, calories and distance (every 15 min, `0x43`), SpO2 (hourly), live readings, battery. Steps and calories are needed for the Activity card (see 9).
