@@ -373,7 +373,7 @@ struct HealthStep: View {
 
     var body: some View {
         OnboardingScaffold(title: "Connect to Apple Health",
-                           subtitle: "Only your walking distance, so you never have to log it. Apple will ask you two things:",
+                           subtitle: "Only your steps and walking distance, so you never have to log them. Apple will ask you two things:",
                            progress: progress, buttonTitle: "Connect Apple Health",
                            back: back,
                            next: { Task { await state.connectHealth(); next() } },
@@ -388,19 +388,12 @@ struct HealthStep: View {
 struct HealthGuide: View {
     var body: some View {
         VStack(spacing: 12) {
-            step(1, "Turn on walking", "Then tap Continue") {
-                HStack {
-                    Text("Walking + Running Distance")
-                        .font(.system(size: 15))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Spacer(minLength: 8)
-                    Capsule().fill(Palette.steps)
-                        .frame(width: 46, height: 28)
-                        .overlay(alignment: .trailing) {
-                            Circle().fill(.white).padding(3)
-                        }
+            step(1, "Turn on both", "Then tap Continue") {
+                VStack(spacing: 10) {
+                    toggleRow("Steps")
+                    toggleRow("Walking + Running Distance")
                 }
+                .padding(.vertical, 11)
             }
             step(2, "Pick how far back", "Then tap Allow") {
                 HStack {
@@ -418,6 +411,21 @@ struct HealthGuide: View {
         .foregroundStyle(Palette.ink)
     }
 
+    private func toggleRow(_ title: String) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 15))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
+            Capsule().fill(Palette.steps)
+                .frame(width: 46, height: 28)
+                .overlay(alignment: .trailing) {
+                    Circle().fill(.white).padding(3)
+                }
+        }
+    }
+
     private func step(_ number: Int, _ title: String, _ then: String,
                       @ViewBuilder row: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -431,7 +439,7 @@ struct HealthGuide: View {
             }
             row()
                 .padding(.horizontal, 14)
-                .frame(height: 50)
+                .frame(minHeight: 50)
                 .background(RoundedRectangle(cornerRadius: 14).fill(Palette.surface))
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(Palette.stroke, lineWidth: 1))
                 .accessibilityElement(children: .combine)
@@ -449,7 +457,7 @@ struct BuildingPlanStep: View {
     var done: () -> Void
     @State private var progress = 0.0
 
-    private let checks = ["Calories & macros", "Daily walking", "Sleep window", "Meal reminders"]
+    private let checks = ["Calories & macros", "Daily steps", "Sleep window", "Meal reminders"]
 
     var body: some View {
         VStack(spacing: 32) {
@@ -484,62 +492,49 @@ struct BuildingPlanStep: View {
     }
 }
 
+/// The plan, with the worked-out values filled in. Move a slider to change one, or just continue.
 struct PlanReadyStep: View {
-    @Environment(AppState.self) private var state
     var start: () -> Void
 
     var body: some View {
-        let plan = state.plan
-        let bed = Coach.bedtime(for: state.profile, plan: plan)
-        VStack(alignment: .leading, spacing: 0) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 36))
-                .foregroundStyle(Palette.ink)
-                .padding(.top, 40)
-            Text("Your plan is ready")
-                .font(.system(size: 34, weight: .bold))
-                .padding(.top, 16)
-            Text("Here's what a good day looks like for you.")
-                .font(.system(size: 17)).foregroundStyle(Palette.secondary)
-                .padding(.top, 8)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 36))
+                        .foregroundStyle(Palette.ink)
+                        .padding(.top, 24)
+                    Text("Your plan is ready")
+                        .font(.system(size: 34, weight: .bold))
+                        .padding(.top, 16)
+                    Text("Here's what a good day looks like for you. Change anything, or just continue.")
+                        .font(.system(size: 17)).foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 8)
 
-            VStack(spacing: 12) {
-                row("fork.knife", Palette.food, "\(plan.calories.formatted()) kcal",
-                    "\(plan.protein)g protein · \(plan.carbs)g carbs · \(plan.fat)g fat")
-                row("figure.walk", Palette.steps, formatMeters(plan.walkMeters), "About \(plan.walkMeters * 12 / 1000) minutes of walking")
-                row("figure.run", Palette.steps, "\(plan.weeklyActiveMinutes) min of workouts", "Per week, any sport counts")
-                row("moon.fill", Palette.sleep, "\(Coach.formatHours(plan.sleepHours)) of sleep",
-                    "Bed at \(bed.clockString), up at \(state.profile.wakeMinutes.clockString)")
+                    VStack(spacing: 12) {
+                        ForEach(GoalKind.allCases) { kind in
+                            GoalSlider(kind: kind)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .background(RoundedRectangle(cornerRadius: 20).fill(Palette.card))
+                        }
+                    }
+                    .padding(.top, 24)
+                }
+                .padding(.horizontal, 22)
+                .padding(.bottom, 16)
             }
-            .padding(.top, 32)
 
-            Spacer()
             Text("Just tell Vita what you eat. It handles the rest.")
                 .font(.system(size: 15)).foregroundStyle(Palette.secondary)
-                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
                 .padding(.bottom, 14)
             Button("Let's go", action: start)
                 .buttonStyle(PrimaryButtonStyle())
+                .padding(.horizontal, 22)
                 .padding(.bottom, 8)
         }
         .foregroundStyle(Palette.ink)
-        .padding(.horizontal, 22)
-    }
-
-    private func row(_ symbol: String, _ color: Color, _ title: String, _ subtitle: String) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 48, height: 48)
-                .background(Circle().fill(color.opacity(0.12)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 20, weight: .bold, design: .rounded))
-                Text(subtitle).font(.system(size: 14)).foregroundStyle(Palette.secondary)
-            }
-            Spacer()
-        }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 20).fill(Palette.card))
     }
 }
