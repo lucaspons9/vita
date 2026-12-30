@@ -88,7 +88,7 @@ struct AddGlassMenu: View {
     }
 
     private var options: some View {
-        VStack(alignment: .trailing, spacing: 12) {
+        VStack(alignment: .trailing, spacing: 8) {
             ForEach(LogKind.allCases) { kind in
                 Button { pick(kind) } label: { Text(kind.title) }
                     .buttonStyle(AddOptionStyle())
