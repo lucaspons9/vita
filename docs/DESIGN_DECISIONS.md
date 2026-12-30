@@ -65,7 +65,7 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
   - **To confirm:** without the band, sleep still needs a way to correct the hours (in the detail).
 
 - **Sleep:** keep today's card (last night's stages, time slept and totals per stage). Add a sleep quality score out of 100, smaller than the total but visual. Arrow to detail; no +.
-  - Detail, uncluttered: last night larger with bed and wake times; last 7 days (or month) against your usual; one line on bedtime consistency; the score's parts and how it is computed.
+  - Detail, uncluttered: last night larger with bed and wake times; last 7 days (or month): bars for time slept, with a line of connected dots on top for each night's quality score; one line on bedtime consistency; the score's parts and how it is computed.
   - Score: reuse `Recovery.sleepScore` (hours vs goal 50, time asleep in bed 20, deep 10, REM 10, bedtime regularity 10). These are Vita's own weights; there is no official standard.
   - Without the band: the card falls back to hours, with Edit in the detail. No stages or score.
 
