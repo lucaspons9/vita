@@ -33,5 +33,12 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Decision:** Vita should suggest what to do, not only show numbers (e.g. "good day to train", low on calories today or this week).
 - **Open:** where and how the message appears: a line under the score, a tip box in the card, or one shared place for all suggestions.
 
+### 6. Home leads with one verdict (decided)
+- **Decision:** a clear hero at the top of Home says how today is going and what to do. The cards below are the evidence for it.
+- **Follows from it:** the recommendation does not live in a swipeable second card; the heart card becomes one card among equals.
+- **Replaces:** the placement question in 5, and the heart card being Home's top card (its changes in 1 and 2 still apply).
+- **Personalised:** advice is based on your own usual and your goals.
+- **Open:** what the hero contains, what it shows without band data, and what happens to the swipeable Recovery card.
+
 ## Stats
 Parked. To discuss after Home.
