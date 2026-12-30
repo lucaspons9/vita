@@ -86,7 +86,8 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
   - **Green:** data loaded recently.
   - **Red:** only when it really cannot connect, after trying. Never while still searching.
 - The starting colour comes from the real connection state, not hardcoded.
-- Proposed, not decided: "recently" means the last 15 minutes; red after about 30 seconds of retries; with no band paired, show "Connect your band"; give the dot a VoiceOver label.
+- **Confirmed:** "recently" means the last 15 minutes; red after about 30 seconds of retries.
+- Proposed, not decided: with no band paired, show "Connect your band"; give the dot a VoiceOver label.
 - **Battery:** a ring around the band icon, shown only when the battery is low (proposed: under 20%) or charging. When the ring shows, the status dot sits inside it. The exact percentage is on the device page. Needs battery reading (`0x03`).
 - Code today: `BandStatus.swift`, `BandSync.swift` (10 s connect timeout).
 
@@ -100,6 +101,8 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - Without the band, fall back to Apple Health.
 - **Never mix or add the two.**
 - **Proposed detail:** one source per day. If the band has data for a day, use only the band; otherwise only Apple Health. Label the source.
+- **Step goal:** no new number. Use the plan's walking goal from onboarding (`Plan.walkMeters`), converted at about 1,400 steps per km (`Plan.swift`: 7,000 steps ≈ 5 km), rounded to the nearest 500.
+- **Weight:** not added to the + button.
 - **Activity uses steps only, for now. No estimated distance.** This replaces the distance default and the steps/distance switch in 9.
 
 ## Stats
