@@ -76,7 +76,7 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 
 ### To do later
 - Tapping the hero opens a Coach screen. To be designed.
-- **Onboarding: ask the user how many steps a day they want to do.** This becomes the step goal; the value worked out from the plan can be the suggested default, and is used for people already onboarded.
+- **Onboarding: a goals page you can edit.** The existing last page ("Your plan is ready", `PlanReadyStep`) comes after the personal questions and already shows calories, walking, workouts and sleep. Make each goal editable, with the worked-out value as the default, so you can just continue. Walking becomes **steps per day**. People already onboarded keep the worked-out value and need a way to change goals in You.
 - **Chat on Stats** (whatever Stats ends up looking like): a text field just above the bottom menu, as in the Claude or ChatGPT iPhone apps. Tap it to type or talk to an assistant that has the context of all your data. The move into the chat, by text or voice, should be very smooth.
   - Check when building: it sends health data to the AI, so it needs consent (see `AIConsent.swift`) and an update to the privacy text.
 
