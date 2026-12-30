@@ -25,7 +25,7 @@ From the design session of 2026-12-30. **Nothing here is implemented yet.**
 - The hero stays fixed at the top.
 
 **Open**
-- Should the page behind the cards be white in light mode? It is light grey now.
+- Light mode colours: keep the background and give the cards a different colour. Which colour, and whether the background meant is today's light grey or white, is still to confirm. Check it against the white top card above.
 
 ### 2.2 Hero
 **Decided**
