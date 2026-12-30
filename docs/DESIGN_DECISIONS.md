@@ -84,6 +84,13 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - Not read yet: steps, calories and distance (every 15 min, `0x43`), SpO2 (hourly), live readings, battery. Steps and calories are needed for the Activity card (see 9).
 - Frequencies and commands: `BAND_SPEC.md` section 1.
 
+### Data source rule (decided)
+- The band is the source of truth. Read everything it gives, including steps, calories and distance.
+- Without the band, fall back to Apple Health.
+- **Never mix or add the two.**
+- **Proposed detail:** one source per day. If the band has data for a day, use only the band; otherwise only Apple Health. Label the source.
+- **Distance:** the band reports it. If it proves unreliable, estimate it as steps × stride (0.415 × height for men, 0.413 for women), with calibration.
+
 ## Stats
 - **Purpose:** Home is today's results; Stats is what to improve.
 - **Chat bar:** always visible while scrolling Stats, with a short placeholder like "Ask about your stats". No separate card promoting the chat.
