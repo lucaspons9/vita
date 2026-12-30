@@ -44,14 +44,15 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - It sums up the day and gives the main suggestions, showing what went well as well as what is missing.
 - Little text. Layout still to be designed; fixed or sliding suggestions is open.
 - Below it: heart rate, sleep, food, activity.
-- **Open:** show HRV on the sleep card (it is measured overnight).
+- HRV and stress go on the Body card (see 9).
 
 ### 8. Hero shows three verticals (decided)
 - **Recovery, Activity, Food.** Very clear and nice-looking, with a message or actions. Display still open.
 - Recovery = sleep + body signals (resting heart rate, HRV).
 
 ### 9. Cards below the hero (open)
-- To enhance. How many (3, 4 or 5) and their titles are still to discuss.
+- Four cards, in this order: **Body** (heart rate, HRV, stress), **Sleep**, **Activity**, **Food**. Titles and contents still to refine.
+- **Proposed, not decided:** each card has one number, one short verdict, one chart; adding happens only from +.
 - **Problem:** the Activity card has its own add buttons, close to the + button in the bottom menu. Two ways to add on one screen.
 
 ### To do later
