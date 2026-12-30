@@ -55,6 +55,9 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Proposed, not decided:** each card has one number, one short verdict, one chart; adding happens only from +.
 - **Problem:** the Activity card has its own add buttons, close to the + button in the bottom menu. Two ways to add on one screen.
 
+- **Decision:** each card has a "more info" arrow at the top right that opens its detail.
+- **Activity:** shows distance by default, with a very easy switch to steps on the card. Calories burned appear in the detail. (Steps and calories burned still need a data source wired in.)
+
 ### 10. Cards can be reordered (decided, to build)
 - Press and hold a card on Home, then drag it up or down. The section titles update to match.
 - The order is personal and saved. Related code: `Vita/Views/Profile/HomeOrderView.swift`, `HomeSection.swift`.
