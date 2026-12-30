@@ -46,6 +46,14 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - Below it: heart rate, sleep, food, activity.
 - **Open:** show HRV on the sleep card (it is measured overnight).
 
+### 8. Hero shows three verticals (decided)
+- **Recovery, Activity, Food.** Very clear and nice-looking, with a message or actions. Display still open.
+- Recovery = sleep + body signals (resting heart rate, HRV).
+
+### 9. Cards below the hero (open)
+- To enhance. How many (3, 4 or 5) and their titles are still to discuss.
+- **Problem:** the Activity card has its own add buttons, close to the + button in the bottom menu. Two ways to add on one screen.
+
 ### To do later
 - Tapping the hero opens a Coach screen. To be designed.
 
