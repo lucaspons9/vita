@@ -96,7 +96,7 @@ struct DataPrivacyView: View {
                 Link("Terms of use", destination: Links.terms)
                 Button("Start over", role: .destructive) { confirmReset = true }
             } footer: {
-                Text("Vita reads your steps and walking distance from Apple Health. AI estimates sends your food descriptions to OpenAI. Start over erases everything on this iPhone, your OpenAI key included.")
+                Text("Vita reads your steps and walking distance from Apple Health. AI estimates sends your food descriptions to OpenAI. The coach, if you allow it, also sends a summary of your health data. Start over erases everything on this iPhone, your OpenAI key included.")
             }
         }
         .navigationTitle("Data and privacy")

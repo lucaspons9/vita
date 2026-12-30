@@ -66,6 +66,8 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         _ = app.tabBars.firstMatch.waitForExistence(timeout: 10)
         tab("You")
+        let about = app.buttons["about-you"].firstMatch
+        if about.waitForExistence(timeout: 3) { about.tap() }
         let avoid = app.buttons["dictate-avoid"].firstMatch
         _ = avoid.waitForExistence(timeout: 2)
         for _ in 0..<6 where !(avoid.exists && avoid.isHittable) { app.swipeUp() }
@@ -148,11 +150,11 @@ final class ScreenshotTests: XCTestCase {
         app.swipeDown()
         tab("Stats")
         shot("dark-trends")
-        let months = app.buttons["Months"].firstMatch
+        let months = app.buttons["Month"].firstMatch
         if months.waitForExistence(timeout: 3) {
             months.tap()
             shot("dark-trends-months")
-            app.buttons["Weeks"].firstMatch.tap()
+            app.buttons["Week"].firstMatch.tap()
         }
         tab("You")
         shot("dark-you")
@@ -277,20 +279,26 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp()
         shot("trends-weeks-3")
         app.swipeDown(); app.swipeDown()
-        let months = app.buttons["Months"].firstMatch
+        let months = app.buttons["Month"].firstMatch
         if months.waitForExistence(timeout: 3) {
             months.tap()
             shot("trends-months")
             app.swipeUp()
             shot("trends-months-2")
             app.swipeDown(); app.swipeDown()
-            app.buttons["Weeks"].firstMatch.tap()
+            app.buttons["Week"].firstMatch.tap()
         }
-        let sleepTrend = app.buttons["trend-sleep"]
+        let sleepTrend = app.buttons["progress-sleep"].firstMatch
         if sleepTrend.waitForExistence(timeout: 3) {
             sleepTrend.tap()
-            shot("trends-sleep-history")
+            shot("trends-sleep-detail")
             app.navigationBars.buttons.firstMatch.tap()
+        }
+        let ask = app.buttons["ask-stats"].firstMatch
+        if ask.waitForExistence(timeout: 3) {
+            ask.tap()
+            shot("coach")
+            app.swipeDown(velocity: .fast)
         }
 
         tab("You")
@@ -300,7 +308,16 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp()
         shot("you-3")
         app.swipeDown()
+        let goals = app.buttons["you-goals"].firstMatch
+        for _ in 0..<3 where !goals.isHittable { app.swipeDown() }
+        if goals.waitForExistence(timeout: 3) {
+            goals.tap()
+            shot("goals")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
         // AI features: subscribe or use your own OpenAI key.
+        let ai = app.buttons["you-ai"].firstMatch
+        if ai.waitForExistence(timeout: 3) { ai.tap() }
         let subscribe = app.buttons["Subscribe"].firstMatch
         for _ in 0..<3 where !subscribe.isHittable { app.swipeUp() }
         if subscribe.waitForExistence(timeout: 3) {
@@ -312,6 +329,23 @@ final class ScreenshotTests: XCTestCase {
                 shot("ai-own-key")
             }
             app.swipeDown(velocity: .fast)
+            app.swipeDown(velocity: .fast)
+        }
+
+        tab("Home")
+        for name in ["body", "sleep", "activity", "food"] {
+            let detail = app.buttons["detail-\(name)"].firstMatch
+            for _ in 0..<5 where !(detail.exists && detail.isHittable) { app.swipeUp() }
+            guard detail.exists, detail.isHittable else { continue }
+            detail.tap()
+            shot("detail-\(name)")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+        let recovery = app.buttons["hero-recovery"].firstMatch
+        for _ in 0..<5 where !(recovery.exists && recovery.isHittable) { app.swipeDown() }
+        if recovery.exists, recovery.isHittable {
+            recovery.tap()
+            shot("recovery")
             app.swipeDown(velocity: .fast)
         }
 
