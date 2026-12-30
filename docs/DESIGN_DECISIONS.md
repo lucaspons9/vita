@@ -129,7 +129,7 @@ Remove the "Home order" setting (cards are reordered on Home, see 10).
 - **Order (decided), top to bottom:**
   1. Period switch: week, month, three months.
   2. **Progress:** a row each for body, sleep, activity and food, with a trend line and arrow; tap for that card's detail.
-  3. **Connections** (name to be chosen): two or three findings linking areas, each with a tiny chart.
+  3. **Patterns:** two or three findings linking areas, each with a tiny chart.
   4. **Work on this:** the one area furthest from its goal, why, and one step. (`Insights.focus` already picks it.)
   5. **Going well:** a short positive line.
   6. **Long term:** slow trends such as resting heart rate and sleep score.
