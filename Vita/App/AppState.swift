@@ -130,7 +130,7 @@ final class AppState {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
             Keychain.set(Self.ownKeyAccount, nil)
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiHealthConsent", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks", "homeOrder", "bandPaired"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiHealthConsent", "takeaways", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks", "homeOrder", "bandPaired"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
             BandHistory.erase()

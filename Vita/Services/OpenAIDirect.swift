@@ -6,6 +6,8 @@ import Foundation
 enum OpenAIDirect {
     static let baseURL = URL(string: "https://api.openai.com/v1")!
     static let model = "gpt-4o-mini"
+    /// For takeaways. Keep in step with the server's.
+    static let deepModel = "gpt-4o"
     static let transcribeModel = "gpt-4o-mini-transcribe"
     /// How far back a spoken date ("el lunes", "three days ago") may go.
     static let maxDaysBack = 14
@@ -92,7 +94,8 @@ enum OpenAIDirect {
     }
 
     /// A question to the coach, with your data summary and the conversation so far. Same instructions as the server's.
-    static func chat(context: String, turns: [CoachService.Turn], audio: Data?, key: String) async -> CoachService.Answer {
+    static func chat(context: String, turns: [CoachService.Turn], audio: Data?, key: String,
+                     deep: Bool = false) async -> CoachService.Answer {
         do {
             var turns = turns
             var heard: String?
@@ -109,7 +112,7 @@ enum OpenAIDirect {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             let system = ["role": "system", "content": chatPrompt + "\n\nTheir data:\n" + context]
             let body: [String: Any] = [
-                "model": model,
+                "model": deep ? deepModel : model,
                 "temperature": 0.4,
                 "max_tokens": 400,
                 "messages": [system] + turns.map { ["role": $0.role, "content": $0.content] },

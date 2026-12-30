@@ -422,6 +422,27 @@ enum Insights {
         /// The difference against the day-to-day spread: how much it stands out.
         var strength: Double
         var id: String { "\(cause.rawValue)-\(effect.rawValue)" }
+
+        /// "After a workout, you sleep 40 min longer"
+        var sentence: String {
+            let difference = abs(with - without)
+            let more = with > without
+            let lead = switch cause {
+            case .goodSleep: "After a good night"
+            case .workout: "After a workout"
+            case .walked: "After reaching your steps"
+            case .overCalories: "After eating over your goal"
+            case .weekend: "On weekends"
+            }
+            let whole = Int(difference.rounded()).formatted()
+            let result = switch effect {
+            case .steps: "you walk \(whole) \(more ? "more" : "fewer") steps"
+            case .calories: "you eat \(whole) kcal \(more ? "more" : "less")"
+            case .sleep: "you sleep \(Insights.formatHours(difference)) \(more ? "longer" : "less")"
+            case .restingHeartRate: "your resting heart rate is \(max(Int(difference.rounded()), 1)) bpm \(more ? "higher" : "lower")"
+            }
+            return "\(lead), \(result)"
+        }
     }
 
     /// Nights of sleep needed before patterns are looked for.
@@ -620,6 +641,27 @@ enum Insights {
             .sorted { ($0.count, $0.last) > ($1.count, $1.last) }
             .prefix(limit)
             .map { FoodCount(name: $0.name, count: $0.count) }
+    }
+
+    // MARK: The coach's daily messages
+
+    struct Message: Codable, Equatable, Identifiable {
+        var title: String
+        var text: String
+        var id: String { title + text }
+    }
+
+    /// Up to three "Title | Text" lines; a reply without any is one message.
+    static func messages(from reply: String) -> [Message] {
+        let trim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "*-•#"))
+        let lines = reply.split(separator: "\n").compactMap { line -> Message? in
+            let parts = line.split(separator: "|", maxSplits: 1).map { $0.trimmingCharacters(in: trim) }
+            guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return nil }
+            return Message(title: parts[0], text: parts[1])
+        }
+        if !lines.isEmpty { return Array(lines.prefix(3)) }
+        let whole = reply.trimmingCharacters(in: trim)
+        return whole.isEmpty ? [] : [Message(title: "Today", text: whole)]
     }
 
     // MARK: Formatting

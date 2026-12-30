@@ -127,11 +127,11 @@ Calories burned are an estimate, even from the band.
 **Decided**
 - Top to bottom:
   1. Period switch: week, month, three months.
-  2. **Coach summary:** what changed, what is going well, one thing to do, and a button to ask the coach for more.
+  2. **Takeaways:** a button by the title opens the coach, which writes one to three with a bigger model, only when tapped.
   3. **A card each for sleep, activity, food and body:** one plain sentence and a bar per day against the goal. Opens that area's history for the same period.
   4. **What we noticed:** the two or three clearest links between your days.
 - A chat bar that is always visible while scrolling, with a short placeholder like "Ask about your stats". No separate card promoting it.
-- An easy button to You → Goals.
+- Goals are changed in You → Goals; the sleep, activity and food pages link there.
 
 **Proposed**
 - `Insights.focus` can pick "Work on this"; Stats does not use it today.

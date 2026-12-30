@@ -143,89 +143,6 @@ struct AreaCard: View {
     }
 }
 
-// MARK: Coach summary
-
-/// What changed, what's going well and one thing to do, with the coach a tap away for more.
-struct SummaryCard: View {
-    var series: [AreaSeries]
-    var focus: Insights.Focus?
-    var period: StatsPeriod
-    var ask: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            row("arrow.left.arrow.right", Palette.secondary, "What changed", changed)
-            if let good { row("hand.thumbsup.fill", Palette.steps, "Going well", good) }
-            row("target", Palette.food, focus?.title ?? "Still learning",
-                focus?.detail ?? "Log a few days to get one thing to work on.")
-            Button(action: ask) {
-                Text("Ask the coach for more")
-                    .font(.system(size: 14, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Capsule().fill(Palette.surface))
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityIdentifier("stats-review")
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22).fill(Palette.sleep.opacity(0.09)))
-    }
-
-    private var changed: String {
-        let moved = series.filter { ($0.direction ?? 0) != 0 }.map { s in
-            let up = s.direction == 1
-            let amount = s.change.map { s.area == .body ? "\(max(Int(abs($0).rounded()), 1)) bpm" : s.format(abs($0)) } ?? ""
-            return switch s.area {
-            case .sleep: "\(amount) \(up ? "more" : "less") sleep a night"
-            case .activity: "\(amount) \(up ? "more" : "fewer") a day"
-            case .food: "\(amount) \(up ? "more" : "less") eaten a day"
-            case .body: "resting heart rate \(amount) \(up ? "higher" : "lower")"
-            }
-        }
-        if !moved.isEmpty {
-            let text = moved.joined(separator: ", ")
-            return text.prefix(1).uppercased() + text.dropFirst() + ", against \(period.previous)."
-        }
-        return series.contains { $0.change != nil }
-            ? "About the same as \(period.previous)."
-            : "Nothing to compare with yet."
-    }
-
-    /// The area most often on goal, leaving out the one to work on.
-    private var good: String? {
-        let skip: StatsArea? = switch focus?.pillar {
-        case .sleep: .sleep
-        case .walking: .activity
-        case .food: .food
-        default: nil
-        }
-        let best = series
-            .filter { $0.area != skip && $0.goalLine != nil && $0.daysOnGoal >= 3 && $0.daysOnGoal * 2 >= $0.daily.count }
-            .max { Double($0.daysOnGoal) / Double($0.daily.count) < Double($1.daysOnGoal) / Double($1.daily.count) }
-        guard let best, let line = best.goalLine else { return nil }
-        return "\(best.area.title): \(line)."
-    }
-
-    private func row(_ symbol: String, _ color: Color, _ title: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(color.opacity(0.14)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 14.5, weight: .semibold))
-                Text(text)
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
 // MARK: Patterns
 
 /// The clearest links found in your days, each with two bars.
@@ -252,32 +169,16 @@ struct PatternsCard: View {
     }
 
     private func finding(_ p: Insights.Pattern) -> some View {
-        let difference = abs(p.with - p.without)
-        let more = p.with > p.without
-        let lead: String
-        let names: (String, String)
-        switch p.cause {
-        case .goodSleep: (lead, names) = ("After a good night", ("Good", "Short"))
-        case .workout: (lead, names) = ("After a workout", ("Workout", "None"))
-        case .walked: (lead, names) = ("After reaching your steps", ("Reached", "Not"))
-        case .overCalories: (lead, names) = ("After eating over your goal", ("Over", "Not"))
-        case .weekend: (lead, names) = ("On weekends", ("Weekend", "Weekday"))
+        let names: (String, String) = switch p.cause {
+        case .goodSleep: ("Good", "Short")
+        case .workout: ("Workout", "None")
+        case .walked: ("Reached", "Not")
+        case .overCalories: ("Over", "Not")
+        case .weekend: ("Weekend", "Weekday")
         }
-        let result: String
-        let format: (Double) -> String
-        switch p.effect {
-        case .steps:
-            format = { Int($0.rounded()).formatted() }
-            result = "you walk \(format(difference)) \(more ? "more" : "fewer") steps"
-        case .calories:
-            format = { Int($0.rounded()).formatted() }
-            result = "you eat \(format(difference)) kcal \(more ? "more" : "less")"
-        case .sleep:
-            format = { Insights.formatHours($0) }
-            result = "you sleep \(format(difference)) \(more ? "longer" : "less")"
-        case .restingHeartRate:
-            format = { "\(Int($0.rounded()))" }
-            result = "your resting heart rate is \(max(Int(difference.rounded()), 1)) bpm \(more ? "higher" : "lower")"
+        let format: (Double) -> String = switch p.effect {
+        case .steps, .calories, .restingHeartRate: { Int($0.rounded()).formatted() }
+        case .sleep: { Insights.formatHours($0) }
         }
         let color: Color = switch p.effect {
         case .steps: Palette.steps
@@ -288,7 +189,7 @@ struct PatternsCard: View {
         let most = max(p.with, p.without, 1)
 
         return VStack(alignment: .leading, spacing: 8) {
-            Text("\(lead), \(result)").font(.system(size: 14.5, weight: .semibold))
+            Text(p.sentence).font(.system(size: 14.5, weight: .semibold))
             bar(names.0, format(p.with), p.with / most, color)
             bar(names.1, format(p.without), p.without / most, color.opacity(0.4))
         }

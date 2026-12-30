@@ -27,17 +27,18 @@ enum CoachService {
         case keyProblem(OwnKeyProblem)
     }
 
-    /// With `audio`, the recording is the question and `turns` is what came before it.
-    static func ask(context: String, turns: [Turn], audio: Data?, access: AIAccess) async -> Answer {
+    /// With `audio`, the recording is the question and `turns` is what came before it. `deep`: the bigger model,
+    /// for takeaways.
+    static func ask(context: String, turns: [Turn], audio: Data?, access: AIAccess, deep: Bool = false) async -> Answer {
         if let key = access.directKey {
-            return await OpenAIDirect.chat(context: context, turns: turns, audio: audio, key: key)
+            return await OpenAIDirect.chat(context: context, turns: turns, audio: audio, key: key, deep: deep)
         }
-        let answer = await server(context: context, turns: turns, audio: audio, transaction: access.transaction)
+        let answer = await server(context: context, turns: turns, audio: audio, transaction: access.transaction, deep: deep)
         // Your own key when the server can't take the subscription. The daily cap doesn't fall back to it.
         switch answer {
         case .notSubscribed, .notAvailable:
             if let key = access.ownKey {
-                return await OpenAIDirect.chat(context: context, turns: turns, audio: audio, key: key)
+                return await OpenAIDirect.chat(context: context, turns: turns, audio: audio, key: key, deep: deep)
             }
         default: break
         }
@@ -50,6 +51,7 @@ enum CoachService {
             var context: String
             var messages: [Turn]
             var audio: String?
+            var deep: Bool
         }
         var purpose = "chat"
         var device_id: String
@@ -64,7 +66,8 @@ enum CoachService {
         var error: String?
     }
 
-    private static func server(context: String, turns: [Turn], audio: Data?, transaction: String?) async -> Answer {
+    private static func server(context: String, turns: [Turn], audio: Data?, transaction: String?,
+                               deep: Bool) async -> Answer {
         guard let endpoint = VitaAPI.endpoint else { return .notAvailable }
         var req = URLRequest(url: endpoint)
         req.httpMethod = "POST"
@@ -72,7 +75,7 @@ enum CoachService {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body = Body(device_id: Keychain.deviceID, transaction: transaction,
                         today: FoodAnalyzer.dayFormatter.string(from: .now),
-                        chat: .init(context: context, messages: turns, audio: audio?.base64EncodedString()))
+                        chat: .init(context: context, messages: turns, audio: audio?.base64EncodedString(), deep: deep))
         req.httpBody = try? JSONEncoder().encode(body)
         guard let (data, response) = try? await URLSession.shared.data(for: req),
               let code = (response as? HTTPURLResponse)?.statusCode else { return .unreachable }

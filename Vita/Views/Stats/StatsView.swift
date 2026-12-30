@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Stats: the summary of the period, each area as a picture, and what goes with what.
+/// Stats: takeaways when you ask, each area as a picture, and what goes with what.
 struct StatsView: View {
     @Environment(AppState.self) private var state
     @State private var period = StatsPeriod.week
@@ -11,6 +11,7 @@ struct StatsView: View {
     @FocusState private var typing: Bool
 
     private var chat: CoachChat { .shared }
+    private var takeaways: Takeaways { .shared }
     private var ready: Bool { state.aiUnlocked && state.aiConsent && state.aiHealthConsent }
 
     var body: some View {
@@ -23,16 +24,6 @@ struct StatsView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     header
                     SegmentedToggle(options: StatsPeriod.allCases.map { ($0, $0.title) }, selection: $period)
-
-                    SummaryCard(series: series, focus: Insights.focus(days, goals: goals, today: .now), period: period) {
-                        if ready {
-                            ask("Look at my last \(period.days) days: what changed, what's going well and the one thing to work on?")
-                        } else {
-                            showGate = true
-                        }
-                    }
-
-                    StatsTitle(period == .week ? "Last 7 days" : period == .month ? "Last 30 days" : "Last 3 months")
 
                     ForEach(series, id: \.area) { s in
                         NavigationLink {
@@ -84,6 +75,17 @@ struct StatsView: View {
         .onAppear { chat.prepare(for: state) }
     }
 
+    /// Opens the coach and has it give the takeaways.
+    private func openTakeaways(fresh: Bool = false) {
+        guard ready else {
+            showGate = true
+            return
+        }
+        typing = false
+        withAnimation(.smooth(duration: 0.45)) { chatting = true }
+        Task { await chat.takeaways(for: state, fresh: fresh) }
+    }
+
     private var coachLayer: some View {
         VStack(spacing: 0) {
             ZStack {
@@ -101,6 +103,12 @@ struct StatsView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Close")
                     Spacer()
+                    if takeaways.saved(for: state) != nil, ready {
+                        Button("Redo takeaways") { openTakeaways(fresh: true) }
+                            .font(.system(size: 14, weight: .semibold))
+                            .frame(minHeight: 44)
+                            .disabled(chat.thinking)
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -128,10 +136,8 @@ struct StatsView: View {
         HStack {
             Text("Stats").font(.system(size: 28, weight: .bold))
             Spacer()
-            NavigationLink {
-                GoalsView().toolbar(.visible, for: .navigationBar)
-            } label: {
-                Label("Goals", systemImage: "target")
+            Button { openTakeaways() } label: {
+                Text("Generate takeaways")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                     .padding(.horizontal, 14)
@@ -139,7 +145,7 @@ struct StatsView: View {
                     .background(Capsule().fill(Palette.card))
             }
             .buttonStyle(PressableStyle())
-            .accessibilityIdentifier("stats-goals")
+            .accessibilityIdentifier("stats-takeaways")
         }
         .padding(.top, 12)
     }

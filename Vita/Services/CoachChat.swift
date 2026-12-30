@@ -29,6 +29,33 @@ final class CoachChat {
 
     func report(_ message: String?) { error = message }
 
+    /// Puts something the coach already wrote into the conversation, once, to ask about it.
+    func show(_ text: String, state: AppState) {
+        prepare(for: state)
+        error = nil
+        if messages.last?.text != text { messages.append(ChatMessage(role: .assistant, text: text)) }
+    }
+
+    /// Today's takeaways as the coach's answer, written now if there are none from today or `fresh` ones are wanted.
+    func takeaways(for state: AppState, fresh: Bool = false) async {
+        prepare(for: state)
+        guard !thinking else { return }
+        error = nil
+        let takeaways = Takeaways.shared
+        let today = takeaways.saved(for: state).map { Calendar.current.isDateInToday($0.date) } ?? false
+        if fresh || !today {
+            thinking = true
+            await takeaways.generate(for: state)
+            thinking = false
+            if let failure = takeaways.error {
+                error = failure
+                return
+            }
+        }
+        guard let saved = takeaways.saved(for: state) else { return }
+        show(saved.messages.map { "\($0.title): \($0.text)" }.joined(separator: "\n\n"), state: state)
+    }
+
     /// Sends a typed or a recorded question. False when it didn't go through, so the text can be put back.
     @discardableResult
     func send(_ text: String?, audio: Data? = nil, state: AppState) async -> Bool {

@@ -31,6 +31,8 @@ const APP_APPLE_ID = env("APP_APPLE_ID");
 const ALLOW_XCODE_PURCHASES = env("ALLOW_XCODE_PURCHASES") === "true";
 const OPENAI_BASE_URL = env("OPENAI_BASE_URL", "https://api.openai.com/v1");
 const MODEL = env("OPENAI_MODEL", "gpt-4o-mini");
+// For the takeaways on Stats. Keep in step with OpenAIDirect.swift.
+const TAKEAWAYS_MODEL = env("OPENAI_TAKEAWAYS_MODEL", "gpt-4o");
 const TRANSCRIBE_MODEL = env("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe");
 /** ~1.5 MB of audio as base64: a 2-minute recording at the app's bitrate is about a third of that. */
 const AUDIO_MAX_B64 = 2_000_000;
@@ -673,7 +675,7 @@ async function chat(device: string, pro: boolean, raw: unknown): Promise<Respons
       method: "POST",
       headers: { "Authorization": `Bearer ${env("OPENAI_API_KEY")}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: MODEL,
+        model: r.deep === true ? TAKEAWAYS_MODEL : MODEL,
         temperature: 0.4,
         max_tokens: 400,
         messages: [{ role: "system", content: `${CHAT_PROMPT}\n\nTheir data:\n${context}` }, ...messages],

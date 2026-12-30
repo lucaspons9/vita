@@ -23,10 +23,17 @@ enum CoachSummary {
         // HRV and stress are only worked out for the last week.
         let nights = Dictionary(NightSummary.week(band: state.band, to: today).map { (cal.startOfDay(for: $0.day), $0) },
                                 uniquingKeysWith: { $1 })
-        out.append("\nLast 14 days (missing = not recorded; kcal burned are estimates):")
-        for day in days.suffix(14) {
+        func clock(_ date: Date) -> String { String(format: "%02d:%02d", date.minutesSinceMidnight / 60, date.minutesSinceMidnight % 60) }
+        let workoutsByDay = Dictionary(grouping: state.workouts) { cal.startOfDay(for: $0.date) }
+        out.append("\nLast 30 days (missing = not recorded; sleep times are bed-wake; kcal burned are estimates):")
+        for day in days.suffix(30) {
             var parts: [String] = []
-            if day.sleepHours > 0 { parts.append("sleep \(number(day.sleepHours))h") }
+            if day.sleepHours > 0 {
+                // Times only from the band, and not on a night you corrected by hand.
+                let times = state.sleepLog(for: day.date) == nil
+                    ? state.band.night(endingOn: day.date).map { " \(clock($0.start))-\(clock($0.end))" } ?? "" : ""
+                parts.append("sleep \(number(day.sleepHours))h\(times)")
+            }
             if let s = day.sleepScore { parts.append("sleep score \(s)") }
             if let r = day.recovery { parts.append("recovery \(r)") }
             if let bpm = day.restingHeartRate { parts.append("resting \(Int(bpm.rounded())) bpm") }
@@ -37,7 +44,11 @@ enum CoachSummary {
             if day.steps > 0 { parts.append("\(day.steps) steps") }
             else if day.walkMeters > 0 { parts.append("walked \(number(Double(day.walkMeters) / 1000)) km") }
             if let burned = day.activeCalories { parts.append("burned \(burned) kcal") }
-            if day.workoutMinutes > 0 { parts.append("workout \(day.workoutMinutes) min") }
+            for workout in workoutsByDay[cal.startOfDay(for: day.date)] ?? [] {
+                // 18:00 sharp stands in for a time nobody gave (a workout added to a past day).
+                let time = workout.date.minutesSinceMidnight == 18 * 60 ? "" : " at \(clock(workout.date))"
+                parts.append("\(workout.kind.title) \(workout.minutes) min\(time)")
+            }
             if day.mealCount > 0 { parts.append("ate \(day.calories) kcal, \(day.protein) g protein, \(day.mealCount) meals") }
             if !parts.isEmpty { out.append("\(format.string(from: day.date)): \(parts.joined(separator: ", "))") }
         }
@@ -50,21 +61,13 @@ enum CoachSummary {
             }
         }
 
-        if let since = cal.date(byAdding: .day, value: -13, to: today) {
-            let workouts = state.workouts.filter { $0.date >= since }
-            if !workouts.isEmpty {
-                out.append("\nWorkouts, last 14 days: " + workouts.suffix(20)
-                    .map { "\(format.string(from: $0.date)) \($0.kind.title) \($0.minutes) min" }.joined(separator: "; "))
-            }
-        }
-
         let top = Insights.topFoods(state.meals, days: 30, limit: 8, today: now)
         if !top.isEmpty {
             out.append("Eaten most, last 30 days: " + top.map { "\($0.name.prefix(40)) x\($0.count)" }.joined(separator: ", "))
         }
 
         // Older history as weekly averages.
-        let older = days.filter { $0.date > (cal.date(byAdding: .day, value: -91, to: today) ?? today) && $0.date < today }
+        let older = days.dropLast(30).filter { $0.date > (cal.date(byAdding: .day, value: -91, to: today) ?? today) }
         var weeks: [Date: [String]] = [:]
         func add(_ label: String, _ value: (DaySummary) -> Double?) {
             for week in StatsData.weekly(older, value: value) {

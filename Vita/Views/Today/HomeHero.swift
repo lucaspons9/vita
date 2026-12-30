@@ -5,7 +5,8 @@ import SwiftUI
 struct HomeHero: View {
     @Environment(AppState.self) private var state
     var day: Date
-    var onCoach: () -> Void
+    /// Gets the two lines, so the coach opens having said them.
+    var onCoach: (String) -> Void
 
     var body: some View {
         let recovery = state.recovery(on: day)
@@ -23,6 +24,8 @@ struct HomeHero: View {
             calories: kcal, calorieGoal: plan.calories,
             protein: meals.reduce(0) { $0 + $1.protein }, proteinGoal: plan.protein,
             meals: meals.count, workoutMinutes: state.workoutMinutes(on: day)))
+
+        let said = [message.good, message.next].compactMap { $0 }.map { "\($0)." }.joined(separator: "\n")
 
         VStack(spacing: 16) {
             HStack(alignment: .top, spacing: 8) {
@@ -53,7 +56,7 @@ struct HomeHero: View {
                 .accessibilityHint("Shows Food details")
                 .accessibilityIdentifier("hero-food")
             }
-            Button(action: onCoach) {
+            Button { onCoach(said) } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 6) {
                         if let good = message.good { line(good, symbol: "checkmark.circle.fill", color: Palette.steps) }
@@ -77,7 +80,7 @@ struct HomeHero: View {
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 24).fill(Palette.homeCard))
         .contentShape(RoundedRectangle(cornerRadius: 24))
-        .onTapGesture(perform: onCoach)
+        .onTapGesture { onCoach(said) }
     }
 
     static func color(_ level: Recovery.Level?) -> Color {

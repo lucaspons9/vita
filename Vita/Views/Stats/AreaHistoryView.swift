@@ -33,6 +33,12 @@ struct AreaHistoryView: View {
                         Text(line).font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.secondary)
                     }
                 }
+                if area != .body {
+                    NavigationLink("Change goal") { GoalsView() }
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("area-goal")
+                }
             }
 
             let extra = figures(days, series: series)

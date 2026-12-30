@@ -55,7 +55,10 @@ struct TodayView: View {
                     .padding(.top, 6)
 
                     VStack(spacing: 14) {
-                        HomeHero(day: selected, onCoach: { showCoach = true })
+                        HomeHero(day: selected) { said in
+                            if !said.isEmpty { CoachChat.shared.show(said, state: state) }
+                            showCoach = true
+                        }
                         ForEach(cards) { card in
                             cardView(card)
                                 .onDrag {

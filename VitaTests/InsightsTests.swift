@@ -196,6 +196,14 @@ final class InsightsTests: XCTestCase {
         XCTAssertTrue(Insights.patterns(days(1...2, sleep: 8, steps: 9000), goals: goals, today: today, calendar: cal).isEmpty)
     }
 
+    func testDailyMessagesAreReadFromTheReply() {
+        let found = Insights.messages(from: "**Sleep is short** | 1 of 7 nights.\n- Walk more | 5,000 steps.\nC | c\nD | d")
+        XCTAssertEqual(found.map(\.title), ["Sleep is short", "Walk more", "C"])
+        XCTAssertEqual(found.first?.text, "1 of 7 nights.")
+        XCTAssertEqual(Insights.messages(from: "All steady.").map(\.text), ["All steady."])
+        XCTAssertTrue(Insights.messages(from: "  ").isEmpty)
+    }
+
     func testDayMarks() {
         // Finished day: sleep 7h50 counts (within 15 min), walking short but a workout, food within 10%.
         let good = Insights.marks(summary(1, sleep: 7.8, workout: 30, kcal: 2150, meals: 3), goals: goals, today: today, calendar: cal)
