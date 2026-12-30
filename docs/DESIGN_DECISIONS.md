@@ -87,6 +87,7 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
   - **Red:** only when it really cannot connect, after trying. Never while still searching.
 - The starting colour comes from the real connection state, not hardcoded.
 - Proposed, not decided: "recently" means the last 15 minutes; red after about 30 seconds of retries; with no band paired, show "Connect your band"; give the dot a VoiceOver label.
+- **Battery:** a ring around the band icon, shown only when the battery is low (proposed: under 20%) or charging. When the ring shows, the status dot sits inside it. The exact percentage is on the device page. Needs battery reading (`0x03`).
 - Code today: `BandStatus.swift`, `BandSync.swift` (10 s connect timeout).
 
 ## Band data
