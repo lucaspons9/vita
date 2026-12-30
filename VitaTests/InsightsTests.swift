@@ -161,6 +161,38 @@ final class InsightsTests: XCTestCase {
         XCTAssertEqual(top.map(\.count), [3, 2, 2])
     }
 
+    func testMovementUsesSteps() {
+        var goals = self.goals
+        goals.steps = 8000
+        // Far enough by distance, short on steps: steps decide.
+        let days = (0..<8).map { offset in
+            var d = summary(offset, sleep: 8, kcal: 2000, meals: 3, walk: 6800)
+            d.steps = 5000
+            return d
+        }
+        XCTAssertEqual(Insights.marks(days[1], goals: goals, today: today, calendar: cal).move, .missed)
+        XCTAssertEqual(Insights.steps(days, goals: goals, today: today, calendar: cal).daysOnGoal, 0)
+        let focus = Insights.focus(days, goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(focus?.pillar, .walking)
+        XCTAssertEqual(focus?.detail, "0 of 7 days reached \(8000.formatted()) steps, averaging \(5000.formatted()). A 30 min walk a day closes the gap.")
+    }
+
+    func testPatterns() {
+        func days(_ offsets: ClosedRange<Int>, sleep: Double, steps: Int) -> [DaySummary] {
+            offsets.map { offset in
+                var d = summary(offset, sleep: sleep)
+                d.steps = steps
+                return d
+            }
+        }
+        let all = days(1...3, sleep: 8, steps: 9000) + days(4...6, sleep: 6, steps: 6000)
+        let found = Insights.patterns(all, goals: goals, today: today, calendar: cal)
+        XCTAssertEqual(found.map(\.metric), [.steps])
+        XCTAssertEqual(found.first?.rested, 9000)
+        XCTAssertEqual(found.first?.short, 6000)
+        XCTAssertTrue(Insights.patterns(days(1...2, sleep: 8, steps: 9000), goals: goals, today: today, calendar: cal).isEmpty)
+    }
+
     func testDayMarks() {
         // Finished day: sleep 7h50 counts (within 15 min), walking short but a workout, food within 10%.
         let good = Insights.marks(summary(1, sleep: 7.8, workout: 30, kcal: 2150, meals: 3), goals: goals, today: today, calendar: cal)

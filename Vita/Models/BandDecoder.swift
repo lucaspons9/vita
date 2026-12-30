@@ -73,6 +73,54 @@ enum BandDecoder {
         }
     }
 
+    /// Steps, calories and distance of one day (command 0x43), one reply per 15-minute slot that has data.
+    /// The layout comes from community reverse-engineering (colmi_r02_client, for related devices) and is not yet
+    /// verified on this band, so anything out of range is dropped.
+    ///
+    /// Reply: `43 year month day slot index count . . calories(2) steps(2) meters(2) . checksum`, numbers low byte first.
+    /// An optional header `43 F0 count flag` comes first; flag 1 means calories are in tens.
+    struct StepHistory {
+        private(set) var isComplete = false
+        private var calorieFactor = 1
+        private var slots: [Int: (steps: Int, kcal: Double, meters: Int)] = [:]
+
+        mutating func add(_ frame: [UInt8]) {
+            guard frame.count == 16, frame.dropLast().reduce(0, &+) == frame[15] else { return }
+            // Error bit set, or "no data".
+            if frame[0] == 0xC3 || (frame[0] == 0x43 && frame[1] == 0xFF) { isComplete = true; return }
+            guard frame[0] == 0x43 else { return }
+            if frame[1] == 0xF0 {
+                calorieFactor = frame[3] == 1 ? 10 : 1
+                return
+            }
+            if Int(frame[5]) >= Int(frame[6]) - 1 { isComplete = true }
+            let slot = Int(frame[4])
+            guard slot < 96 else { return }
+            func number(_ at: Int) -> Int { Int(frame[at]) | Int(frame[at + 1]) << 8 }
+            let steps = number(9), meters = number(11)
+            // Nobody takes 5,000 steps in 15 minutes.
+            guard steps <= 5000, meters <= 10_000 else { return }
+            // Calories look to be counted in small calories: a thousand to a kcal.
+            slots[slot] = (steps, Double(number(7) * calorieFactor) / 1000, meters)
+        }
+
+        func activity(midnight: Date, now: Date) -> [BandActivity] {
+            slots.keys.sorted().compactMap { slot in
+                let date = midnight.addingTimeInterval(Double(slot) * 900)
+                guard date <= now, let value = slots[slot] else { return nil }
+                return BandActivity(date: date, steps: value.steps, kcal: value.kcal, meters: value.meters)
+            }
+        }
+    }
+
+    /// The reply to command 0x03: `03 percent charging`. Unverified, like the steps.
+    static func battery(_ frame: [UInt8]) -> BandBattery? {
+        guard frame.count == 16, frame.dropLast().reduce(0, &+) == frame[15],
+              frame[0] == 0x03, frame[1] <= 100 else { return nil }
+        let charging: Bool? = frame[2] == 0 ? false : frame[2] == 1 ? true : nil
+        return BandBattery(percent: Int(frame[1]), charging: charging)
+    }
+
     /// The length of a whole bulk message (`BC type length crc body`), once its header has arrived.
     static func bulkLength(_ bytes: [UInt8]) -> Int? {
         guard bytes.count >= 6, bytes[0] == 0xBC else { return nil }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Sample band data for `-demo`: a night for each day and heart rate every 5 minutes.
+/// Sample band data for `-demo`: a night for each day, heart rate every 5 minutes, steps and battery.
 enum BandDemo {
     /// Stage and minutes of a 6h 18m night; other nights stretch it.
     private static let template: [(SleepStage, Double)] = [
@@ -9,8 +9,11 @@ enum BandDemo {
         (.rem, 20), (.light, 23), (.awake, 8),
     ]
 
-    /// `sleep` is hours asleep per wake-up day.
-    static func make(sleep: [DayStat], workouts: [Workout], wakeMinutes: Int, now: Date = .now) -> BandData {
+    static let battery = BandBattery(percent: 78, charging: false)
+    static let stepsPerMeter = 1.4
+
+    /// `sleep` is hours asleep per wake-up day, `walks` meters walked per day.
+    static func make(sleep: [DayStat], walks: [DayStat], workouts: [Workout], wakeMinutes: Int, now: Date = .now) -> BandData {
         var rng = SeededGenerator(seed: 7)
         let asleep = template.filter { $0.0 != .awake }.reduce(0) { $0 + $1.1 }
         let nights = sleep.compactMap { stat -> BandNight? in
@@ -55,7 +58,15 @@ enum BandDemo {
             stress.append(.init(date: date, value: .random(in: asleep ? 10...25 : 22...48, using: &rng)))
             date.addTimeInterval(1800)
         }
-        return BandData(heart: heart, nights: nights, hrv: hrv, stress: stress)
+        // One slot an hour is enough for the charts.
+        let activity = walks.flatMap { walk in
+            hourlyWalk(total: walk.value, on: walk.date, now: now).compactMap { hour -> BandActivity? in
+                let steps = Int((hour.value * stepsPerMeter).rounded())
+                guard steps > 0 else { return nil }
+                return BandActivity(date: hour.date, steps: steps, kcal: Double(steps) * 0.04, meters: Int(hour.value.rounded()))
+            }
+        }
+        return BandData(heart: heart, nights: nights, hrv: hrv, stress: stress, activity: activity)
     }
 
     /// A day's walking spread over its hours, busiest around commutes and lunch; nothing after `now`.

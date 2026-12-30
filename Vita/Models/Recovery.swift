@@ -6,6 +6,44 @@ struct Recovery {
     /// Earlier nights needed before there's a score; under `BandData.nightsForUsual` it's provisional.
     static let nightsForScore = 4
 
+    /// The word next to the score. The cut-offs are Vita's own and not validated.
+    enum Level: String, CaseIterable {
+        case low, fair, good, great
+
+        init(score: Int) {
+            switch score {
+            case ..<55: self = .low
+            case ..<65: self = .fair
+            case ..<80: self = .good
+            default: self = .great
+            }
+        }
+
+        var title: String { rawValue.capitalized }
+    }
+
+    /// One ingredient of the score.
+    struct Part: Equatable, Identifiable {
+        enum Kind: String, CaseIterable {
+            case hrv, restingHeart, sleep
+
+            var title: String {
+                switch self {
+                case .hrv: "HRV"
+                case .restingHeart: "Resting heart rate"
+                case .sleep: "Sleep"
+                }
+            }
+        }
+
+        var kind: Kind
+        /// 0–100. The heart parts score 70 at your usual.
+        var score: Double
+        /// Share of the total, 0–1, after leaving out missing parts.
+        var weight: Double
+        var id: Kind { kind }
+    }
+
     struct Reading {
         var value: Double?
         /// Your usual (mean ± 1 sd), once there are enough nights.
@@ -19,6 +57,14 @@ struct Recovery {
     /// Hours asleep.
     var sleep: Reading
     var earlierNights: Int
+    /// The night's sleep quality.
+    var sleepQuality: SleepScore
+    /// What the score is made of; empty without a score.
+    var parts: [Part] = []
+    /// One line on what moved the score most; nil without a score.
+    var factor: String?
+
+    var level: Level? { score.map { Level(score: $0) } }
 
     /// Nil when there's no night for `day`.
     init?(band: BandData, day: Date, sleepGoal: Double, now: Date = .now, calendar: Calendar = .current) {
@@ -58,33 +104,129 @@ struct Recovery {
         stress = Reading(value: current, usual: days.count >= Self.nightsForScore
             ? stats(before, minimumSD: 5).map { ($0.mean - $0.sd)...($0.mean + $0.sd) } : nil)
 
+        sleepQuality = SleepScore(night: night, goal: sleepGoal,
+                                  bedtimes: SleepScore.bedtimes(band: band, day: day, night: night, calendar: calendar))
+
         func clamp(_ x: Double) -> Double { min(max(x, 0), 100) }
-        var parts: [(score: Double, weight: Double)] = []
-        if let hrvNow, let s = hrvStats { parts.append((clamp(70 + 20 * (hrvNow - s.mean) / s.sd), 0.40)) }
-        if let restingNow, let s = restingStats { parts.append((clamp(70 - 20 * (restingNow - s.mean) / s.sd), 0.25)) }
+        var found: [Part] = []
+        if let hrvNow, let s = hrvStats {
+            found.append(Part(kind: .hrv, score: clamp(70 + 20 * (hrvNow - s.mean) / s.sd), weight: 0.40))
+        }
+        if let restingNow, let s = restingStats {
+            found.append(Part(kind: .restingHeart, score: clamp(70 - 20 * (restingNow - s.mean) / s.sd), weight: 0.25))
+        }
         // It needs at least one heart reading besides sleep.
-        if !parts.isEmpty {
-            let bedtimes = (days.suffix(6).compactMap { band.night(endingOn: $0) } + [night])
-                .map { Double(($0.start.minutesSinceNoon(calendar))) }
-            parts.append((Self.sleepScore(night, goal: sleepGoal, bedtimes: bedtimes), 0.35))
-            let weight = parts.reduce(0) { $0 + $1.weight }
-            score = Int((parts.reduce(0) { $0 + $1.score * $1.weight } / weight).rounded())
+        if !found.isEmpty {
+            found.append(Part(kind: .sleep, score: sleepQuality.exact, weight: 0.35))
+            let weight = found.reduce(0) { $0 + $1.weight }
+            score = Int((found.reduce(0) { $0 + $1.score * $1.weight } / weight).rounded())
+            let shares = found.map { Part(kind: $0.kind, score: $0.score, weight: $0.weight / weight) }
+            parts = shares
+            factor = Self.mainFactor(shares, asleep: night.asleepHours, goal: sleepGoal)
+        }
+    }
+
+    /// The part furthest from a usual day (70), by how much it counts.
+    private static func mainFactor(_ parts: [Part], asleep: Double, goal: Double) -> String {
+        func pull(_ part: Part) -> Double { (part.score - 70) * part.weight }
+        guard let main = parts.max(by: { abs(pull($0)) < abs(pull($1)) }), abs(pull(main)) >= 3 else {
+            return "Close to your usual"
+        }
+        let up = pull(main) > 0
+        switch main.kind {
+        case .hrv: return up ? "HRV above your usual" : "HRV below your usual"
+        case .restingHeart: return up ? "Resting heart rate lower than usual" : "Resting heart rate higher than usual"
+        case .sleep:
+            if up { return "A good night's sleep helped" }
+            return asleep < goal - 0.5 ? "Short sleep held it back" : "Sleep quality held it back"
         }
     }
 
     static func sleepScore(_ night: BandNight, goal: Double, bedtimes: [Double]) -> Double {
+        SleepScore(night: night, goal: goal, bedtimes: bedtimes).exact
+    }
+}
+
+/// Sleep quality out of 100 (BAND_SPEC.md §3). The weights are Vita's own, not an industry standard.
+struct SleepScore: Equatable {
+    struct Part: Equatable, Identifiable {
+        enum Kind: String, CaseIterable {
+            case duration, efficiency, deep, rem, regularity
+
+            var title: String {
+                switch self {
+                case .duration: "Time asleep"
+                case .efficiency: "Asleep while in bed"
+                case .deep: "Deep sleep"
+                case .rem: "REM sleep"
+                case .regularity: "Regular bedtime"
+                }
+            }
+
+            var maxPoints: Double {
+                switch self {
+                case .duration: 50
+                case .efficiency: 20
+                case .deep, .rem, .regularity: 10
+                }
+            }
+
+            /// How full points are earned.
+            var target: String {
+                switch self {
+                case .duration: "Reach your sleep goal"
+                case .efficiency: "90% or more"
+                case .deep: "13–23% of the night"
+                case .rem: "20–25% of the night"
+                case .regularity: "Bedtimes within 15 min over a week"
+                }
+            }
+        }
+
+        var kind: Kind
+        /// Earned, out of `kind.maxPoints`.
+        var points: Double
+        /// What was measured: hours (duration), percent (efficiency, deep, REM) or minutes of spread (regularity).
+        var value: Double
+        var id: Kind { kind }
+    }
+
+    /// In the order of `Part.Kind.allCases`.
+    var parts: [Part]
+
+    var exact: Double { parts.reduce(0) { $0 + $1.points } }
+    var total: Int { Int(exact.rounded()) }
+
+    /// `bedtimes` in minutes after noon, this night's included.
+    init(night: BandNight, goal: Double, bedtimes: [Double]) {
         let asleep = night.asleepHours
         let inBed = night.end.timeIntervalSince(night.start) / 3600
-        let duration = min(asleep / max(goal, 1), 1) * 50
-        let efficiency = min(max((asleep / max(inBed, 0.1) - 0.7) / 0.2, 0), 1) * 20
-        func share(_ stage: SleepStage, _ range: ClosedRange<Double>) -> Double {
+        let efficiency = asleep / max(inBed, 0.1)
+        func share(_ kind: Part.Kind, _ stage: SleepStage, _ range: ClosedRange<Double>) -> Part {
             let percent = night.seconds(in: stage) / 36 / max(asleep, 0.1)
             let outside = max(range.lowerBound - percent, percent - range.upperBound, 0)
-            return max(100 - 5 * outside, 0) / 10
+            return Part(kind: kind, points: max(100 - 5 * outside, 0) / 10, value: percent)
         }
         let spread = (bedtimes.max() ?? 0) - (bedtimes.min() ?? 0)
-        let regularity = min(max((90 - spread) / 75, 0), 1) * 10
-        return duration + efficiency + share(.deep, 13...23) + share(.rem, 20...25) + regularity
+        parts = [
+            Part(kind: .duration, points: min(asleep / max(goal, 1), 1) * 50, value: asleep),
+            Part(kind: .efficiency, points: min(max((efficiency - 0.7) / 0.2, 0), 1) * 20, value: efficiency * 100),
+            share(.deep, .deep, 13...23),
+            share(.rem, .rem, 20...25),
+            Part(kind: .regularity, points: min(max((90 - spread) / 75, 0), 1) * 10, value: spread),
+        ]
+    }
+
+    /// The night that ended on the morning of `day`, or nil when the band didn't record one.
+    init?(band: BandData, day: Date, goal: Double, calendar: Calendar = .current) {
+        guard let night = band.night(endingOn: day) else { return nil }
+        self.init(night: night, goal: goal, bedtimes: Self.bedtimes(band: band, day: day, night: night, calendar: calendar))
+    }
+
+    /// This night's bedtime and those of the six recorded nights before it.
+    static func bedtimes(band: BandData, day: Date, night: BandNight, calendar: Calendar) -> [Double] {
+        (band.nightDays(before: day).suffix(6).compactMap { band.night(endingOn: $0) } + [night])
+            .map { Double($0.start.minutesSinceNoon(calendar)) }
     }
 }
 

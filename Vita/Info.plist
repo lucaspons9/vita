@@ -11,11 +11,11 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Vita reads your walking distance to count how far you walk each day and to spot walks you may want to save as workouts.</string>
+	<string>Vita reads your steps and walking distance to count how much you move each day and to spot walks you may want to save as workouts.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Vita only reads your walking distance and doesn't add or change any data in Apple Health.</string>
+	<string>Vita only reads your steps and walking distance and doesn't add or change any data in Apple Health.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Vita connects to your band to read your heart rate, HRV, stress and sleep.</string>
+	<string>Vita connects to your band to read your heart rate, HRV, stress, sleep, steps and battery.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Vita records what you say you ate, only while the mic button is on, to log your meals.</string>
 	<key>UIBackgroundModes</key>

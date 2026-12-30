@@ -11,6 +11,43 @@ struct BandReading: Equatable, Codable {
     var value: Double
 }
 
+/// Steps the band counted in one 15-minute slot. Decoded from community notes (command 0x43), not yet verified.
+struct BandActivity: Equatable, Codable {
+    /// Start of the slot.
+    var date: Date
+    var steps: Int
+    var kcal: Double
+    var meters: Int
+}
+
+/// A day of the band's step slots added up.
+struct BandActivityDay: Equatable {
+    var steps: Int
+    /// Nil when the band's figure is missing or makes no sense next to its steps.
+    var activeCalories: Int?
+    var meters: Int?
+
+    init(slots: [BandActivity]) {
+        steps = slots.reduce(0) { $0 + $1.steps }
+        let distance = slots.reduce(0) { $0 + $1.meters }
+        meters = distance > 0 ? distance : nil
+        // The unit of the calorie field is unverified: walking is roughly 0.04 kcal a step, so anything far from
+        // that means we read it wrong, and showing nothing beats showing a wrong number.
+        let kcal = slots.reduce(0) { $0 + $1.kcal }
+        activeCalories = steps > 0 && (0.01...0.2).contains(kcal / Double(steps)) ? Int(kcal.rounded()) : nil
+    }
+}
+
+/// The band's battery as it last reported it (command 0x03, unverified).
+struct BandBattery: Equatable, Codable {
+    static let lowPercent = 20
+    var percent: Int
+    /// Nil when the reply doesn't say.
+    var charging: Bool?
+
+    var isLow: Bool { percent < Self.lowPercent }
+}
+
 /// In the order the night chart shows them, top to bottom.
 enum SleepStage: Int, CaseIterable, Identifiable, Codable {
     case awake, rem, light, deep
@@ -65,6 +102,15 @@ struct BandHistory: Codable, Equatable {
     // Optional, so a history saved before they were read still loads.
     var hrv: [BandReading]?
     var stress: [BandReading]?
+    var activity: [BandActivity]?
+    var battery: BandBattery?
+
+    /// The same slot read twice counts once, the newer reading winning.
+    mutating func merge(activity new: [BandActivity], at now: Date) {
+        let oldest = now.addingTimeInterval(-Double(BandHistory.daysKept) * 86_400)
+        activity = Dictionary(((activity ?? []) + new).map { ($0.date, $0) }, uniquingKeysWith: { $1 })
+            .values.filter { $0.date >= oldest }.sorted { $0.date < $1.date }
+    }
 
     mutating func merge(hrv newHRV: [BandReading], stress newStress: [BandReading], at now: Date) {
         let oldest = now.addingTimeInterval(-Double(BandHistory.daysKept) * 86_400)
@@ -88,7 +134,7 @@ struct BandHistory: Codable, Equatable {
 
     /// Days to ask the band for: since the last sync, or all it holds the first time.
     func daysToRead(now: Date, calendar: Calendar = .current) -> Int {
-        guard let lastSync, hrv != nil else { return 7 }
+        guard let lastSync, hrv != nil, activity != nil else { return 7 }
         let since = calendar.dateComponents([.day], from: calendar.startOfDay(for: lastSync), to: calendar.startOfDay(for: now)).day ?? 6
         return min(max(since + 1, 1), 7)
     }
@@ -123,10 +169,13 @@ struct BandData {
     private let nights: [Date: BandNight]
     /// Resting heart rate per night, same keys.
     private let resting: [Date: Double]
+    /// Step slots, keyed by start of day.
+    private let slots: [Date: [BandActivity]]
     private let calendar: Calendar
 
     init(heart: [HeartSample] = [], nights: [BandNight] = [], hrv: [BandReading] = [], stress: [BandReading] = [],
-         calendar: Calendar = .current) {
+         activity: [BandActivity] = [], calendar: Calendar = .current) {
+        slots = Dictionary(grouping: activity.sorted { $0.date < $1.date }) { calendar.startOfDay(for: $0.date) }
         self.hrv = hrv
         self.stress = stress
         let heart = heart.sorted { $0.date < $1.date }
@@ -138,6 +187,20 @@ struct BandData {
             Self.lowestHalfHour(Self.slice(heart, from: night.start, to: night.end))
         }
     }
+
+    /// Days the band counted steps on, oldest first.
+    var activityDays: [Date] { slots.keys.sorted() }
+
+    /// Nil when the band has no step data for `day`.
+    func activity(on day: Date) -> BandActivityDay? {
+        slots[calendar.startOfDay(for: day)].map { BandActivityDay(slots: $0) }
+    }
+
+    /// The 15-minute slots of `day`, oldest first.
+    func activitySlots(on day: Date) -> [BandActivity] { slots[calendar.startOfDay(for: day)] ?? [] }
+
+    /// Wake-up days with a recorded night, oldest first.
+    var recordedNights: [Date] { nights.keys.sorted() }
 
     /// The night that ended on the morning of `day`.
     func night(endingOn day: Date) -> BandNight? { nights[calendar.startOfDay(for: day)] }

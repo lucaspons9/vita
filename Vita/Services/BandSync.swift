@@ -1,7 +1,7 @@
 import CoreBluetooth
 import Foundation
 
-/// Reads heart rate and sleep from an H59 band. It only reads: no clock set, no settings written, nothing deleted.
+/// Reads heart rate, sleep, steps and battery from an H59 band. It only reads: no clock set, no settings written, nothing deleted.
 @MainActor
 final class BandSync: NSObject {
     struct Result {
@@ -9,6 +9,8 @@ final class BandSync: NSObject {
         var nights: [BandNight] = []
         var hrv: [BandReading] = []
         var stress: [BandReading] = []
+        var activity: [BandActivity] = []
+        var battery: BandBattery?
     }
 
     private static let uart = CBUUID(string: "6E40FFF0-B5A3-F393-E0A9-E50E24DCCA9E")
@@ -40,6 +42,13 @@ final class BandSync: NSObject {
         let now = Date.now
         var answered = false
 
+        // A read request with no payload. A band that doesn't answer it just leaves the battery unknown.
+        _ = await request(frame(0x03, []), to: Self.uartWrite) { id, bytes in
+            guard id == Self.uartNotify, let battery = BandDecoder.battery(bytes) else { return false }
+            result.battery = battery
+            return true
+        }
+
         for daysAgo in 0..<days {
             guard let day = calendar.date(byAdding: .day, value: -daysAgo, to: now) else { continue }
             let midnight = calendar.startOfDay(for: day)
@@ -53,6 +62,7 @@ final class BandSync: NSObject {
             if complete { answered = true } else if daysAgo == 0 { break }
             result.stress += await slots(0x37, daysAgo: daysAgo, midnight: midnight, now: now)
             result.hrv += await slots(0x39, daysAgo: daysAgo, midnight: midnight, now: now)
+            result.activity += await steps(daysAgo: daysAgo, midnight: midnight, now: now)
         }
 
         var message: [UInt8] = []
@@ -76,6 +86,16 @@ final class BandSync: NSObject {
             return history.isComplete
         }
         return history.readings(midnight: midnight, now: now)
+    }
+
+    /// Command 0x43 only reads; the bytes after the day are constants from the community notes.
+    private func steps(daysAgo: Int, midnight: Date, now: Date) async -> [BandActivity] {
+        var history = BandDecoder.StepHistory()
+        _ = await request(frame(0x43, [UInt8(daysAgo), 0x0F, 0x00, 0x5F, 0x01]), to: Self.uartWrite) { id, bytes in
+            if id == Self.uartNotify { history.add(bytes) }
+            return history.isComplete
+        }
+        return history.activity(midnight: midnight, now: now)
     }
 
     private func connect() async -> Bool {

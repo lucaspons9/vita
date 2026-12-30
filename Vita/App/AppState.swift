@@ -14,10 +14,11 @@ final class AppState {
         didSet {
             if profile.weightKg != oldValue.weightKg { weighedAt = .now }
             persist()
+            if profile.sleepGoal != oldValue.sleepGoal || profile.birthDate != oldValue.birthDate { updateNightScores() }
         }
     }
     var hasOnboarded: Bool { didSet { persist() } }
-    var focusSleep: Bool { didSet { persist(); refreshNudges() } }
+    var focusSleep: Bool { didSet { persist(); updateNightScores(); refreshNudges() } }
     var healthConnected: Bool { didSet { persist() } }
     /// The notifications set up in You → Notifications.
     var reminders: [Reminder] { didSet { persist(); refreshNudges() } }
@@ -55,8 +56,10 @@ final class AppState {
     var pendingReminder: ReminderType?
     private var nudgeTask: Task<Void, Never>?
 
-    /// Daily walking + running distance from Apple Health, in meters.
-    var walkHistory: [DayStat] = []
+    /// Daily walking + running distance from Apple Health, in meters. Read `walkHistory` instead.
+    private var healthDistance: [DayStat] = []
+    /// Daily steps from Apple Health. Read `stepHistory` instead.
+    private var healthSteps: [DayStat] = []
     /// Nightly sleep as measured by Apple Health (0 when nothing was recorded).
     var healthSleep: [DayStat] = []
     /// Meters walked last week from Monday up to this same weekday and time (Apple Health), for the week comparison.
@@ -64,6 +67,13 @@ final class AppState {
     var healthWorkouts: [Workout] = []
     /// Meters walked in each hour, per day looked at on Home (keyed by start of day).
     private(set) var hourlyWalk: [Date: [DayStat]] = [:]
+    /// Steps in each hour, per day asked for with `loadHourlySteps` (keyed by start of day).
+    private(set) var hourlySteps: [Date: [DayStat]] = [:]
+    /// Where the band stands, for Home's band button.
+    private(set) var bandState = BandState.notPaired
+    /// As last read; nil before the first read that reports it.
+    private(set) var bandBattery: BandBattery?
+    private var nightScores: [Date: NightScores] = [:]
     /// Heart rate and nights from the band (sample ones in the demo).
     private(set) var band = BandData()
     private var bandHistory = BandHistory()
@@ -117,7 +127,7 @@ final class AppState {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
             Keychain.set(Self.ownKeyAccount, nil)
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks", "homeOrder"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks", "homeOrder", "bandPaired"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
             BandHistory.erase()
@@ -163,6 +173,8 @@ final class AppState {
         } else {
             bandHistory = BandHistory.load()
             showBandHistory()
+            bandBattery = bandHistory.battery
+            bandState = !isBandPaired ? .notPaired : isBandFresh ? .synced : .syncing
         }
         // -detectedWalk (screenshots): a walk from yesterday waiting to be saved.
         if isDemo, args.contains("-detectedWalk"),
@@ -204,6 +216,61 @@ final class AppState {
     var proteinToday: Int { todayMeals.reduce(0) { $0 + $1.protein } }
     var carbsToday: Int { todayMeals.reduce(0) { $0 + $1.carbs } }
     var fatToday: Int { todayMeals.reduce(0) { $0 + $1.fat } }
+    /// Daily walking distance in meters, oldest first: the band's on days it counted steps, else Apple Health's.
+    var walkHistory: [DayStat] {
+        bySource(healthDistance) { Double($0.meters ?? Int(Double($0.steps) / Double(Plan.stepsPerKm) * 1000)) }
+    }
+    /// Daily steps, oldest first, with the same one-source-a-day rule.
+    var stepHistory: [DayStat] { bySource(healthSteps) { Double($0.steps) } }
+
+    /// One source per day, never added together.
+    private func bySource(_ health: [DayStat], band value: (BandActivityDay) -> Double) -> [DayStat] {
+        let cal = Calendar.current
+        var byDay = Dictionary(health.map { (cal.startOfDay(for: $0.date), $0.value) }, uniquingKeysWith: { $1 })
+        for day in band.activityDays {
+            if let activity = band.activity(on: day) { byDay[day] = value(activity) }
+        }
+        return byDay.sorted { $0.key < $1.key }.map { DayStat(date: $0.key, value: $0.value) }
+    }
+
+    /// Steps, calories burned and where they come from, for one day.
+    func activity(on day: Date = .now) -> DayActivity {
+        let cal = Calendar.current
+        let start = cal.startOfDay(for: day)
+        if let b = band.activity(on: day) {
+            return DayActivity(date: start, steps: b.steps, activeCalories: b.activeCalories, meters: b.meters, source: .band)
+        }
+        let steps = healthSteps.first { cal.isDate($0.date, inSameDayAs: day) }.map { Int($0.value) } ?? 0
+        let meters = healthDistance.first { cal.isDate($0.date, inSameDayAs: day) }.map { Int($0.value) } ?? 0
+        return DayActivity(date: start, steps: steps > 0 ? steps : nil, activeCalories: nil,
+                           meters: meters > 0 ? meters : nil, source: steps > 0 || meters > 0 ? .health : nil)
+    }
+
+    // MARK: Sleep quality and Recovery
+
+    /// Sleep quality of the night that ended on the morning of `day`. Nil without the band, without a night, or
+    /// once you've corrected that night by hand.
+    func sleepScore(on day: Date = .now) -> SleepScore? {
+        guard bandPaired, sleepLog(for: day) == nil else { return nil }
+        return SleepScore(band: band, day: day, goal: plan.sleepHours)
+    }
+
+    /// Nil without the band or without a night for `day`; `score` stays nil until there are enough nights.
+    func recovery(on day: Date = .now) -> Recovery? {
+        guard bandPaired else { return nil }
+        return Recovery(band: band, day: day, sleepGoal: plan.sleepHours)
+    }
+
+    /// Scores of every recorded night, worked out once rather than on every redraw.
+    private func updateNightScores() {
+        let goal = plan.sleepHours
+        nightScores = Dictionary(band.recordedNights.compactMap { day -> (Date, NightScores)? in
+            guard let recovery = Recovery(band: band, day: day, sleepGoal: goal) else { return nil }
+            return (day, NightScores(sleep: recovery.sleepQuality.total, recovery: recovery.score,
+                                     restingHeartRate: band.restingHeartRate(on: day)))
+        }, uniquingKeysWith: { $1 })
+    }
+
     /// Walked today, in meters.
     var walkMetersToday: Int { Int(walkHistory.last.map { Calendar.current.isDateInToday($0.date) ? $0.value : 0 } ?? 0) }
     var walkedKmToday: Double { Double(walkMetersToday) / 1000 }
@@ -304,14 +371,18 @@ final class AppState {
         let dayMeals = meals.filter { cal.isDate($0.date, inSameDayAs: day) }
         let sleep = sleepHistory.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
         let walk = walkHistory.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
-        return score(meals: dayMeals, sleep: sleep, walkMeters: Int(walk), workoutMinutes: workoutMinutes(on: day), progress: progress)
+        let steps = stepHistory.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
+        return score(meals: dayMeals, sleep: sleep, walkMeters: Int(walk), steps: Int(steps),
+                     workoutMinutes: workoutMinutes(on: day), progress: progress)
     }
 
-    private func score(meals dayMeals: [Meal], sleep: Double, walkMeters: Int, workoutMinutes: Int, progress: Double) -> VitaScore {
+    private func score(meals dayMeals: [Meal], sleep: Double, walkMeters: Int, steps: Int, workoutMinutes: Int,
+                       progress: Double) -> VitaScore {
         let p = plan
         return VitaScore.make(.init(
             sleepHours: sleep, sleepGoal: p.sleepHours,
-            walkMeters: walkMeters, walkGoalMeters: p.walkMeters,
+            // Only the ratio counts, so steps go in as they are when there's a count.
+            walkMeters: steps > 0 ? steps : walkMeters, walkGoalMeters: steps > 0 ? p.stepGoal : p.walkMeters,
             calories: dayMeals.reduce(0) { $0 + $1.calories }, calorieGoal: p.calories,
             protein: dayMeals.reduce(0) { $0 + $1.protein }, proteinGoal: p.protein,
             mealHealth: dayMeals.isEmpty ? nil : Double(dayMeals.reduce(0) { $0 + $1.healthScore }) / Double(dayMeals.count),
@@ -323,7 +394,8 @@ final class AppState {
 
     var insightGoals: InsightGoals {
         let p = plan
-        return InsightGoals(sleepHours: p.sleepHours, walkMeters: p.walkMeters, calories: p.calories, protein: p.protein,
+        return InsightGoals(sleepHours: p.sleepHours, walkMeters: p.walkMeters, steps: p.stepGoal,
+                            calories: p.calories, protein: p.protein,
                             weeklyWorkoutMinutes: p.weeklyActiveMinutes)
     }
 
@@ -333,9 +405,10 @@ final class AppState {
         let today = cal.startOfDay(for: .now)
         let sleep = Dictionary(sleepHistory.filter { $0.value > 0 }.map { (cal.startOfDay(for: $0.date), $0.value) }, uniquingKeysWith: { $1 })
         let walks = Dictionary(walkHistory.filter { $0.value > 0 }.map { (cal.startOfDay(for: $0.date), Int($0.value)) }, uniquingKeysWith: { $1 })
+        let stepsByDay = Dictionary(stepHistory.filter { $0.value > 0 }.map { (cal.startOfDay(for: $0.date), Int($0.value)) }, uniquingKeysWith: { $1 })
         let mealsByDay = Dictionary(grouping: meals) { cal.startOfDay(for: $0.date) }
         let minutesByDay = Dictionary(grouping: workouts) { cal.startOfDay(for: $0.date) }.mapValues { $0.reduce(0) { $0 + $1.minutes } }
-        let firstData = (Array(sleep.keys) + Array(walks.keys) + Array(mealsByDay.keys) + Array(minutesByDay.keys)).min() ?? today
+        let firstData = (Array(sleep.keys) + Array(walks.keys) + Array(stepsByDay.keys) + Array(mealsByDay.keys) + Array(minutesByDay.keys)).min() ?? today
         let start = max(firstData, cal.date(byAdding: .day, value: -365, to: today) ?? firstData)
         let progress = dayProgress
 
@@ -344,11 +417,17 @@ final class AppState {
         while day <= today {
             let dayMeals = mealsByDay[day] ?? []
             let s = sleep[day] ?? 0, st = walks[day] ?? 0, w = minutesByDay[day] ?? 0
-            let hasData = !dayMeals.isEmpty || s > 0 || st > 0 || w > 0
-            let score = hasData ? score(meals: dayMeals, sleep: s, walkMeters: st, workoutMinutes: w, progress: day == today ? progress : 1) : nil
-            out.append(DaySummary(date: day, score: score, sleepHours: s, walkMeters: st, workoutMinutes: w,
+            let steps = stepsByDay[day] ?? 0
+            let hasData = !dayMeals.isEmpty || s > 0 || st > 0 || steps > 0 || w > 0
+            let score = hasData ? score(meals: dayMeals, sleep: s, walkMeters: st, steps: steps, workoutMinutes: w,
+                                        progress: day == today ? progress : 1) : nil
+            let night = nightScores[day]
+            out.append(DaySummary(date: day, score: score, sleepHours: s, walkMeters: st, steps: steps, workoutMinutes: w,
                                   calories: dayMeals.reduce(0) { $0 + $1.calories },
-                                  protein: dayMeals.reduce(0) { $0 + $1.protein }, mealCount: dayMeals.count))
+                                  protein: dayMeals.reduce(0) { $0 + $1.protein }, mealCount: dayMeals.count,
+                                  activeCalories: band.activity(on: day)?.activeCalories,
+                                  sleepScore: night.flatMap { sleepLog(for: day) == nil ? $0.sleep : nil }, recovery: night?.recovery,
+                                  restingHeartRate: night?.restingHeartRate))
             guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
             day = next
         }
@@ -606,9 +685,11 @@ final class AppState {
     func refreshHealth() async {
         if !isDemo, healthConnected {
             async let walks = health.dailyDistance(days: Self.historyDays)
+            async let steps = health.dailySteps(days: Self.historyDays)
             let week = Self.weekSoFar()
             async let lastWeekWalk = health.distance(from: week.lastWeekStart, to: week.sameMomentLastWeek)
-            walkHistory = await walks
+            healthDistance = await walks
+            healthSteps = await steps
             walkLastWeekByNow = await lastWeekWalk
             let cal = Calendar.current
             if let since = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: .now)) {
@@ -618,36 +699,137 @@ final class AppState {
         updateWidget()
     }
 
-    /// Reads the band when Vita comes to the front. Quietly does nothing when it's out of reach, or when Bluetooth
-    /// was never allowed.
-    func syncBand() async {
-        guard !isDemo, BandSync.isAllowed, !isSyncingBand, Date.now.timeIntervalSince(bandTried) > 60 else { return }
+    /// Shows Apple's permission sheet for anything added since Health was connected (steps). iOS only shows it for
+    /// types it hasn't asked about, so calling this again does nothing. Only from the foreground.
+    func askForNewHealthPermissions() async {
+        guard healthConnected, !isDemo, !voiceDemo else { return }
+        _ = await health.requestAuthorization()
+    }
+
+    // MARK: Band
+
+    /// A band is set up on this iPhone. Without one, Home hides the Body card and Recovery.
+    var bandPaired: Bool { bandState != .notPaired }
+
+    /// Saved choice; before there is one, a band that was already allowed or read counts.
+    private var isBandPaired: Bool {
+        defaults.object(forKey: "bandPaired") as? Bool ?? (BandSync.isAllowed || bandHistory.lastSync != nil)
+    }
+
+    private var isBandFresh: Bool {
+        bandLastSync.map { Date.now.timeIntervalSince($0) < BandState.freshFor } ?? false
+    }
+
+    /// "Connect your band": remembers it and reads it. The first time, iOS asks for Bluetooth.
+    func pairBand() async {
+        if isDemo {
+            bandState = .synced
+            bandBattery = BandDemo.battery
+            return
+        }
+        defaults.set(true, forKey: "bandPaired")
+        bandState = .syncing
+        await syncBand(force: true)
+    }
+
+    /// Stops reading the band. What was already read stays.
+    func forgetBand() {
+        bandState = .notPaired
+        bandBattery = nil
+        guard !isDemo else { return }
+        defaults.set(false, forKey: "bandPaired")
+        bandHistory.battery = nil
+        bandHistory.save()
+    }
+
+    /// Reads the band, retrying for about 30 s before giving up. Does nothing without a paired band.
+    /// `force` (a tap on "Sync") skips the once-a-minute limit.
+    func syncBand(force: Bool = false) async {
+        guard !isDemo, !isSyncingBand else { return }
+        guard isBandPaired else { bandState = .notPaired; return }
+        guard force || Date.now.timeIntervalSince(bandTried) > 60 else { return }
         isSyncingBand = true
         defer { isSyncingBand = false }
+        bandState = .syncing
+        let started = Date.now
+        let days = bandHistory.daysToRead(now: .now)
+        var result: BandSync.Result?
+        while true {
+            result = await BandSync().read(days: days)
+            if result != nil || Date.now.timeIntervalSince(started) >= BandState.giveUpAfter { break }
+            try? await Task.sleep(for: .seconds(2))
+            if !isBandPaired { break }
+        }
         bandTried = .now
-        guard let result = await BandSync().read(days: bandHistory.daysToRead(now: .now)) else { return }
+        // Forgotten while we were reading.
+        guard isBandPaired else { bandState = .notPaired; return }
+        guard let result else { bandState = .failed; return }
         // Animated, so the numbers on Home roll to their new values.
         withAnimation(.smooth(duration: 0.8)) {
             bandHistory.merge(heart: result.heart, nights: result.nights, at: .now)
             bandHistory.merge(hrv: result.hrv, stress: result.stress, at: .now)
+            bandHistory.merge(activity: result.activity, at: .now)
+            if let battery = result.battery { bandHistory.battery = battery }
+            bandBattery = bandHistory.battery
             showBandHistory()
+            bandState = .synced
             bandUpdates += 1
         }
         bandHistory.save()
         updateWidget()
     }
 
+    /// While the app is in front: reads the band now, and again once the data is 15 minutes old. After a failure it
+    /// waits for the next open or a tap, so the dot doesn't keep switching between red and yellow.
+    func keepBandFresh() async {
+        guard !isDemo else { return }
+        // Its own task: leaving the foreground must not cut a read short and count it as a failure.
+        await Task { await syncBand() }.value
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(60))
+            guard !Task.isCancelled else { return }
+            if bandState == .synced, !isBandFresh { await Task { await syncBand() }.value }
+        }
+    }
+
     /// Band nights also count as measured sleep for the score, the week's dots, Stats and the widgets.
     private func showBandHistory() {
         band = BandData(heart: bandHistory.heart, nights: bandHistory.nights,
-                        hrv: bandHistory.hrv ?? [], stress: bandHistory.stress ?? [])
+                        hrv: bandHistory.hrv ?? [], stress: bandHistory.stress ?? [],
+                        activity: bandHistory.activity ?? [])
         healthSleep = bandHistory.nights.map { DayStat(date: Calendar.current.startOfDay(for: $0.end), value: $0.asleepHours) }
+        updateNightScores()
+    }
+
+    /// Steps hour by hour, from the day's one source. Ask again after `bandUpdates` changes.
+    func loadHourlySteps(for day: Date) async {
+        let cal = Calendar.current
+        let day = cal.startOfDay(for: day)
+        let slots = band.activitySlots(on: day)
+        if !slots.isEmpty {
+            hourlySteps[day] = Dictionary(grouping: slots) { cal.dateInterval(of: .hour, for: $0.date)?.start ?? $0.date }
+                .map { DayStat(date: $0.key, value: Double($0.value.reduce(0) { $0 + $1.steps })) }
+                .sorted { $0.date < $1.date }
+        } else if isDemo {
+            let total = healthSteps.first { cal.isDate($0.date, inSameDayAs: day) }?.value ?? 0
+            hourlySteps[day] = BandDemo.hourlyWalk(total: total, on: day)
+        } else if healthConnected {
+            let hours = await health.hourlySteps(on: day)
+            guard !Task.isCancelled else { return }
+            hourlySteps[day] = hours
+        }
     }
 
     /// Walking hour by hour for Home's Activity section.
     func loadHourlyWalk(for day: Date) async {
         let day = Calendar.current.startOfDay(for: day)
-        if isDemo {
+        let slots = band.activitySlots(on: day)
+        if !slots.isEmpty, !isDemo {
+            let cal = Calendar.current
+            hourlyWalk[day] = Dictionary(grouping: slots) { cal.dateInterval(of: .hour, for: $0.date)?.start ?? $0.date }
+                .map { DayStat(date: $0.key, value: Double($0.value.reduce(0) { $0 + $1.meters })) }
+                .sorted { $0.date < $1.date }
+        } else if isDemo {
             let total = walkHistory.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value ?? 0
             hourlyWalk[day] = BandDemo.hourlyWalk(total: total, on: day)
         } else if healthConnected {
@@ -682,11 +864,11 @@ final class AppState {
     private var weekRecap: String {
         let start = Self.weekSoFar().start
         let nights = sleepHistory.filter { $0.date >= start && $0.value > 0 }.map(\.value)
-        let walked = walkHistory.filter { $0.date >= start && Int($0.value) >= plan.walkMeters }.count
+        let walked = stepHistory.filter { $0.date >= start && Int($0.value) >= plan.stepGoal }.count
         let count = weekWorkouts.count
         var parts: [String] = []
         if !nights.isEmpty { parts.append("Sleep \(Coach.formatHours(nights.reduce(0, +) / Double(nights.count))) a night") }
-        if healthConnected { parts.append("walking goal met \(walked) \(walked == 1 ? "day" : "days")") }
+        if healthConnected || !band.activityDays.isEmpty { parts.append("step goal met \(walked) \(walked == 1 ? "day" : "days")") }
         parts.append("\(count) \(count == 1 ? "workout" : "workouts")")
         let text = parts.joined(separator: ", ") + "."
         return text.prefix(1).uppercased() + text.dropFirst()
@@ -1040,7 +1222,8 @@ final class AppState {
         let walkWeekKm = walkHistory.filter { $0.date >= week.start }.reduce(0) { $0 + $1.value } / 1000
         var walkLastWeekKm: Double?
         if comparable {
-            if let measured = walkLastWeekByNow {
+            // Health's time-of-day figure only compares fairly when the band counted neither week.
+            if let measured = walkLastWeekByNow, !band.activityDays.contains(where: { $0 >= week.lastWeekStart }) {
                 walkLastWeekKm = measured / 1000
             } else if walkHistory.contains(where: { $0.date <= week.lastWeekStart }) {
                 // No time-of-day figure (demo): whole days before, plus the share of that day gone by now.
@@ -1063,7 +1246,7 @@ final class AppState {
         let lastToday = workouts.last { cal.isDateInToday($0.date) }
         let week = weekComparison
         return WidgetSnapshot(calories: caloriesToday, calorieGoal: plan.calories,
-                              // Steps are no longer read; the widget shows walkedKm / walkGoalKm.
+                              // Unused: the widgets show walkedKm / walkGoalKm.
                               steps: 0, stepGoal: 0,
                               sleepHours: lastNightSleep, sleepGoal: plan.sleepHours,
                               nextTitle: next?.title ?? "", nextDetail: next?.detail ?? "",
@@ -1159,7 +1342,7 @@ final class AppState {
         loggedMeals = demoMeals
         let dayFraction = min(max(Double(now - profile.wakeMinutes) / Double(16 * 60), 0.05), 1)
         // Today runs behind on walking so the move nudge can be seen in the afternoon.
-        walkHistory = (0..<Self.demoDays).reversed().compactMap { offset in
+        healthDistance = (0..<Self.demoDays).reversed().compactMap { offset in
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
             // A few rough days so the calendar and best/worst insights have something to show,
             // and a slow wave over the weeks so Trends has a shape.
@@ -1191,9 +1374,55 @@ final class AppState {
             return Workout(date: day.addingTimeInterval(18.5 * 3600), kind: kind, minutes: minutes,
                            calories: Int(kind.met * profile.weightKg * Double(minutes) / 60), fromHealth: true)
         }
+        healthSteps = healthDistance.map { DayStat(date: $0.date, value: ($0.value * BandDemo.stepsPerMeter).rounded()) }
         bandHistory.lastSync = .now
-        band = BandDemo.make(sleep: Array(healthSleep.suffix(35)), workouts: workoutLogs + healthWorkouts, wakeMinutes: profile.wakeMinutes)
+        bandState = .synced
+        bandBattery = BandDemo.battery
+        band = BandDemo.make(sleep: Array(healthSleep.suffix(35)), walks: Array(healthDistance.suffix(35)),
+                             workouts: workoutLogs + healthWorkouts, wakeMinutes: profile.wakeMinutes)
+        updateNightScores()
     }
+}
+
+/// The band button's state.
+enum BandState: Equatable {
+    case notPaired
+    /// Looking, connecting or reading (yellow).
+    case syncing
+    /// Read in the last 15 minutes (green).
+    case synced
+    /// Couldn't be reached after about 30 s of retries (red).
+    case failed
+
+    static let freshFor: TimeInterval = 15 * 60
+    static let giveUpAfter: TimeInterval = 30
+}
+
+enum DataSource: String, Equatable {
+    case band, health
+
+    var label: String {
+        switch self {
+        case .band: "Band"
+        case .health: "Apple Health"
+        }
+    }
+}
+
+/// One day's movement from one source. Values are nil when unknown.
+struct DayActivity: Equatable {
+    var date: Date
+    var steps: Int?
+    /// Only the band provides it, as an estimate.
+    var activeCalories: Int?
+    var meters: Int?
+    var source: DataSource?
+}
+
+private struct NightScores {
+    var sleep: Int
+    var recovery: Int?
+    var restingHeartRate: Double?
 }
 
 struct VoiceLogRequest: Equatable {

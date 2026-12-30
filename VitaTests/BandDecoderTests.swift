@@ -51,10 +51,47 @@ final class BandDecoderTests: XCTestCase {
         XCTAssertEqual(history.samples(midnight: today, now: today.addingTimeInterval(900)).count, 2)
     }
 
+    /// A day of steps as published for a related device (colmi_r02_client).
+    func testStepFrames() {
+        var history = BandDecoder.StepHistory()
+        history.add(frame([0x43, 0xF0, 0x02, 0x01]))
+        XCTAssertFalse(history.isComplete)
+        history.add(frame([0x43, 0x23, 0x08, 0x13, 0x10, 0x00, 0x02, 0xC8, 0x00, 0x30, 0x00, 0x1B, 0x00]))
+        XCTAssertFalse(history.isComplete)
+        history.add(frame([0x43, 0x23, 0x08, 0x13, 0x14, 0x01, 0x02, 0xB6, 0x18, 0xAA, 0x04, 0x69, 0x03]))
+        XCTAssertTrue(history.isComplete)
+        let slots = history.activity(midnight: today, now: today.addingTimeInterval(86_400))
+        XCTAssertEqual(slots.map(\.steps), [48, 1194])
+        XCTAssertEqual(slots.map(\.meters), [27, 873])
+        XCTAssertEqual(slots.map { $0.date.timeIntervalSince(today) }, [4 * 3600, 5 * 3600])
+        XCTAssertEqual(slots[0].kcal, 2, accuracy: 0.001)
+        let day = BandActivityDay(slots: slots)
+        XCTAssertEqual(day.steps, 1242)
+        XCTAssertEqual(day.activeCalories, 65)
+    }
+
+    func testNoStepsAndOddCalories() {
+        var history = BandDecoder.StepHistory()
+        history.add(frame([0x43, 0xFF]))
+        XCTAssertTrue(history.isComplete)
+        XCTAssertTrue(history.activity(midnight: today, now: today).isEmpty)
+        // Calories far from what the steps could burn are left unknown.
+        XCTAssertNil(BandActivityDay(slots: [BandActivity(date: today, steps: 100, kcal: 900, meters: 70)]).activeCalories)
+    }
+
+    func testBatteryReply() {
+        XCTAssertEqual(BandDecoder.battery(frame([0x03, 64, 0])), BandBattery(percent: 64, charging: false))
+        XCTAssertEqual(BandDecoder.battery(frame([0x03, 15, 1])), BandBattery(percent: 15, charging: true))
+        XCTAssertNil(BandDecoder.battery(frame([0x03, 200, 0])))
+        XCTAssertNil(BandDecoder.battery(frame([0x15, 64, 0])))
+    }
+
     func testSameReadingTwiceCountsOnce() {
         var history = BandHistory()
         let sample = HeartSample(date: today, bpm: 60)
         history.merge(heart: [sample], nights: [], at: today, calendar: cal)
+        history.merge(hrv: [], stress: [], at: today)
+        history.merge(activity: [], at: today)
         history.merge(heart: [sample], nights: [], at: today.addingTimeInterval(60), calendar: cal)
         XCTAssertEqual(history.heart, [sample])
         XCTAssertEqual(history.daysToRead(now: today.addingTimeInterval(86_400), calendar: cal), 2)

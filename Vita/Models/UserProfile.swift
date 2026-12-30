@@ -111,6 +111,11 @@ struct UserProfile: Codable, Equatable {
     var usesMetric: Bool = Locale.current.measurementSystem == .metric
     /// Weekly workout minutes chosen by the user; nil means the recommendation for their goal.
     var weeklyActiveGoal: Int?
+    /// Goals chosen by the user (You → Goals); nil means the one worked out from the profile.
+    /// Optional, so profiles saved before they existed still load.
+    var calorieGoal: Int?
+    var stepGoal: Int?
+    var sleepGoal: Double?
     /// Foods you don't eat (You → Foods you don't eat), e.g. "Pork", "Mushrooms". Optional in storage so
     /// profiles saved before it existed still load.
     var avoidFoodsSaved: [String]?

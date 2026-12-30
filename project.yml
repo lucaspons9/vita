@@ -58,6 +58,9 @@ targets:
       - Vita/Models/BandData.swift
       - Vita/Models/HeartDay.swift
       - Vita/Models/BandDecoder.swift
+      - Vita/Models/Recovery.swift
+      - Vita/Models/UserProfile.swift
+      - Vita/Models/Plan.swift
       - Vita/Services/ReminderPlanner.swift
       - Vita/Models/Reminder.swift
       - Vita/Services/WalkDetector.swift

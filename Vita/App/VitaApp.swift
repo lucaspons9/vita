@@ -24,6 +24,10 @@ struct VitaApp: App {
             .environment(state)
             // The AI features subscription (voice + AI food logging) is known before any log sheet opens.
             .task { await state.pro.load() }
+            // Cancelled and restarted as the app leaves and returns to the front.
+            .task(id: scenePhase == .active && state.hasOnboarded) {
+                if scenePhase == .active, state.hasOnboarded { await state.keepBandFresh() }
+            }
             // Set on the windows rather than with preferredColorScheme, which doesn't reliably go back to System.
             .onAppear { applyAppearance() }
             .onChange(of: appearance) { _, _ in
@@ -44,11 +48,14 @@ struct VitaApp: App {
                     state.reloadShared()
                     Task {
                         await state.pro.refresh()
+                        await state.askForNewHealthPermissions()
                         await state.refreshHealth()
                         state.refreshNudges()
                         await state.askForReminderPermission()
                     }
                 case .background:
+                    // Goals may have changed since the last refresh.
+                    state.updateWidget()
                     AppState.scheduleBackgroundRefresh()
                 default:
                     break
