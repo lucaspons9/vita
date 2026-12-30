@@ -40,5 +40,14 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Personalised:** advice is based on your own usual and your goals.
 - **Open:** what the hero contains, what it shows without band data, and what happens to the swipeable Recovery card.
 
+### 7. The hero is a coach (direction, design open)
+- It sums up the day and gives the main suggestions, showing what went well as well as what is missing.
+- Little text. Layout still to be designed; fixed or sliding suggestions is open.
+- Below it: heart rate, sleep, food, activity.
+- **Open:** show HRV on the sleep card (it is measured overnight).
+
+### To do later
+- Tapping the hero opens a Coach screen. To be designed.
+
 ## Stats
 Parked. To discuss after Home.
