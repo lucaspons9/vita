@@ -33,6 +33,7 @@ struct WorkoutLogSheet: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("What did you do?")
                 .font(.system(size: 24, weight: .bold))
+                .frame(maxWidth: .infinity)
                 .padding(.top, 40)
 
             DayPicker(day: $day)
@@ -98,16 +99,9 @@ struct WorkoutLogSheet: View {
                 dismiss()
             } label: {
                 Text("Save")
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 56)
-                    .foregroundStyle(Palette.onInk)
-                    .contentShape(Capsule())
-                    .vitaGlass(in: Capsule(), tint: Palette.ink, interactive: true)
             }
-            .buttonStyle(PressDownStyle())
+            .buttonStyle(PrimaryButtonStyle())
             .disabled(kind == nil)
-            .opacity(kind == nil ? 0.4 : 1)
             .accessibilityIdentifier("save-workout")
         }
         .foregroundStyle(Palette.ink)
@@ -116,6 +110,7 @@ struct WorkoutLogSheet: View {
         .animation(.snappy(duration: 0.25), value: picks)
         .sensoryFeedback(.impact(weight: .medium), trigger: picks)
         .onAppear { if found == nil { kind = state.workoutLogs.last?.kind } }
+        .logSheetStyle()
     }
 }
 

@@ -1,8 +1,8 @@
 import Charts
 import SwiftUI
 
-/// One day's heart rate, midnight to midnight, filling in as the day goes. A faint line shows your usual day and
-/// the night is shaded.
+/// One day's heart rate, midnight to midnight, filling in as the day goes. A gray band shows your usual
+/// range and the night is shaded and named.
 struct DayHeartChart: View {
     var band: BandData
     var day: Date
@@ -13,11 +13,18 @@ struct DayHeartChart: View {
     var floatingReadout = false
     @State private var picked: HeartSample?
 
+    /// Your usual range around one half hour.
+    private struct Usual {
+        var date: Date
+        var low: Double
+        var high: Double
+    }
+
     private struct Series {
         var start: Date
         var end: Date
         var runs: [[HeartSample]]
-        var usual: [[HeartSample]]
+        var usual: [[Usual]]
         var nights: [DateInterval]
         var range: ClosedRange<Double>
     }
@@ -46,21 +53,13 @@ struct DayHeartChart: View {
         let start = cal.startOfDay(for: day)
         let end = cal.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
         let samples = band.heart(from: start, to: min(end, .now)).filter { $0.date < end }
-        let runs = HeartDay.runs(HeartDay.averaged(samples, from: start, every: 30 * 60), maxGap: 60 * 60)
-
-        // Your usual day: each half hour averaged over the two weeks before, once there are a few days.
-        let before = cal.date(byAdding: .day, value: -14, to: start) ?? start
-        let earlier = band.heart(from: before, to: start).filter { $0.date < start }
-        var usual: [[HeartSample]] = []
-        if Set(earlier.map { cal.startOfDay(for: $0.date) }).count >= 3 {
-            let buckets = Dictionary(grouping: earlier) { Int($0.date.timeIntervalSince(cal.startOfDay(for: $0.date)) / 1800) }
-            let line = buckets.filter { $0.key < 48 }.map { bucket, group in
-                HeartSample(date: start.addingTimeInterval((Double(bucket) + 0.5) * 1800),
-                            bpm: group.reduce(0) { $0 + $1.bpm } / Double(group.count))
-            }
-            .sorted { $0.date < $1.date }
-            usual = HeartDay.runs(line, maxGap: 60 * 60)
+        var runs = HeartDay.runs(HeartDay.averaged(samples, from: start, every: 30 * 60), maxGap: 60 * 60)
+        // The line ends on the latest reading itself, not on its half hour's average.
+        if let latest = samples.last, let end = runs.last?.last, latest.date > end.date {
+            runs[runs.count - 1].append(latest)
         }
+
+        let usual = usualRange(from: start)
 
         // This morning's night from the left edge, and tonight's if it began before midnight.
         var nights: [DateInterval] = []
@@ -71,9 +70,56 @@ struct DayHeartChart: View {
             nights.append(DateInterval(start: night.start, end: end))
         }
 
-        let values = (runs + usual).joined().map(\.bpm)
+        let values = runs.joined().map(\.bpm) + usual.joined().flatMap { [$0.low, $0.high] }
         let range = ((values.min() ?? 50) - 6)...max((values.max() ?? 100) + 8, 115)
         return Series(start: start, end: end, runs: runs, usual: usual, nights: nights, range: range)
+    }
+
+    /// Where you usually are around each half hour, from the two weeks before `start` (three days at least). It
+    /// pools the hour and a half either side, spans the middle 60% of days and is never narrower than
+    /// `narrowest`, then is evened out so it reads as a calm band rather than a second heart line.
+    private func usualRange(from start: Date) -> [[Usual]] {
+        let cal = Calendar.current
+        let before = cal.date(byAdding: .day, value: -14, to: start) ?? start
+        let earlier = band.heart(from: before, to: start).filter { $0.date < start }
+        var buckets: [Int: [Date: [Double]]] = [:]
+        for sample in earlier {
+            let day = cal.startOfDay(for: sample.date)
+            buckets[Int(sample.date.timeIntervalSince(day) / 1800), default: [:]][day, default: []].append(sample.bpm)
+        }
+        let points: [Usual] = (0..<48).compactMap { bucket in
+            guard buckets[bucket] != nil else { return nil }
+            var days: [Date: [Double]] = [:]
+            for near in (bucket - 3)...(bucket + 3) {
+                days.merge(buckets[near] ?? [:], uniquingKeysWith: +)
+            }
+            guard days.count >= 3 else { return nil }
+            let sorted = days.values.map { $0.reduce(0, +) / Double($0.count) }.sorted()
+            func quantile(_ q: Double) -> Double {
+                let position = q * Double(sorted.count - 1)
+                let below = Int(position), above = min(below + 1, sorted.count - 1)
+                return sorted[below] + (sorted[above] - sorted[below]) * (position - Double(below))
+            }
+            let narrowest = 14.0
+            let low = quantile(0.2), high = quantile(0.8)
+            let widen = max(narrowest - (high - low), 0) / 2
+            return Usual(date: start.addingTimeInterval((Double(bucket) + 0.5) * 1800),
+                         low: low - widen, high: high + widen)
+        }
+        let runs: [[Usual]] = points.reduce(into: []) { runs, point in
+            if let last = runs.last?.last, point.date.timeIntervalSince(last.date) <= 3600 {
+                runs[runs.count - 1].append(point)
+            } else {
+                runs.append([point])
+            }
+        }
+        return runs.map { run in
+            run.indices.map { i in
+                let near = run[max(i - 2, 0)...min(i + 2, run.count - 1)]
+                return Usual(date: run[i].date, low: near.reduce(0) { $0 + $1.low } / Double(near.count),
+                             high: near.reduce(0) { $0 + $1.high } / Double(near.count))
+            }
+        }
     }
 
     private func chart(_ data: Series) -> some View {
@@ -84,8 +130,24 @@ struct DayHeartChart: View {
                               yStart: .value("Lowest", data.range.lowerBound), yEnd: .value("Highest", data.range.upperBound))
                     .foregroundStyle(Palette.night)
                     .cornerRadius(6)
+                    .annotation(position: .overlay, alignment: .top) {
+                        // Too narrow for the word when tonight has only just begun.
+                        if night.duration >= 2 * 3600 {
+                            Text("Sleep")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Palette.secondary)
+                                .padding(.top, 4)
+                        }
+                    }
             }
-            lines(data.usual, name: "usual", color: Palette.secondary.opacity(0.35), width: 1.5)
+            ForEach(Array(data.usual.enumerated()), id: \.offset) { index, run in
+                ForEach(run, id: \.date) { point in
+                    AreaMark(x: .value("Time", point.date), yStart: .value("Usual low", point.low),
+                             yEnd: .value("Usual high", point.high), series: .value("Stretch", "usual\(index)"))
+                        .interpolationMethod(.monotone)
+                        .foregroundStyle(Palette.secondary.opacity(0.28))
+                }
+            }
             lines(data.runs, name: "today", color: Palette.heart, width: 2.2)
             ForEach(workouts) { workout in
                 peak(workout, data)
@@ -94,6 +156,15 @@ struct DayHeartChart: View {
                 PointMark(x: .value("Time", last.date), y: .value("Heart rate", last.bpm))
                     .symbolSize(50)
                     .foregroundStyle(Palette.heart)
+                    // Today only, and out of the way while you read another moment.
+                    .annotation(position: data.end.timeIntervalSince(last.date) < 3 * 3600 ? .leading : .trailing, spacing: 4) {
+                        if picked == nil, Calendar.current.isDateInToday(day) {
+                            Text("\(Int(last.bpm.rounded()))")
+                                .font(.system(size: 12, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(Palette.heart)
+                        }
+                    }
             }
             if let picked {
                 RuleMark(x: .value("Time", picked.date))

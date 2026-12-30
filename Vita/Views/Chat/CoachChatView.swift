@@ -1,15 +1,12 @@
 import SwiftUI
 
-/// The coach: ask about your own data, typing or talking. Presented as a sheet from Stats and from Home.
+/// The coach: ask about your own data, typing or talking. A sheet from Home; Stats shows it in place.
 struct CoachChatView: View {
-    /// Start listening as soon as it opens (the mic on the ask bar).
-    private let startRecording: Bool
     private let focusInput: Bool
 
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
-    @State private var recorder = AudioRecorder()
     @State private var askAI = false
     @State private var showPaywall = false
     @FocusState private var focused: Bool
@@ -17,13 +14,11 @@ struct CoachChatView: View {
 
     private var chat: CoachChat { .shared }
 
-    init(startRecording: Bool = false, focusInput: Bool = false) {
-        self.startRecording = startRecording
+    init(focusInput: Bool = false) {
         self.focusInput = focusInput
     }
 
     private var allowed: Bool { state.aiConsent && state.aiHealthConsent }
-    private var ready: Bool { state.aiUnlocked && allowed }
 
     var body: some View {
         NavigationStack {
@@ -57,16 +52,7 @@ struct CoachChatView: View {
         .onAppear {
             chat.prepare(for: state)
             chat.report(nil)
-            recorder.onLimit = { sendRecording() }
         }
-        .task {
-            guard ready, startRecording else { return }
-            // After the sheet has settled.
-            try? await Task.sleep(for: .milliseconds(450))
-            guard !Task.isCancelled else { return }
-            toggleRecording()
-        }
-        .onDisappear { recorder.cancel() }
     }
 
     private func gate(title: String, text: String, button: String, privacy: Bool = false,
@@ -96,17 +82,50 @@ struct CoachChatView: View {
     // MARK: Conversation
 
     private var conversation: some View {
+        CoachMessages { send($0) }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 6) {
+                    CoachDisclaimer()
+                    AskBar(draft: $draft, focused: $focused) { send($0, audio: $1) }
+                        // As the sheet appears, so the keyboard comes up with it rather than after.
+                        .onAppear {
+                            guard focusInput, !didAutoFocus else { return }
+                            didAutoFocus = true
+                            focused = true
+                        }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+            }
+    }
+
+    private func send(_ text: String?, audio: Data? = nil) {
+        if text != nil { draft = "" }
+        Task {
+            // Not sent: put it back to try again.
+            if await !chat.send(text, audio: audio, state: state), let text, draft.isEmpty { draft = text }
+        }
+    }
+}
+
+/// The questions and answers, with a few to start from.
+struct CoachMessages: View {
+    var ask: (String) -> Void
+
+    private var chat: CoachChat { .shared }
+
+    var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 10) {
                     if chat.messages.isEmpty, !chat.thinking { suggestions }
                     ForEach(chat.messages) { bubble($0) }
                     if chat.thinking {
-                        ProgressView()
+                        TypingDots()
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.leading, 6)
+                            .transition(.opacity)
                     }
-                    if let error = chat.error ?? recorder.errorMessage {
+                    if let error = chat.error {
                         Text(error)
                             .font(.system(size: 13.5))
                             .foregroundStyle(Palette.protein)
@@ -122,7 +141,6 @@ struct CoachChatView: View {
             .onAppear { proxy.scrollTo("end") }
             .onChange(of: chat.messages.count) { _, _ in withAnimation(.smooth) { proxy.scrollTo("end") } }
             .onChange(of: chat.thinking) { _, _ in withAnimation(.smooth) { proxy.scrollTo("end") } }
-            .safeAreaInset(edge: .bottom) { inputBar }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: chat.messages.count)
     }
@@ -130,7 +148,7 @@ struct CoachChatView: View {
     private var suggestions: some View {
         VStack(spacing: 8) {
             ForEach(["How did I sleep this week?", "What should I work on?", "How active have I been?"], id: \.self) { question in
-                Button { send(question) } label: {
+                Button { ask(question) } label: {
                     Text(question)
                         .font(.system(size: 14.5, weight: .medium))
                         .padding(.horizontal, 16).padding(.vertical, 10)
@@ -153,87 +171,135 @@ struct CoachChatView: View {
             .padding(mine ? .leading : .trailing, 40)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
     }
+}
 
-    /// The same bar as on Stats, so tapping it there only seems to lift it above the keyboard.
-    private var inputBar: some View {
-        VStack(spacing: 6) {
-            // Above the bar, so nothing sits between it and the keyboard.
-            Text("AI can be wrong. Not medical advice.")
-                .font(.system(size: 11))
-                .foregroundStyle(Palette.secondary)
-            HStack(alignment: .bottom, spacing: 0) {
-                if recorder.isRecording {
-                    HStack(spacing: 8) {
-                        Circle().fill(Palette.protein).frame(width: 8, height: 8)
-                            .scaleEffect(1 + recorder.level)
-                        Text("Listening… \(Duration.seconds(recorder.elapsed).formatted(.time(pattern: .minuteSecond)))")
-                            .monospacedDigit()
-                        Spacer()
-                        Button("Cancel") { recorder.cancel() }
-                            .foregroundStyle(Palette.secondary)
-                    }
+/// Three dots in an answer bubble while the reply is on its way.
+private struct TypingDots: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 5) {
+                ForEach(0..<3, id: \.self) { i in
+                    // Each dot brightens a little after the one before it.
+                    let wave = reduceMotion ? 0 : max(0, sin((time / 1.2 - Double(i) * 0.16) * 2 * .pi))
+                    Circle()
+                        .fill(Palette.ink)
+                        .frame(width: 7, height: 7)
+                        .opacity(0.3 + 0.6 * wave)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Palette.card))
+        .accessibilityElement()
+        .accessibilityLabel("Writing a reply")
+    }
+}
+
+struct CoachDisclaimer: View {
+    var body: some View {
+        Text("AI can be wrong. Not medical advice.")
+            .font(.system(size: 11))
+            .foregroundStyle(Palette.secondary)
+    }
+}
+
+// MARK: Ask bar
+
+/// The bar you ask the coach from. The same view on Stats and in the chat.
+struct AskBar: View {
+    static let height: CGFloat = 52
+
+    @Binding var draft: String
+    var focused: FocusState<Bool>.Binding
+    /// Set while the coach can't answer yet: any tap goes here instead.
+    var onLocked: (() -> Void)?
+    /// A typed question, or a recorded one.
+    var send: (String?, Data?) -> Void
+
+    @Environment(AppState.self) private var state
+    @State private var recorder = AudioRecorder()
+
+    private var chat: CoachChat { .shared }
+    private var typed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            if recorder.isRecording {
+                HStack(spacing: 8) {
+                    Circle().fill(Palette.protein).frame(width: 8, height: 8)
+                        .scaleEffect(1 + recorder.level)
+                    Text("Listening… \(Duration.seconds(recorder.elapsed).formatted(.time(pattern: .minuteSecond)))")
+                        .monospacedDigit()
+                    Spacer()
+                    Button("Cancel") { recorder.cancel() }
+                        .foregroundStyle(Palette.secondary)
+                }
+                .font(.system(size: 16))
+                .padding(.leading, 18)
+                .padding(.trailing, 8)
+                .frame(minHeight: Self.height)
+            } else {
+                TextField("Ask about your stats", text: $draft,
+                          prompt: Text("Ask about your stats").foregroundStyle(Palette.secondary), axis: .vertical)
+                    .lineLimit(1...4)
+                    .focused(focused)
                     .font(.system(size: 16))
                     .padding(.leading, 18)
                     .padding(.trailing, 8)
-                    .frame(minHeight: AskBarStyle.height)
-                } else {
-                    TextField("Ask about your stats", text: $draft,
-                              prompt: Text("Ask about your stats").foregroundStyle(Palette.secondary), axis: .vertical)
-                        .lineLimit(1...4)
-                        .focused($focused)
-                        .font(.system(size: 16))
-                        .padding(.leading, 18)
-                        .padding(.trailing, 8)
-                        .padding(.vertical, 14)
-                        .frame(minHeight: AskBarStyle.height)
-                        // As the sheet appears, so the keyboard comes up with it rather than after.
-                        .onAppear {
-                            guard focusInput, !didAutoFocus else { return }
-                            didAutoFocus = true
-                            focused = true
-                        }
-                }
-
-                if typed.isEmpty || recorder.isRecording {
-                    circleButton(recorder.isRecording ? "stop.fill" : "mic.fill",
-                                 label: recorder.isRecording ? "Stop and send" : "Ask by voice", action: toggleRecording)
-                } else {
-                    circleButton("arrow.up", label: "Send") { send(typed) }
-                }
+                    .padding(.vertical, 14)
+                    .frame(minHeight: Self.height)
+                    // The padding around the text takes the tap too.
+                    .contentShape(Rectangle())
+                    .onTapGesture { focused.wrappedValue = true }
+                    .accessibilityIdentifier("ask-stats")
             }
-            .askBarStyle()
+
+            if recorder.isRecording {
+                circleButton("stop.fill", label: "Stop and send", action: sendRecording)
+            } else if typed.isEmpty {
+                circleButton("mic.fill", label: "Ask by voice", action: record)
+            } else {
+                circleButton("arrow.up", label: "Send") { if !typed.isEmpty { send(typed, nil) } }
+            }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        // A capsule at one line; it keeps its corners as the text grows.
+        // Interactive: the glass swells under the finger, before the keyboard starts to move.
+        .vitaGlass(in: RoundedRectangle(cornerRadius: Self.height / 2, style: .circular), interactive: true)
+        .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+        .overlay {
+            if let onLocked {
+                Color.clear.contentShape(Rectangle()).onTapGesture(perform: onLocked)
+            }
+        }
+        .onAppear { recorder.onLimit = { sendRecording() } }
+        .onDisappear { recorder.cancel() }
+        .onChange(of: recorder.errorMessage) { _, message in
+            if let message { chat.report(message) }
+        }
     }
 
     private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            AskBarCircle(symbol: symbol, color: chat.thinking ? Palette.disabled : Palette.ink)
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Palette.onInk)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(chat.thinking ? Palette.disabled : Palette.ink))
+                .padding(6)
         }
         .buttonStyle(PressableStyle())
         .disabled(chat.thinking)
         .accessibilityLabel(label)
     }
 
-    // MARK: Sending
-
-    private var typed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    private func send(_ text: String) {
-        guard ready, !chat.thinking, !text.isEmpty else { return }
-        draft = ""
-        Task {
-            // Not sent: put it back to try again.
-            if await !chat.send(text, state: state), draft.isEmpty { draft = text }
-        }
-    }
-
-    private func toggleRecording() {
-        guard ready, !chat.thinking else { return }
-        if state.voiceDemo { Task { await chat.send(nil, audio: Data(), state: state) }; return }
-        if recorder.isRecording { sendRecording(); return }
-        focused = false
+    private func record() {
+        guard !chat.thinking else { return }
+        if state.voiceDemo { send(nil, Data()); return }
+        focused.wrappedValue = false
         chat.report(nil)
         Task { _ = await recorder.start() }
     }
@@ -245,39 +311,6 @@ struct CoachChatView: View {
             chat.report("That was too short. Try again.")
             return
         }
-        Task { await chat.send(nil, audio: audio, state: state) }
-    }
-}
-
-// MARK: Ask bar
-
-/// The look of the bar you ask the coach from, shared by Stats and the chat.
-struct AskBarStyle: ViewModifier {
-    static let height: CGFloat = 52
-
-    func body(content: Content) -> some View {
-        content
-            // A capsule at one line; it keeps its corners as the text grows.
-            .vitaGlass(in: RoundedRectangle(cornerRadius: Self.height / 2, style: .circular))
-            .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
-    }
-}
-
-extension View {
-    func askBarStyle() -> some View { modifier(AskBarStyle()) }
-}
-
-/// The round button at the end of the bar.
-struct AskBarCircle: View {
-    var symbol: String
-    var color = Palette.ink
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(Palette.onInk)
-            .frame(width: 40, height: 40)
-            .background(Circle().fill(color))
-            .padding(6)
+        send(nil, audio)
     }
 }

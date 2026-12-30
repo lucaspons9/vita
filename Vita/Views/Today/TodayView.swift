@@ -82,8 +82,8 @@ struct TodayView: View {
             .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield(color: Palette.homeBackground) }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType, day: selected) }
-            .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet(day: selected).workoutSheetStyle() }
-            .sheet(item: $modifyingWalk) { WorkoutLogSheet(found: $0).workoutSheetStyle() }
+            .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet(day: selected) }
+            .sheet(item: $modifyingWalk) { WorkoutLogSheet(found: $0) }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.fraction(0.75), .large]) }
             .sheet(isPresented: $showCoach) { CoachChatView(focusInput: true) }
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }

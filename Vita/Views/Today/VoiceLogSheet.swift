@@ -44,13 +44,11 @@ struct VoiceLogSheet: View {
                     recorderView
                 }
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { recorder.cancel(); dismiss() } label: { Image(systemName: "xmark") }
-                }
-            }
+            // Closed by the grabber, like the workout and sleep sheets.
+            .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) { bottomBar }
         }
+        .logSheetStyle()
         .onAppear {
             mealType = initialType ?? Self.guessType(state.effectiveProfile)
             // No AI features, or AI estimates declined: typing (voice needs the AI).
@@ -87,10 +85,10 @@ struct VoiceLogSheet: View {
     private var recorderView: some View {
         VStack(spacing: 28) {
             Text(recorder.isRecording ? "Listening…" : "What did you eat?")
-                .font(.system(size: 28, weight: .bold))
-                .padding(.top, 20)
+                .font(.system(size: 24, weight: .bold))
+                .padding(.top, 40)
 
-            DayPicker(day: $day).padding(.horizontal, 22)
+            DayPicker(day: $day).padding(.horizontal, 22).padding(.top, -10) // 18 under the title, like the other sheets
 
             Spacer()
 
@@ -415,7 +413,7 @@ struct MealsResultView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(meals.count > 1 ? "\(meals.count) meals" : "Your meal")
                     .font(.system(size: 26, weight: .bold))
-                    .padding(.top, 8)
+                    .padding(.top, 32)
                 ForEach($meals) { $meal in
                     MealCard(meal: $meal, defaultDay: defaultDay, reanalyze: reanalyze) {
                         withAnimation { meals.removeAll { $0.id == meal.id } }

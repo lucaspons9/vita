@@ -57,13 +57,13 @@ struct LogSheet: View {
     var body: some View {
         switch kind {
         case .food: VoiceLogSheet(day: day)
-        case .workout: WorkoutLogSheet(day: day).workoutSheetStyle()
-        case .sleep: SleepCheckInSheet(day: day).sleepSheetStyle()
+        case .workout: WorkoutLogSheet(day: day)
+        case .sleep: SleepCheckInSheet(day: day)
         }
     }
 }
 
-/// Tab bar "+": one Liquid Glass panel of three rows that blooms above the "+" slot, over a dimmed screen.
+/// Tab bar "+": three Liquid Glass buttons that bloom above the "+" slot, over a dimmed screen.
 struct AddGlassMenu: View {
     @Binding var isOpen: Bool
     var onPick: (LogKind) -> Void
@@ -88,31 +88,13 @@ struct AddGlassMenu: View {
     }
 
     private var options: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .trailing, spacing: 12) {
             ForEach(LogKind.allCases) { kind in
-                if kind != LogKind.allCases.first {
-                    Divider().padding(.leading, 62)
-                }
-                Button { pick(kind) } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: kind.symbol)
-                            .font(.system(size: 18, weight: .medium))
-                            .frame(width: 28)
-                        Text(kind.title)
-                            .font(.system(size: 18, weight: .semibold))
-                        Spacer(minLength: 12)
-                    }
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 20)
-                    .frame(height: 58)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel("Log \(kind.title.lowercased())")
+                Button { pick(kind) } label: { Text(kind.title) }
+                    .buttonStyle(AddOptionStyle())
+                    .accessibilityLabel("Log \(kind.title.lowercased())")
             }
         }
-        .frame(width: 220)
-        .vitaGlass(in: RoundedRectangle(cornerRadius: 28), interactive: true)
     }
 
     private func pick(_ kind: LogKind) {
@@ -125,32 +107,27 @@ struct AddGlassMenu: View {
     }
 }
 
-extension View {
-    func workoutSheetStyle() -> some View {
-        presentationDetents([.fraction(0.9), .large]).presentationDragIndicator(.visible).presentationBackground { GlassBackdrop() }
-    }
-
-    func sleepSheetStyle() -> some View {
-        presentationDetents([.fraction(0.6)]).presentationBackground(Palette.background)
+/// One glass capsule of the add menu: just the word. Held down, it swells and inverts.
+private struct AddOptionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        configuration.label
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(pressed ? Palette.onInk : Palette.ink)
+            .frame(width: 164, height: 54)
+            .contentShape(Capsule())
+            .vitaGlass(in: Capsule(), tint: pressed ? Palette.ink : nil, interactive: true)
+            .scaleEffect(pressed ? 1.06 : 1)
+            .animation(.bouncy(duration: 0.3), value: pressed)
+            .sensoryFeedback(.selection, trigger: pressed) { _, down in down }
     }
 }
 
-/// Soft colour behind a sheet of glass buttons: on plain white, glass has nothing to show.
-private struct GlassBackdrop: View {
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            ZStack {
-                Palette.background
-                blob(Palette.steps, w).position(x: w * 0.1, y: h * 0.28)
-                blob(Palette.sleep, w).position(x: w * 0.95, y: h * 0.48)
-                blob(Palette.food, w).position(x: w * 0.2, y: h * 0.78)
-            }
-        }
-        .ignoresSafeArea()
-    }
-
-    private func blob(_ color: Color, _ width: CGFloat) -> some View {
-        Circle().fill(color.opacity(0.5)).frame(width: width * 0.85).blur(radius: 60)
+extension View {
+    /// Food, workout and sleep open the same way: same height, grabber and background.
+    func logSheetStyle() -> some View {
+        presentationDetents([.fraction(0.9), .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(Palette.background)
     }
 }

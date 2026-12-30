@@ -14,7 +14,7 @@ struct SleepCheckInSheet: View {
 
     var body: some View {
         VStack(spacing: 22) {
-            VStack(spacing: 14) {
+            VStack(spacing: 18) {
                 Text("How long did you sleep?")
                     .font(.system(size: 24, weight: .bold))
                 DayPicker(day: $day)
@@ -22,7 +22,7 @@ struct SleepCheckInSheet: View {
                     .font(.system(size: 14))
                     .foregroundStyle(Palette.secondary)
             }
-            .padding(.top, 28)
+            .padding(.top, 40)
 
             HStack(spacing: 28) {
                 stepButton("minus") { setHours(hours - 0.25) }
@@ -61,6 +61,7 @@ struct SleepCheckInSheet: View {
         .sensoryFeedback(.selection, trigger: picks)
         .onAppear(perform: load)
         .onChange(of: day) { _, _ in load() }
+        .logSheetStyle()
     }
 
     private func setHours(_ value: Double) {

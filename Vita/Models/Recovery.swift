@@ -67,7 +67,8 @@ struct Recovery {
     var level: Level? { score.map { Level(score: $0) } }
 
     /// Nil when there's no night for `day`.
-    init?(band: BandData, day: Date, sleepGoal: Double, now: Date = .now, calendar: Calendar = .current) {
+    init?(band: BandData, day: Date, sleepGoal: Double, sleepWeights: [SleepScore.Part.Kind: Double] = [:], now: Date = .now,
+          calendar: Calendar = .current) {
         guard let night = band.night(endingOn: day) else { return nil }
         let days = band.nightDays(before: day)
         earlierNights = days.count
@@ -105,7 +106,8 @@ struct Recovery {
             ? stats(before, minimumSD: 5).map { ($0.mean - $0.sd)...($0.mean + $0.sd) } : nil)
 
         sleepQuality = SleepScore(night: night, goal: sleepGoal,
-                                  bedtimes: SleepScore.bedtimes(band: band, day: day, night: night, calendar: calendar))
+                                  bedtimes: SleepScore.bedtimes(band: band, day: day, night: night, calendar: calendar),
+                                  weights: sleepWeights)
 
         func clamp(_ x: Double) -> Double { min(max(x, 0), 100) }
         var found: [Part] = []
@@ -184,7 +186,9 @@ struct SleepScore: Equatable {
         }
 
         var kind: Kind
-        /// Earned, out of `kind.maxPoints`.
+        /// The most this part can earn: its weight.
+        var maxPoints: Double
+        /// Earned, out of `maxPoints`.
         var points: Double
         /// What was measured: hours (duration), percent (efficiency, deep, REM) or minutes of spread (regularity).
         var value: Double
@@ -198,29 +202,35 @@ struct SleepScore: Equatable {
     var total: Int { Int(exact.rounded()) }
 
     /// `bedtimes` in minutes after noon, this night's included.
-    init(night: BandNight, goal: Double, bedtimes: [Double]) {
+    /// `weights` are the points each part is worth; a part left out keeps Vita's own.
+    init(night: BandNight, goal: Double, bedtimes: [Double], weights: [Part.Kind: Double] = [:]) {
+        func most(_ kind: Part.Kind) -> Double { weights[kind] ?? kind.maxPoints }
+        func part(_ kind: Part.Kind, _ fraction: Double, _ value: Double) -> Part {
+            Part(kind: kind, maxPoints: most(kind), points: fraction * most(kind), value: value)
+        }
         let asleep = night.asleepHours
         let inBed = night.end.timeIntervalSince(night.start) / 3600
         let efficiency = asleep / max(inBed, 0.1)
         func share(_ kind: Part.Kind, _ stage: SleepStage, _ range: ClosedRange<Double>) -> Part {
             let percent = night.seconds(in: stage) / 36 / max(asleep, 0.1)
             let outside = max(range.lowerBound - percent, percent - range.upperBound, 0)
-            return Part(kind: kind, points: max(100 - 5 * outside, 0) / 10, value: percent)
+            return part(kind, max(100 - 5 * outside, 0) / 100, percent)
         }
         let spread = (bedtimes.max() ?? 0) - (bedtimes.min() ?? 0)
         parts = [
-            Part(kind: .duration, points: min(asleep / max(goal, 1), 1) * 50, value: asleep),
-            Part(kind: .efficiency, points: min(max((efficiency - 0.7) / 0.2, 0), 1) * 20, value: efficiency * 100),
+            part(.duration, min(asleep / max(goal, 1), 1), asleep),
+            part(.efficiency, min(max((efficiency - 0.7) / 0.2, 0), 1), efficiency * 100),
             share(.deep, .deep, 13...23),
             share(.rem, .rem, 20...25),
-            Part(kind: .regularity, points: min(max((90 - spread) / 75, 0), 1) * 10, value: spread),
+            part(.regularity, min(max((90 - spread) / 75, 0), 1), spread),
         ]
     }
 
     /// The night that ended on the morning of `day`, or nil when the band didn't record one.
-    init?(band: BandData, day: Date, goal: Double, calendar: Calendar = .current) {
+    init?(band: BandData, day: Date, goal: Double, weights: [Part.Kind: Double] = [:], calendar: Calendar = .current) {
         guard let night = band.night(endingOn: day) else { return nil }
-        self.init(night: night, goal: goal, bedtimes: Self.bedtimes(band: band, day: day, night: night, calendar: calendar))
+        self.init(night: night, goal: goal, bedtimes: Self.bedtimes(band: band, day: day, night: night, calendar: calendar),
+                  weights: weights)
     }
 
     /// This night's bedtime and those of the six recorded nights before it.

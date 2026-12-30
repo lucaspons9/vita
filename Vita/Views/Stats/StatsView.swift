@@ -4,8 +4,14 @@ import SwiftUI
 struct StatsView: View {
     @Environment(AppState.self) private var state
     @State private var period = StatsPeriod.week
-    @State private var coach: CoachEntry?
-    @Namespace private var coachZoom
+    /// The coach, shown over the stats so the bar stays put.
+    @State private var chatting = false
+    @State private var showGate = false
+    @State private var draft = ""
+    @FocusState private var typing: Bool
+
+    private var chat: CoachChat { .shared }
+    private var ready: Bool { state.aiUnlocked && state.aiConsent && state.aiHealthConsent }
 
     var body: some View {
         let days = StatsData.days(state)
@@ -44,18 +50,72 @@ struct StatsView: View {
             }
             .background(Palette.background)
             .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield() }
+            .overlay {
+                if chatting {
+                    coachLayer.transition(.opacity)
+                } else if typing {
+                    // A tap outside puts the keyboard away.
+                    Color.clear.contentShape(Rectangle()).onTapGesture { typing = false }
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                AskBar { coach = $0 }
-                    .coachZoomSource(coachZoom)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                VStack(spacing: 6) {
+                    if chatting {
+                        CoachDisclaimer()
+                    } else if let error = chat.error, ready {
+                        Text(error).font(.system(size: 13)).foregroundStyle(Palette.protein)
+                    }
+                    AskBar(draft: $draft, focused: $typing,
+                           onLocked: ready ? nil : { showGate = true }) { ask($0, audio: $1) }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .toolbar(chatting ? .hidden : .visible, for: .tabBar)
         }
         .sensoryFeedback(.selection, trigger: period)
-        .sheet(item: $coach) { entry in
-            CoachChatView(startRecording: entry == .voice, focusInput: entry == .typing)
-                .coachZoomDestination(coachZoom)
+        .sheet(isPresented: $showGate) { CoachChatView() }
+        .onAppear { chat.prepare(for: state) }
+    }
+
+    private var coachLayer: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Text("Coach").font(.system(size: 17, weight: .semibold))
+                HStack {
+                    Button {
+                        typing = false
+                        withAnimation(.smooth) { chatting = false }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 17, weight: .medium))
+                            .frame(width: 44, height: 44)
+                            .vitaGlass(in: Circle(), interactive: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+
+            CoachMessages { ask($0) }
+        }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.background)
+    }
+
+    /// Puts the keyboard away and opens the coach with the question on top.
+    private func ask(_ text: String?, audio: Data? = nil) {
+        typing = false
+        if text != nil { draft = "" }
+        chat.report(nil)
+        withAnimation(.smooth(duration: 0.45)) { chatting = true }
+        Task {
+            // Not sent: put it back to try again.
+            if await !chat.send(text, audio: audio, state: state), let text, draft.isEmpty { draft = text }
         }
     }
 
@@ -77,61 +137,5 @@ struct StatsView: View {
             .accessibilityIdentifier("stats-goals")
         }
         .padding(.top, 12)
-    }
-}
-
-/// How the ask bar was tapped.
-private enum CoachEntry: String, Identifiable {
-    case typing, voice
-    var id: String { rawValue }
-}
-
-/// The chat bar above the bottom menu, always there while scrolling.
-private struct AskBar: View {
-    var open: (CoachEntry) -> Void
-
-    var body: some View {
-        HStack(spacing: 0) {
-            Button { open(.typing) } label: {
-                HStack(spacing: 0) {
-                    Text("Ask about your stats").font(.system(size: 16))
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(Palette.secondary)
-                .padding(.leading, 18)
-                .frame(height: AskBarStyle.height)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("ask-stats")
-
-            Button { open(.voice) } label: {
-                AskBarCircle(symbol: "mic.fill")
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel("Ask by voice")
-        }
-        .askBarStyle()
-    }
-}
-
-/// The chat grows out of the bar (iOS 18+; a plain sheet before).
-private extension View {
-    @ViewBuilder
-    func coachZoomSource(_ namespace: Namespace.ID) -> some View {
-        if #available(iOS 18, *) {
-            matchedTransitionSource(id: "coach", in: namespace)
-        } else {
-            self
-        }
-    }
-
-    @ViewBuilder
-    func coachZoomDestination(_ namespace: Namespace.ID) -> some View {
-        if #available(iOS 18, *) {
-            navigationTransition(.zoom(sourceID: "coach", in: namespace))
-        } else {
-            self
-        }
     }
 }

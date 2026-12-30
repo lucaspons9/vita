@@ -36,7 +36,7 @@ struct ActivityDetailView: View {
                 CardButton(text: "Log workout", symbol: "plus", color: Palette.steps) { logging = true }
             }
         }
-        .sheet(isPresented: $logging) { WorkoutLogSheet(day: day).workoutSheetStyle() }
+        .sheet(isPresented: $logging) { WorkoutLogSheet(day: day) }
         .sensoryFeedback(.warning, trigger: deletions)
     }
 

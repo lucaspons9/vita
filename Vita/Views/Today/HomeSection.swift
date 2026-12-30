@@ -61,28 +61,29 @@ struct HomeCardView<Detail: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Text(title)
-                    .font(.system(size: 20, weight: .bold))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 4)
-                Text(note)
-                    .font(.system(size: 14))
-                    .foregroundStyle(Palette.secondary)
-                NavigationLink {
-                    detail
-                } label: {
+            // The whole header opens the detail, title included.
+            NavigationLink {
+                detail
+            } label: {
+                HStack(spacing: 8) {
+                    Text(title)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(Palette.ink)
+                    Spacer(minLength: 4)
+                    Text(note)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Palette.secondary)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Palette.secondary)
-                        .frame(width: 44, height: 32, alignment: .trailing)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel("\(title) details")
-                .accessibilityIdentifier("detail-\(title.lowercased())")
+                .lineLimit(1)
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
             }
-            .lineLimit(1)
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(note.isEmpty ? "\(title) details" : "\(title) details, \(note)")
+            .accessibilityIdentifier("detail-\(title.lowercased())")
             content
         }
         .padding(16)

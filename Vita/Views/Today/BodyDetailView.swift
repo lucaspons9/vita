@@ -9,17 +9,9 @@ struct BodyDetailView: View {
     @State private var showRecovery = false
 
     private enum Measure: String, CaseIterable, Identifiable {
-        case resting = "Resting", hrv = "HRV", stress = "Stress"
+        case resting = "Night low", hrv = "HRV", stress = "Stress"
 
         var id: String { rawValue }
-
-        func value(_ night: NightSummary) -> Double? {
-            switch self {
-            case .resting: night.resting
-            case .hrv: night.hrv
-            case .stress: night.stress
-            }
-        }
     }
 
     var body: some View {
@@ -40,10 +32,9 @@ struct BodyDetailView: View {
     @ViewBuilder private var content: some View {
         let signals = BodySignals(state: state, day: day)
         DetailCard {
-            Text(signals.verdict).font(.system(size: 22, weight: .bold))
             DayHeartChart(band: state.band, day: day, workouts: state.workouts(on: day), scrubs: true)
                 .frame(height: 230)
-            Text("The faint line is your usual day. Shaded: asleep.")
+            Text("Gray: your usual range at each time. Shaded: asleep.")
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.secondary)
         }
@@ -92,7 +83,15 @@ struct BodyDetailView: View {
 
     private var trend: some View {
         let week = NightSummary.week(band: state.band, to: day)
-        let points = week.compactMap { night in measure.value(night).map { DayStat(date: night.day, value: $0) } }
+        // HRV and stress are the whole day's, like the numbers above.
+        let points = week.compactMap { night in
+            let value = switch measure {
+            case .resting: night.resting
+            case .hrv: BodySignals.hrv(state.band, on: night.day)
+            case .stress: BodySignals.stress(state.band, on: night.day)
+            }
+            return value.map { DayStat(date: night.day, value: $0) }
+        }
         let low = points.map(\.value).min() ?? 0, high = points.map(\.value).max() ?? 1
         let pad = max((high - low) * 0.3, 2)
         let first = week.first?.day ?? day, last = week.last?.day ?? day

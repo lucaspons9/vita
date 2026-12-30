@@ -7,6 +7,8 @@ struct SleepDetailView: View {
     @Environment(AppState.self) private var state
     @State private var editing = false
     @State private var span = 7
+    @State private var showsQualityDetails = false
+    @State private var editingWeights = false
 
     private struct Night: Identifiable {
         var day: Date
@@ -21,13 +23,24 @@ struct SleepDetailView: View {
         let hours = edited || night == nil ? state.sleepHours(for: day) : night?.asleepHours ?? 0
         DetailScreen(title: "Sleep", day: day) {
             DetailCard {
-                HStack(alignment: .firstTextBaseline) {
-                    HomeValue(value: hours > 0 ? Coach.formatHours(hours) : "–", goal: "of \(Coach.formatHours(state.plan.sleepHours))")
-                    Spacer()
-                    Button("Edit") { editing = true }
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .accessibilityLabel("Edit sleep")
+                HStack(spacing: 2) {
+                    HomeValue(value: hours > 0 ? Coach.formatHours(hours) : "–", goal: "")
+                    Button { editing = true } label: {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Palette.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Edit sleep")
+                    Spacer(minLength: 4)
+                    Text("Goal \(Coach.formatHours(state.plan.sleepHours))")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Palette.secondary)
+                }
+                if night != nil {
+                    Divider()
                 }
                 if let night, !edited {
                     HStack {
@@ -45,7 +58,8 @@ struct SleepDetailView: View {
             }
             history
         }
-        .sheet(isPresented: $editing) { SleepCheckInSheet(day: day).sleepSheetStyle() }
+        .sheet(isPresented: $editing) { SleepCheckInSheet(day: day) }
+        .sheet(isPresented: $editingWeights) { SleepWeightsSheet(weights: state.sleepWeights) }
     }
 
     private func time(_ name: String, _ date: Date) -> some View {
@@ -56,15 +70,31 @@ struct SleepDetailView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// A row per part with what was measured and earned; the targets wait behind "Details".
     private func quality(_ score: SleepScore) -> some View {
-        DetailCard(title: "Quality \(score.total) / 100") {
+        DetailCard {
+            HStack {
+                Text("Quality: \(score.total)/100")
+                    .font(.system(size: 17, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { editingWeights = true } label: {
+                    Label("Weights", systemImage: "pencil")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.sleep)
+                .accessibilityLabel("Edit weights")
+            }
             ForEach(score.parts) { part in
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(part.kind.title).font(.system(size: 15, weight: .medium))
                         Spacer()
                         Text(measured(part)).font(.system(size: 13)).foregroundStyle(Palette.secondary)
-                        Text("\(Int(part.points.rounded()))/\(Int(part.kind.maxPoints))")
+                        Text("\(Int(part.points.rounded()))/\(Int(part.maxPoints))")
                             .font(.system(size: 14, weight: .bold))
                             .monospacedDigit()
                             .frame(minWidth: 44, alignment: .trailing)
@@ -72,17 +102,35 @@ struct SleepDetailView: View {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             Capsule().fill(Palette.sleep.opacity(0.18))
-                            Capsule().fill(Palette.sleep).frame(width: geo.size.width * part.points / part.kind.maxPoints)
+                            Capsule().fill(Palette.sleep)
+                                .frame(width: geo.size.width * part.points / max(part.maxPoints, 1))
                         }
                     }
                     .frame(height: 5)
-                    Text(part.kind.target).font(.system(size: 12)).foregroundStyle(Palette.secondary)
+                    if showsQualityDetails {
+                        Text(part.kind.target).font(.system(size: 12)).foregroundStyle(Palette.secondary)
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }
-            Text("Vita's own weighting, not an industry standard.")
-                .font(.system(size: 12))
-                .foregroundStyle(Palette.secondary)
+            if showsQualityDetails {
+                Text("The starting weights are Vita's own, not an industry standard.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.secondary)
+            }
+            Button {
+                withAnimation { showsQualityDetails.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(showsQualityDetails ? "Hide details" : "Details")
+                    Image(systemName: showsQualityDetails ? "chevron.up" : "chevron.down")
+                }
+                .font(.system(size: 14, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.sleep)
         }
     }
 
@@ -119,24 +167,50 @@ struct SleepDetailView: View {
             }
             .pickerStyle(.segmented)
             if nights.contains(where: { $0.quality != nil }) {
-                Text("Quality").font(.system(size: 13)).foregroundStyle(Palette.secondary)
-                qualityChart(nights, domain)
-                Text("Time asleep").font(.system(size: 13)).foregroundStyle(Palette.secondary)
+                HStack(spacing: 14) {
+                    legend("Time asleep") { RoundedRectangle(cornerRadius: 2).fill(Palette.sleep.opacity(0.35)) }
+                    legend("Quality") { Circle().fill(Palette.sleep) }
+                }
             }
-            hoursChart(nights, domain)
+            nightsChart(nights, domain)
             if let line = consistency {
                 Text(line).font(.system(size: 14, weight: .medium))
             }
         }
     }
 
-    private func qualityChart(_ nights: [Night], _ domain: ClosedRange<Date>) -> some View {
-        Chart {
+    private func legend(_ name: String, @ViewBuilder mark: () -> some View) -> some View {
+        HStack(spacing: 5) {
+            mark().frame(width: 8, height: 8).accessibilityHidden(true)
+            Text(name).font(.system(size: 13)).foregroundStyle(Palette.secondary)
+        }
+    }
+
+    /// Hours as bars with the quality line over them. The sleep goal and a quality of 100 are the same height,
+    /// so hours read on the left axis and quality on the right.
+    private func nightsChart(_ nights: [Night], _ domain: ClosedRange<Date>) -> some View {
+        let goal = state.plan.sleepHours
+        let top = max((nights.compactMap(\.hours).max() ?? 0) * 1.1, goal * 1.18)
+        return Chart {
+            ForEach(nights) { night in
+                if let hours = night.hours {
+                    BarMark(x: .value("Day", night.day, unit: .day), y: .value("Hours", hours), width: .ratio(0.55))
+                        .cornerRadius(3)
+                        .foregroundStyle(Palette.sleep.opacity(0.35))
+                        // Inside the foot of the bar, clear of the quality line.
+                        .annotation(position: .overlay, alignment: .bottom) {
+                            if span == 7 {
+                                Text(String(format: "%.1f", hours)).font(.system(size: 10)).fixedSize().padding(.bottom, 4)
+                            }
+                        }
+                }
+            }
             ForEach(nights) { night in
                 if let quality = night.quality {
-                    LineMark(x: .value("Day", night.day, unit: .day), y: .value("Quality", quality))
+                    let height = Double(quality) / 100 * goal
+                    LineMark(x: .value("Day", night.day, unit: .day), y: .value("Quality", height))
                         .foregroundStyle(Palette.sleep)
-                    PointMark(x: .value("Day", night.day, unit: .day), y: .value("Quality", quality))
+                    PointMark(x: .value("Day", night.day, unit: .day), y: .value("Quality", height))
                         .symbolSize(span == 7 ? 50 : 18)
                         .foregroundStyle(Palette.sleep)
                         .annotation(position: .top, spacing: 3) {
@@ -148,32 +222,26 @@ struct SleepDetailView: View {
             }
         }
         .chartXScale(domain: domain)
-        .chartYScale(domain: 0...120)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .frame(height: 80)
-    }
-
-    private func hoursChart(_ nights: [Night], _ domain: ClosedRange<Date>) -> some View {
-        Chart {
-            ForEach(nights) { night in
-                if let hours = night.hours {
-                    BarMark(x: .value("Day", night.day, unit: .day), y: .value("Hours", hours), width: .ratio(0.55))
-                        .cornerRadius(3)
-                        .foregroundStyle(Palette.sleep.opacity(0.45))
-                        .annotation(position: .top, spacing: 2) {
-                            if span == 7 {
-                                Text(String(format: "%.1f", hours)).font(.system(size: 10)).foregroundStyle(Palette.secondary)
-                            }
-                        }
+        .chartYScale(domain: 0...top)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0, goal / 2, goal]) { value in
+                // The goal's gridline is dashed.
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: value.index == 2 ? [3, 3] : []))
+                    .foregroundStyle(Palette.secondary.opacity(value.index == 2 ? 1 : 0.25))
+                AxisValueLabel {
+                    if let hours = value.as(Double.self) {
+                        Text("\(hours.formatted(.number.precision(.fractionLength(0...1))))h")
+                            .font(.system(size: 11)).foregroundStyle(Palette.secondary)
+                    }
                 }
             }
-            RuleMark(y: .value("Goal", state.plan.sleepHours))
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                .foregroundStyle(Palette.secondary)
+            AxisMarks(position: .trailing, values: [0, goal / 2, goal]) { value in
+                AxisValueLabel {
+                    Text(["0", "50", "100"][value.index])
+                        .font(.system(size: 11)).foregroundStyle(Palette.sleep)
+                }
+            }
         }
-        .chartXScale(domain: domain)
-        .chartYAxis(.hidden)
         .chartXAxis {
             AxisMarks(values: .stride(by: .day, count: span == 7 ? 1 : 7)) { _ in
                 AxisValueLabel(format: span == 7 ? Date.FormatStyle.dateTime.weekday(.narrow) : Date.FormatStyle.dateTime.day(),
@@ -182,7 +250,7 @@ struct SleepDetailView: View {
                     .foregroundStyle(Palette.secondary)
             }
         }
-        .frame(height: 130)
+        .frame(height: 220)
     }
 
     /// How far apart the last week's bedtimes were.
@@ -197,5 +265,56 @@ struct SleepDetailView: View {
         let spread = late - early
         return spread <= 45 ? "Regular bedtime: within \(spread) min this week."
             : "Your bedtime moved by \(Insights.formatDuration(minutes: spread)) this week."
+    }
+}
+
+/// How many of the 100 points each part of the sleep score is worth.
+private struct SleepWeightsSheet: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    @State private var points: [SleepScore.Part.Kind: Int]
+
+    init(weights: [String: Int]) {
+        _points = State(initialValue: Dictionary(uniqueKeysWithValues: SleepScore.Part.Kind.allCases.map {
+            ($0, weights[$0.rawValue] ?? Int($0.maxPoints))
+        }))
+    }
+
+    private var total: Int { points.values.reduce(0, +) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(SleepScore.Part.Kind.allCases, id: \.self) { kind in
+                        Stepper(value: Binding(get: { points[kind] ?? 0 }, set: { points[kind] = $0 }), in: 0...100, step: 5) {
+                            HStack {
+                                Text(kind.title)
+                                Spacer()
+                                Text("\(points[kind] ?? 0)").monospacedDigit().foregroundStyle(Palette.secondary)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text(total == 100 ? "Total 100" : "Total \(total). It has to add up to 100.")
+                }
+                Button("Reset to Vita's weights") {
+                    for kind in SleepScore.Part.Kind.allCases { points[kind] = Int(kind.maxPoints) }
+                }
+            }
+            .navigationTitle("Weights")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        state.sleepWeights = Dictionary(uniqueKeysWithValues: points.map { ($0.key.rawValue, $0.value) })
+                        dismiss()
+                    }
+                    .disabled(total != 100)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

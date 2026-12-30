@@ -99,7 +99,7 @@ struct DayDetailView: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) { AddMenuButton(day: day) }
-            .sheet(isPresented: $showSleep) { SleepCheckInSheet(day: day).sleepSheetStyle() }
+            .sheet(isPresented: $showSleep) { SleepCheckInSheet(day: day) }
             .sensoryFeedback(.warning, trigger: deletions)
             .sensoryFeedback(.impact(weight: .light), trigger: closing) { _, new in new }
         }

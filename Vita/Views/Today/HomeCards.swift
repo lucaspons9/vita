@@ -1,23 +1,16 @@
 import SwiftUI
 
-/// Verdict, today's heart and three numbers. Only shown with the band.
+/// Today's heart. Only shown with the band.
 struct BodyCard: View {
     @Environment(AppState.self) private var state
     var day: Date
 
     var body: some View {
-        let signals = BodySignals(state: state, day: day)
         HomeCardView(title: "Body") {
             BodyDetailView(day: day)
         } content: {
-            // Quieter than the title, so the two don't read as two headings.
-            Text(signals.verdict)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Palette.secondary)
-                .padding(.top, -10)
             DayHeartChart(band: state.band, day: day, workouts: state.workouts(on: day), scrubs: true, floatingReadout: true)
                 .frame(height: 140)
-            BodyNumbers(signals: signals)
         }
     }
 }
@@ -36,7 +29,7 @@ struct SleepCard: View {
             SleepDetailView(day: day)
         } content: {
             HStack {
-                HomeValue(value: hours > 0 ? Coach.formatHours(hours) : "–", goal: "of \(Coach.formatHours(state.plan.sleepHours))")
+                HomeValue(value: hours > 0 ? Coach.formatHours(hours) : "–", goal: "goal \(Coach.formatHours(state.plan.sleepHours))")
                 Spacer(minLength: 8)
                 if let score { QualityDial(score: score.total) }
             }

@@ -252,24 +252,37 @@ final class AppState {
 
     // MARK: Sleep quality and Recovery
 
+    /// Your own points per part of the sleep score, adding up to 100. Empty keeps Vita's.
+    var sleepWeights: [String: Int] = AppGroup.defaults.dictionary(forKey: "sleepWeights") as? [String: Int] ?? [:] {
+        didSet {
+            AppGroup.defaults.set(sleepWeights, forKey: "sleepWeights")
+            updateNightScores()
+        }
+    }
+
+    private var scoreWeights: [SleepScore.Part.Kind: Double] {
+        Dictionary(sleepWeights.compactMap { key, value in SleepScore.Part.Kind(rawValue: key).map { ($0, Double(value)) } },
+                   uniquingKeysWith: { $1 })
+    }
+
     /// Sleep quality of the night that ended on the morning of `day`. Nil without the band, without a night, or
     /// once you've corrected that night by hand.
     func sleepScore(on day: Date = .now) -> SleepScore? {
         guard bandPaired, sleepLog(for: day) == nil else { return nil }
-        return SleepScore(band: band, day: day, goal: plan.sleepHours)
+        return SleepScore(band: band, day: day, goal: plan.sleepHours, weights: scoreWeights)
     }
 
     /// Nil without the band or without a night for `day`; `score` stays nil until there are enough nights.
     func recovery(on day: Date = .now) -> Recovery? {
         guard bandPaired else { return nil }
-        return Recovery(band: band, day: day, sleepGoal: plan.sleepHours)
+        return Recovery(band: band, day: day, sleepGoal: plan.sleepHours, sleepWeights: scoreWeights)
     }
 
     /// Scores of every recorded night, worked out once rather than on every redraw.
     private func updateNightScores() {
         let goal = plan.sleepHours
         nightScores = Dictionary(band.recordedNights.compactMap { day -> (Date, NightScores)? in
-            guard let recovery = Recovery(band: band, day: day, sleepGoal: goal) else { return nil }
+            guard let recovery = Recovery(band: band, day: day, sleepGoal: goal, sleepWeights: scoreWeights) else { return nil }
             return (day, NightScores(sleep: recovery.sleepQuality.total, recovery: recovery.score,
                                      restingHeartRate: band.restingHeartRate(on: day)))
         }, uniquingKeysWith: { $1 })
@@ -1190,6 +1203,7 @@ final class AppState {
         ownOpenAIKey = nil
         aiNextUp = nil
         weighedAt = nil
+        sleepWeights = [:]
         reminders = Reminder.defaults
         // Some reminders repeat on their own, so clear them, after any re-plan still running.
         let previous = nudgeTask

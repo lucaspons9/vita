@@ -294,11 +294,12 @@ final class ScreenshotTests: XCTestCase {
             shot("trends-sleep-detail")
             app.navigationBars.buttons.firstMatch.tap()
         }
-        let ask = app.buttons["ask-stats"].firstMatch
+        let ask = app.textViews["ask-stats"].exists ? app.textViews["ask-stats"] : app.textFields["ask-stats"]
         if ask.waitForExistence(timeout: 3) {
             ask.tap()
             shot("coach")
-            app.swipeDown(velocity: .fast)
+            // Outside the bar, to put the keyboard away.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         }
 
         tab("You")
