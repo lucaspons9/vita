@@ -56,7 +56,7 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Problem:** the Activity card has its own add buttons, close to the + button in the bottom menu. Two ways to add on one screen.
 
 - **Decision:** each card has a "more info" arrow at the top right that opens its detail.
-- **Activity:** shows distance by default, with a very easy switch to steps on the card. Calories burned appear in the detail. (Steps and calories burned still need a data source wired in.)
+- **Activity:** shows steps (see Data source rule). Calories burned appear in the detail. (Steps and calories burned need the data source wired in, and the goal changes from km to steps.)
 
 - **Food:** calories and protein only, each a progress bar against the goal, with one headline ("950 kcal left"). Add food with a small + button on the card, not a full-width "Dictate" button.
   - Detail: today's meals (editable), carbs and fat, last 7 days, what you eat most.
@@ -89,7 +89,7 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - Without the band, fall back to Apple Health.
 - **Never mix or add the two.**
 - **Proposed detail:** one source per day. If the band has data for a day, use only the band; otherwise only Apple Health. Label the source.
-- **Distance:** the band reports it. If it proves unreliable, estimate it as steps × stride (0.415 × height for men, 0.413 for women), with calibration.
+- **Activity uses steps only, for now. No estimated distance.** This replaces the distance default and the steps/distance switch in 9.
 
 ## Stats
 - **Purpose:** Home is today's results; Stats is what to improve.
