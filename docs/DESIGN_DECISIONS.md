@@ -29,5 +29,9 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Today:** 0–100 = HRV 40% + resting heart rate 25% + sleep 35% (`Vita/Models/Recovery.swift`). Heart parts score 70 at your usual, ±20 per standard deviation.
 - **Proposed, not decided:** show "/ 100", a word and colour (Low under 55, Fair 55–64, Good 65–79, Great 80+), and one line naming what moved it.
 
+### 5. Suggestions (wanted, design open)
+- **Decision:** Vita should suggest what to do, not only show numbers (e.g. "good day to train", low on calories today or this week).
+- **Open:** where and how the message appears: a line under the score, a tip box in the card, or one shared place for all suggestions.
+
 ## Stats
 Parked. To discuss after Home.
