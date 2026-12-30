@@ -127,17 +127,13 @@ Calories burned are an estimate, even from the band.
 **Decided**
 - Top to bottom:
   1. Period switch: week, month, three months.
-  2. **Progress:** a row each for body, sleep, activity and food, with a trend line and arrow.
-  3. **Patterns:** how the areas relate to each other (correlations).
-  4. **Work on this:** the one area furthest from its goal, why, and one step.
-  5. **Going well:** a short positive line.
-  6. **Long term:** slow trends.
+  2. **Coach summary:** what changed, what is going well, one thing to do, and a button to ask the coach for more.
+  3. **A card each for sleep, activity, food and body:** one plain sentence and a bar per day against the goal. Opens that area's history for the same period.
+  4. **What we noticed:** the two or three clearest links between your days.
 - A chat bar that is always visible while scrolling, with a short placeholder like "Ask about your stats". No separate card promoting it.
 - An easy button to You → Goals.
 
 **Proposed**
-- Progress rows open that card's detail. Patterns shows two or three findings with a tiny chart each.
-- Long term shows resting heart rate and sleep score.
 - `Insights.focus` can pick "Work on this"; Stats does not use it today.
 
 **Open**

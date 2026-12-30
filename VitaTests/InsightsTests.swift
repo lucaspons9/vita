@@ -187,9 +187,12 @@ final class InsightsTests: XCTestCase {
         }
         let all = days(1...3, sleep: 8, steps: 9000) + days(4...6, sleep: 6, steps: 6000)
         let found = Insights.patterns(all, goals: goals, today: today, calendar: cal)
-        XCTAssertEqual(found.map(\.metric), [.steps])
-        XCTAssertEqual(found.first?.rested, 9000)
-        XCTAssertEqual(found.first?.short, 6000)
+        XCTAssertTrue(found.isEmpty, "three days a side isn't enough")
+        let more = days(1...4, sleep: 8, steps: 9000) + days(5...8, sleep: 6, steps: 6000)
+        let sleep = Insights.patterns(more, goals: goals, today: today, calendar: cal).first { $0.cause == .goodSleep }
+        XCTAssertEqual(sleep?.effect, .steps)
+        XCTAssertEqual(sleep?.with, 9000)
+        XCTAssertEqual(sleep?.without, 6000)
         XCTAssertTrue(Insights.patterns(days(1...2, sleep: 8, steps: 9000), goals: goals, today: today, calendar: cal).isEmpty)
     }
 

@@ -1,51 +1,20 @@
+import Charts
 import SwiftUI
 
 struct StatsTitle: View {
     var title: String
-    var trailing: String?
 
-    init(_ title: String, trailing: String? = nil) {
-        self.title = title
-        self.trailing = trailing
-    }
+    init(_ title: String) { self.title = title }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.system(size: 18, weight: .bold))
-            Spacer()
-            if let trailing { Text(trailing).font(.system(size: 12.5)).foregroundStyle(Palette.secondary) }
-        }
-        .padding(.top, 10)
-        .accessibilityAddTraits(.isHeader)
+        Text(title)
+            .font(.system(size: 18, weight: .bold))
+            .padding(.top, 10)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// A line without axes. `minSpan` keeps tiny day-to-day noise looking flat.
-struct Sparkline: Shape {
-    var points: [CGPoint]
-    var minSpan: Double
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let values = points.map { Double($0.y) }
-        guard points.count > 1, let lo = values.min(), let hi = values.max() else { return path }
-        let span = max(hi - lo, minSpan, 0.001)
-        let mid = (lo + hi) / 2
-        for (i, p) in points.enumerated() {
-            let at = CGPoint(x: rect.minX + p.x * rect.width,
-                             y: rect.midY - CGFloat((Double(p.y) - mid) / span) * rect.height)
-            if i == 0 { path.move(to: at) } else { path.addLine(to: at) }
-        }
-        return path
-    }
-}
-
-// MARK: Progress
-
-private enum ProgressArea: String, CaseIterable, Identifiable {
-    case body, sleep, activity, food
-    var id: String { rawValue }
-
+extension StatsArea {
     var title: String { rawValue.capitalized }
 
     var symbol: String {
@@ -67,316 +36,277 @@ private enum ProgressArea: String, CaseIterable, Identifiable {
     }
 }
 
-/// One row per area: a trend line, the period's average and an arrow. Tapping opens the area's detail.
-struct ProgressCard: View {
-    var days: [DaySummary]
-    var goals: InsightGoals
+/// A bar per day against the goal; the body is a line against your usual.
+struct AreaChart: View {
+    var series: AreaSeries
     var period: StatsPeriod
-
-    private struct Row {
-        var trend: StatsTrend
-        var value: String
-        /// Smallest change that isn't "about the same".
-        var threshold: Double
-        /// Whether a change in this direction is good news.
-        var good: Bool
-    }
+    var height: CGFloat = 96
 
     var body: some View {
-        Card(padding: 6) {
-            VStack(spacing: 0) {
-                ForEach(ProgressArea.allCases) { area in
-                    NavigationLink {
-                        detail(area).toolbar(.visible, for: .navigationBar)
-                    } label: {
-                        line(area, row(area))
-                    }
-                    .buttonStyle(PressableStyle())
-                    .accessibilityIdentifier("progress-\(area.rawValue)")
-                    if area != ProgressArea.allCases.last { Divider().padding(.leading, 52) }
+        let unit: Calendar.Component = period == .quarter ? .weekOfYear : .day
+        Chart {
+            ForEach(series.bars) { bar in
+                if series.area == .body {
+                    LineMark(x: .value("Day", bar.date, unit: unit), y: .value("Value", bar.value))
+                        .foregroundStyle(series.area.color)
+                    PointMark(x: .value("Day", bar.date, unit: unit), y: .value("Value", bar.value))
+                        .foregroundStyle(series.area.color)
+                        .symbolSize(period == .week ? 40 : 14)
+                } else {
+                    BarMark(x: .value("Day", bar.date, unit: unit), y: .value("Value", bar.value), width: .ratio(0.65))
+                        .foregroundStyle(series.area.color.opacity(series.goal <= 0 || series.met(bar.value) ? 1 : 0.35))
+                        .cornerRadius(3)
+                }
+            }
+            if series.goal > 0 {
+                RuleMark(y: .value(series.area == .body ? "Usual" : "Goal", series.goal))
+                    .foregroundStyle(Palette.secondary.opacity(0.7))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            }
+        }
+        .chartXScale(domain: series.range)
+        .chartYScale(domain: domain)
+        .chartYAxis(.hidden)
+        .chartXAxis {
+            switch period {
+            case .week:
+                AxisMarks(values: .stride(by: .day)) {
+                    AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
+                }
+            case .month:
+                AxisMarks(values: .stride(by: .day, count: 7)) {
+                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                }
+            case .quarter:
+                AxisMarks(values: .stride(by: .month)) {
+                    AxisValueLabel(format: .dateTime.month(.abbreviated))
                 }
             }
         }
+        .environment(\.calendar, .vita)
+        .frame(height: height)
+        .accessibilityHidden(true)
     }
 
-    @ViewBuilder
-    private func detail(_ area: ProgressArea) -> some View {
-        switch area {
-        case .body: BodyDetailView(day: .now)
-        case .sleep: SleepDetailView(day: .now)
-        case .activity: ActivityDetailView(day: .now)
-        case .food: FoodDetailView(day: .now)
-        }
+    private var domain: ClosedRange<Double> {
+        let values = series.bars.map(\.value) + (series.goal > 0 ? [series.goal] : [])
+        let high = values.max() ?? 1
+        // Heart rate from zero would look flat.
+        guard series.area == .body else { return 0...max(high * 1.08, 1) }
+        let low = values.min() ?? 0
+        return (low - 4)...(high + 4)
     }
+}
 
-    private func row(_ area: ProgressArea) -> Row {
-        switch area {
-        case .body:
-            let t = StatsData.trend(days, period: period, includeToday: true) { $0.restingHeartRate }
-            return Row(trend: t, value: t.average.map { "\(Int($0.rounded())) bpm resting" } ?? "No data yet",
-                       threshold: 1.5, good: (t.change ?? 0) < 0)
-        case .sleep:
-            let t = StatsData.trend(days, period: period, includeToday: true) { $0.sleepHours > 0 ? $0.sleepHours : nil }
-            return Row(trend: t, value: t.average.map { "\(Insights.formatHours($0)) a night" } ?? "No data yet",
-                       threshold: 0.2, good: (t.change ?? 0) > 0)
-        case .activity:
-            let steps = StatsData.trend(days, period: period, includeToday: false) { $0.steps > 0 ? Double($0.steps) : nil }
-            if let average = steps.average {
-                return Row(trend: steps, value: "\(Int(average.rounded()).formatted()) steps a day",
-                           threshold: 500, good: (steps.change ?? 0) > 0)
+/// One area: what's happening in a sentence, then the period as a picture.
+struct AreaCard: View {
+    var series: AreaSeries
+    var period: StatsPeriod
+    var bandPaired: Bool
+
+    var body: some View {
+        let area = series.area
+        Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: area.symbol).foregroundStyle(area.color)
+                    Text(area.title).foregroundStyle(Palette.secondary)
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(Palette.secondary.opacity(0.6))
+                }
+                .font(.system(size: 13, weight: .semibold))
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(area == .body && !bandPaired ? "Needs the band" : series.headline)
+                        .font(.system(size: 17, weight: .bold))
+                    if series.average != nil {
+                        Text(series.detail(period))
+                            .font(.system(size: 13))
+                            .foregroundStyle(Palette.secondary)
+                    }
+                }
+
+                if !series.bars.isEmpty {
+                    AreaChart(series: series, period: period)
+                    if let line = series.goalLine {
+                        Text(line).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Palette.secondary)
+                    } else if area == .body, series.goal > 0 {
+                        Text("Dashed: your usual, \(series.format(series.goal))")
+                            .font(.system(size: 12.5)).foregroundStyle(Palette.secondary)
+                    }
+                }
             }
-            let t = StatsData.trend(days, period: period, includeToday: false) { $0.walkMeters > 0 ? Double($0.walkMeters) : nil }
-            return Row(trend: t, value: t.average.map { "\(formatMeters($0)) a day" } ?? "No data yet",
-                       threshold: 350, good: (t.change ?? 0) > 0)
-        case .food:
-            // Only days with at least two meals say anything about calories.
-            let t = StatsData.trend(days, period: period, includeToday: false) { $0.mealCount >= 2 ? Double($0.calories) : nil }
-            // Good when the average got closer to the goal.
-            let goal = Double(goals.calories)
-            let good = t.average.map { abs($0 - goal) < abs($0 - (t.change ?? 0) - goal) } ?? false
-            return Row(trend: t, value: t.average.map { "\(Int($0.rounded()).formatted()) kcal a day" } ?? "No data yet",
-                       threshold: 100, good: good)
         }
-    }
-
-    private func line(_ area: ProgressArea, _ row: Row) -> some View {
-        let change = row.trend.change
-        let flat = change.map { abs($0) < row.threshold } ?? true
-        let arrow = change == nil ? "minus" : flat ? "arrow.right" : (change! > 0 ? "arrow.up.right" : "arrow.down.right")
-        let tone = flat ? Palette.secondary : (row.good ? Palette.steps : Palette.protein)
-        let spoken = change == nil ? "no trend yet" : flat ? "about the same" : change! > 0 ? "going up" : "going down"
-
-        return HStack(spacing: 12) {
-            Image(systemName: area.symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(area.color)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(area.color.opacity(0.14)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(area.title).font(.system(size: 15, weight: .semibold))
-                Text(row.value)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Palette.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            Spacer(minLength: 4)
-            Sparkline(points: row.trend.points, minSpan: row.threshold * 3)
-                .stroke(area.color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                .frame(width: 70, height: 26)
-            Image(systemName: arrow)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(tone)
-                .frame(width: 18)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Palette.secondary.opacity(0.6))
-        }
-        .foregroundStyle(Palette.ink)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 10)
+        .multilineTextAlignment(.leading)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(area.title), \(row.value), \(spoken)")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Coach summary
+
+/// What changed, what's going well and one thing to do, with the coach a tap away for more.
+struct SummaryCard: View {
+    var series: [AreaSeries]
+    var focus: Insights.Focus?
+    var period: StatsPeriod
+    var ask: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            row("arrow.left.arrow.right", Palette.secondary, "What changed", changed)
+            if let good { row("hand.thumbsup.fill", Palette.steps, "Going well", good) }
+            row("target", Palette.food, focus?.title ?? "Still learning",
+                focus?.detail ?? "Log a few days to get one thing to work on.")
+            Button(action: ask) {
+                Text("Ask the coach for more")
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Capsule().fill(Palette.surface))
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityIdentifier("stats-review")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 22).fill(Palette.sleep.opacity(0.09)))
+    }
+
+    private var changed: String {
+        let moved = series.filter { ($0.direction ?? 0) != 0 }.map { s in
+            let up = s.direction == 1
+            let amount = s.change.map { s.area == .body ? "\(max(Int(abs($0).rounded()), 1)) bpm" : s.format(abs($0)) } ?? ""
+            return switch s.area {
+            case .sleep: "\(amount) \(up ? "more" : "less") sleep a night"
+            case .activity: "\(amount) \(up ? "more" : "fewer") a day"
+            case .food: "\(amount) \(up ? "more" : "less") eaten a day"
+            case .body: "resting heart rate \(amount) \(up ? "higher" : "lower")"
+            }
+        }
+        if !moved.isEmpty {
+            let text = moved.joined(separator: ", ")
+            return text.prefix(1).uppercased() + text.dropFirst() + ", against \(period.previous)."
+        }
+        return series.contains { $0.change != nil }
+            ? "About the same as \(period.previous)."
+            : "Nothing to compare with yet."
+    }
+
+    /// The area most often on goal, leaving out the one to work on.
+    private var good: String? {
+        let skip: StatsArea? = switch focus?.pillar {
+        case .sleep: .sleep
+        case .walking: .activity
+        case .food: .food
+        default: nil
+        }
+        let best = series
+            .filter { $0.area != skip && $0.goalLine != nil && $0.daysOnGoal >= 3 && $0.daysOnGoal * 2 >= $0.daily.count }
+            .max { Double($0.daysOnGoal) / Double($0.daily.count) < Double($1.daysOnGoal) / Double($1.daily.count) }
+        guard let best, let line = best.goalLine else { return nil }
+        return "\(best.area.title): \(line)."
+    }
+
+    private func row(_ symbol: String, _ color: Color, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(color.opacity(0.14)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 14.5, weight: .semibold))
+                Text(text)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
 // MARK: Patterns
 
-/// What a good night goes with, each with two tiny bars.
+/// The clearest links found in your days, each with two bars.
 struct PatternsCard: View {
     var patterns: [Insights.Pattern]
+    var nights: Int
 
     var body: some View {
-        Card {
+        Card(padding: 16) {
             if patterns.isEmpty {
+                let left = Insights.patternNights - nights
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Still learning").font(.system(size: 15, weight: .semibold))
-                    Text("Needs a few more good and short nights.")
+                    Text(left > 0 ? "Still learning" : "Nothing clear yet").font(.system(size: 15, weight: .semibold))
+                    Text(left > 0 ? "Needs about \(left) more \(left == 1 ? "night" : "nights") of sleep."
+                         : "Your days don't show a clear link so far.")
                         .font(.system(size: 13)).foregroundStyle(Palette.secondary)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 18) {
-                    ForEach(patterns) { finding($0) }
+                    ForEach(patterns.prefix(3)) { finding($0) }
                 }
             }
         }
     }
 
     private func finding(_ p: Insights.Pattern) -> some View {
-        let night = "\(Insights.formatHours(p.sleepThreshold))+"
-        let difference = Int(abs(p.rested - p.short).rounded())
-        let more = p.rested > p.short
-        let title: String = switch p.metric {
-        case .steps: "\(difference.formatted()) \(more ? "more" : "fewer") steps after good nights"
-        case .calories: "\(difference.formatted()) kcal \(more ? "more" : "less") after good nights"
-        case .recovery: "Recovery \(difference) \(more ? "higher" : "lower") after good nights"
+        let difference = abs(p.with - p.without)
+        let more = p.with > p.without
+        let lead: String
+        let names: (String, String)
+        switch p.cause {
+        case .goodSleep: (lead, names) = ("After a good night", ("Good", "Short"))
+        case .workout: (lead, names) = ("After a workout", ("Workout", "None"))
+        case .walked: (lead, names) = ("After reaching your steps", ("Reached", "Not"))
+        case .overCalories: (lead, names) = ("After eating over your goal", ("Over", "Not"))
+        case .weekend: (lead, names) = ("On weekends", ("Weekend", "Weekday"))
         }
-        let color: Color = p.metric == .calories ? Palette.food : Palette.steps
-        let most = max(p.rested, p.short, 1)
+        let result: String
+        let format: (Double) -> String
+        switch p.effect {
+        case .steps:
+            format = { Int($0.rounded()).formatted() }
+            result = "you walk \(format(difference)) \(more ? "more" : "fewer") steps"
+        case .calories:
+            format = { Int($0.rounded()).formatted() }
+            result = "you eat \(format(difference)) kcal \(more ? "more" : "less")"
+        case .sleep:
+            format = { Insights.formatHours($0) }
+            result = "you sleep \(format(difference)) \(more ? "longer" : "less")"
+        case .restingHeartRate:
+            format = { "\(Int($0.rounded()))" }
+            result = "your resting heart rate is \(max(Int(difference.rounded()), 1)) bpm \(more ? "higher" : "lower")"
+        }
+        let color: Color = switch p.effect {
+        case .steps: Palette.steps
+        case .calories: Palette.food
+        case .sleep: Palette.sleep
+        case .restingHeartRate: Palette.protein
+        }
+        let most = max(p.with, p.without, 1)
 
         return VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.system(size: 14.5, weight: .semibold))
-            bar(night, p.rested, of: most, color: color)
-            bar("Less", p.short, of: most, color: color.opacity(0.4))
+            Text("\(lead), \(result)").font(.system(size: 14.5, weight: .semibold))
+            bar(names.0, format(p.with), p.with / most, color)
+            bar(names.1, format(p.without), p.without / most, color.opacity(0.4))
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func bar(_ label: String, _ value: Double, of most: Double, color: Color) -> some View {
+    private func bar(_ label: String, _ value: String, _ share: Double, _ color: Color) -> some View {
         HStack(spacing: 8) {
             Text(label)
                 .font(.system(size: 11.5)).foregroundStyle(Palette.secondary)
-                .frame(width: 56, alignment: .leading)
+                .frame(width: 58, alignment: .leading)
             GeometryReader { geo in
-                Capsule().fill(color).frame(width: max(geo.size.width * value / most, 6))
+                Capsule().fill(color).frame(width: max(geo.size.width * share, 6))
             }
             .frame(height: 7)
-            Text(Int(value.rounded()).formatted())
+            Text(value)
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .frame(width: 48, alignment: .trailing)
+                .frame(width: 52, alignment: .trailing)
         }
-    }
-}
-
-// MARK: Work on this
-
-struct FocusCard: View {
-    var focus: Insights.Focus?
-
-    private var icon: (symbol: String, color: Color) {
-        guard let focus else { return ("hourglass", Palette.secondary) }
-        switch focus.pillar {
-        case .sleep: return ("moon.fill", Palette.sleep)
-        case .walking: return ("figure.walk", Palette.steps)
-        case .food: return ("fork.knife", Palette.food)
-        case .workouts: return ("dumbbell.fill", Palette.steps)
-        case nil: return ("checkmark", Palette.steps)
-        }
-    }
-
-    var body: some View {
-        let color = icon.color
-        Card {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: icon.symbol)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(color)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(color.opacity(0.14)))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(focus?.title ?? "Still learning").font(.system(size: 17, weight: .bold))
-                    Text(focus?.detail ?? "Log a few days to get one thing to work on.")
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(Palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: Going well
-
-enum GoingWell {
-    /// The best thing about the last 7 days, leaving out the area being worked on; nil when nothing stands out.
-    static func line(_ days: [DaySummary], goals: InsightGoals, skipping: Insights.Pillar?, today: Date = .now) -> String? {
-        let sleep = Insights.sleep(days, goals: goals, today: today)
-        let steps = Insights.steps(days, goals: goals, today: today)
-        let food = Insights.food(days, goals: goals, today: today)
-
-        var found: [(share: Double, text: String)] = []
-        func add(_ met: Int, _ of: Int, _ text: String) {
-            if of >= 3, met >= 3, met * 2 >= of { found.append((Double(met) / Double(of), text)) }
-        }
-        if skipping != .sleep {
-            add(sleep.nightsOnGoal, sleep.nights, "Sleep goal reached \(sleep.nightsOnGoal) of \(sleep.nights) nights.")
-        }
-        if skipping != .walking {
-            add(steps.daysOnGoal, steps.days, "Step goal reached \(steps.daysOnGoal) of \(steps.days) days.")
-        }
-        if skipping != .food {
-            add(food.onTargetDays, food.completeDays, "Calories on plan \(food.onTargetDays) of \(food.completeDays) days.")
-        }
-        add(food.proteinDays, food.loggedDays, "Protein on target \(food.proteinDays) of \(food.loggedDays) days.")
-        if let best = found.max(by: { $0.share < $1.share }) { return best.text }
-
-        let streak = Insights.foodStreak(days, today: today)
-        return streak >= 3 ? "Food logged \(streak) days in a row." : nil
-    }
-}
-
-struct GoingWellCard: View {
-    var line: String
-
-    var body: some View {
-        Card(padding: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: "hand.thumbsup.fill").foregroundStyle(Palette.steps)
-                Text(line).font(.system(size: 14.5, weight: .medium))
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: Long term
-
-/// Slow trends, week by week over everything recorded: resting heart rate and sleep score.
-struct LongTermCard: View {
-    var days: [DaySummary]
-    var bandPaired: Bool
-
-    var body: some View {
-        let resting = StatsData.weekly(days) { $0.restingHeartRate }
-        let score = StatsData.weekly(days) { day in day.sleepScore.map { Double($0) } }
-        Card {
-            if resting.count >= 3 || score.count >= 3 {
-                VStack(alignment: .leading, spacing: 16) {
-                    if resting.count >= 3 {
-                        row("Resting heart rate", resting, unit: " bpm", color: Palette.protein, lowerIsBetter: true)
-                    }
-                    if score.count >= 3 {
-                        row("Sleep score", score, unit: "", color: Palette.sleep, lowerIsBetter: false)
-                    }
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(bandPaired ? "Still learning" : "Needs the band").font(.system(size: 15, weight: .semibold))
-                    Text("Resting heart rate and sleep score over the weeks.")
-                        .font(.system(size: 13)).foregroundStyle(Palette.secondary)
-                }
-            }
-        }
-    }
-
-    /// The latest weeks (up to four) against the first ones.
-    private func row(_ title: String, _ weeks: [(week: Date, value: Double)], unit: String, color: Color,
-                     lowerIsBetter: Bool) -> some View {
-        let span = min(4, max(weeks.count / 2, 1))
-        func mean(_ slice: ArraySlice<(week: Date, value: Double)>) -> Double {
-            slice.reduce(0) { $0 + $1.value } / Double(slice.count)
-        }
-        let now = mean(weeks.suffix(span))
-        let change = Int((now - mean(weeks.prefix(span))).rounded())
-        let since = weeks.first?.week.formatted(.dateTime.month(.abbreviated).day()) ?? ""
-        let text = change == 0 ? "Steady since \(since)" : "\(change > 0 ? "Up" : "Down") \(abs(change))\(unit) since \(since)"
-        let tone = change == 0 ? Palette.secondary : ((change < 0) == lowerIsBetter ? Palette.steps : Palette.protein)
-        let points = weeks.enumerated().map { CGPoint(x: Double($0.offset) / Double(max(weeks.count - 1, 1)), y: $0.element.value) }
-
-        return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 12.5)).foregroundStyle(Palette.secondary)
-                Text("\(Int(now.rounded()))\(unit)").font(.system(size: 22, weight: .bold, design: .rounded))
-                Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(tone)
-            }
-            Spacer(minLength: 4)
-            Sparkline(points: points, minSpan: 6)
-                .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                .frame(width: 130, height: 38)
-        }
-        .accessibilityElement(children: .combine)
     }
 }

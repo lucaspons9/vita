@@ -94,7 +94,7 @@ struct BandNight: Equatable, Codable {
     }
 }
 
-/// Everything read from the band so far, kept on the phone because the band only holds about a week.
+/// Everything ever read from the band, kept on the phone with no limit because the band only holds about a week.
 struct BandHistory: Codable, Equatable {
     var heart: [HeartSample] = []
     var nights: [BandNight] = []
@@ -107,16 +107,14 @@ struct BandHistory: Codable, Equatable {
 
     /// The same slot read twice counts once, the newer reading winning.
     mutating func merge(activity new: [BandActivity], at now: Date) {
-        let oldest = now.addingTimeInterval(-Double(BandHistory.daysKept) * 86_400)
         activity = Dictionary(((activity ?? []) + new).map { ($0.date, $0) }, uniquingKeysWith: { $1 })
-            .values.filter { $0.date >= oldest }.sorted { $0.date < $1.date }
+            .values.sorted { $0.date < $1.date }
     }
 
     mutating func merge(hrv newHRV: [BandReading], stress newStress: [BandReading], at now: Date) {
-        let oldest = now.addingTimeInterval(-Double(BandHistory.daysKept) * 86_400)
         func merged(_ old: [BandReading]?, _ new: [BandReading]) -> [BandReading] {
             Dictionary(((old ?? []) + new).map { ($0.date, $0) }, uniquingKeysWith: { $1 })
-                .values.filter { $0.date >= oldest }.sorted { $0.date < $1.date }
+                .values.sorted { $0.date < $1.date }
         }
         hrv = merged(hrv, newHRV)
         stress = merged(stress, newStress)
@@ -124,11 +122,10 @@ struct BandHistory: Codable, Equatable {
 
     /// Adds a sync's readings. The same moment or night read twice counts once, the newer reading winning.
     mutating func merge(heart new: [HeartSample], nights newNights: [BandNight], at now: Date, calendar: Calendar = .current) {
-        let oldest = calendar.date(byAdding: .day, value: -BandHistory.daysKept, to: now) ?? .distantPast
         let byDate = Dictionary((heart + new).map { ($0.date, $0) }, uniquingKeysWith: { $1 })
-        heart = byDate.values.filter { $0.date >= oldest }.sorted { $0.date < $1.date }
+        heart = byDate.values.sorted { $0.date < $1.date }
         let byDay = Dictionary((nights + newNights).map { (calendar.startOfDay(for: $0.end), $0) }, uniquingKeysWith: { $1 })
-        nights = byDay.values.filter { $0.end >= oldest }.sorted { $0.start < $1.start }
+        nights = byDay.values.sorted { $0.start < $1.start }
         lastSync = now
     }
 
@@ -138,8 +135,6 @@ struct BandHistory: Codable, Equatable {
         let since = calendar.dateComponents([.day], from: calendar.startOfDay(for: lastSync), to: calendar.startOfDay(for: now)).day ?? 6
         return min(max(since + 1, 1), 7)
     }
-
-    static let daysKept = 45
 
     private static var file: URL { URL.applicationSupportDirectory.appending(path: "band.json") }
 

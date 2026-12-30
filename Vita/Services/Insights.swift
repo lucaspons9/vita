@@ -408,44 +408,84 @@ enum Insights {
         return out
     }
 
-    /// What a good night goes with. Recovery already counts sleep in, so it moves with it by construction.
-    enum PatternMetric: String, CaseIterable { case steps, calories, recovery }
-
+    /// Something in your days that goes with a difference in something else.
     struct Pattern: Equatable, Identifiable {
-        var metric: PatternMetric
-        /// Average after nights of at least `sleepThreshold` hours, and after shorter ones.
-        var rested: Double
-        var short: Double
-        var restedDays: Int
-        var shortDays: Int
-        var sleepThreshold: Double
-        var id: PatternMetric { metric }
+        enum Cause: String, CaseIterable { case goodSleep, workout, walked, overCalories, weekend }
+        enum Effect: String, CaseIterable { case steps, calories, sleep, restingHeartRate }
+        var cause: Cause
+        var effect: Effect
+        /// Average effect on days with the cause and on the others.
+        var with: Double
+        var without: Double
+        var withDays: Int
+        var withoutDays: Int
+        /// The difference against the day-to-day spread: how much it stands out.
+        var strength: Double
+        var id: String { "\(cause.rawValue)-\(effect.rawValue)" }
     }
 
-    /// Sleep against the steps and calories eaten that day and that morning's Recovery, over the last 30 finished
-    /// days. A metric is left out until each side has 3+ days and they differ enough. Empty means "Still learning".
+    /// Nights of sleep needed before patterns are looked for.
+    static let patternNights = 10
+
+    /// Every cause against every effect it can plausibly move, over the last 90 finished days, strongest first.
+    /// Each side needs 4+ days, and the difference has to be both big enough to matter and clear of the noise.
     static func patterns(_ days: [DaySummary], goals: InsightGoals, today: Date, calendar cal: Calendar = .current) -> [Pattern] {
-        let recent = window(days, 1, 30, today: today, calendar: cal).filter { $0.sleepHours > 0 }
-        let threshold = goals.sleepHours - 0.5
-        let rested = recent.filter { $0.sleepHours >= threshold }, short = recent.filter { $0.sleepHours < threshold }
-        return PatternMetric.allCases.compactMap { metric -> Pattern? in
-            func value(_ d: DaySummary) -> Double? {
-                switch metric {
-                case .steps: d.steps > 0 ? Double(d.steps) : nil
-                case .calories: d.mealCount >= 2 ? Double(d.calories) : nil
-                case .recovery: d.recovery.map { Double($0) }
-                }
-            }
-            let smallest: Double = switch metric {
-            case .steps: 500
-            case .calories: 100
-            case .recovery: 5
-            }
-            let r = rested.compactMap(value), s = short.compactMap(value)
-            guard r.count >= 3, s.count >= 3, let a = mean(r), let b = mean(s), abs(a - b) >= smallest else { return nil }
-            return Pattern(metric: metric, rested: a, short: b, restedDays: r.count, shortDays: s.count,
-                           sleepThreshold: threshold)
+        let recent = window(days, 1, 90, today: today, calendar: cal)
+        let byDay = Dictionary(days.map { (cal.startOfDay(for: $0.date), $0) }, uniquingKeysWith: { $1 })
+        // Sleep and resting heart rate are recorded on the morning after.
+        func next(_ d: DaySummary) -> DaySummary? {
+            cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: d.date)).flatMap { byDay[$0] }
         }
+        func has(_ cause: Pattern.Cause, _ d: DaySummary) -> Bool? {
+            switch cause {
+            case .goodSleep: d.sleepHours > 0 ? d.sleepHours >= goals.sleepHours - 0.5 : nil
+            case .workout: d.workoutMinutes > 0
+            case .walked: d.steps > 0 || d.walkMeters > 0 ? reachedMovement(d, goals: goals) : nil
+            case .overCalories: d.mealCount >= 2 && goals.calories > 0 ? Double(d.calories) > Double(goals.calories) * 1.1 : nil
+            case .weekend: cal.isDateInWeekend(d.date)
+            }
+        }
+        func value(_ effect: Pattern.Effect, of d: DaySummary, after cause: Pattern.Cause) -> Double? {
+            // A weekend's night is the one that ends on it; every other cause comes before the night.
+            let morning = cause == .weekend ? d : next(d)
+            return switch effect {
+            case .steps: d.steps > 0 ? Double(d.steps) : nil
+            case .calories: d.mealCount >= 2 ? Double(d.calories) : nil
+            case .sleep: morning.flatMap { $0.sleepHours > 0 ? $0.sleepHours : nil }
+            case .restingHeartRate: morning?.restingHeartRate
+            }
+        }
+        let pairs: [(Pattern.Cause, [Pattern.Effect])] = [
+            (.goodSleep, [.steps, .calories]),
+            (.workout, [.sleep, .restingHeartRate, .calories]),
+            (.walked, [.sleep, .restingHeartRate]),
+            (.overCalories, [.sleep, .restingHeartRate]),
+            (.weekend, [.sleep, .steps, .calories]),
+        ]
+        var found: [Pattern] = []
+        for (cause, effects) in pairs {
+            for effect in effects {
+                var yes: [Double] = [], no: [Double] = []
+                for d in recent {
+                    guard let flag = has(cause, d), let v = value(effect, of: d, after: cause) else { continue }
+                    if flag { yes.append(v) } else { no.append(v) }
+                }
+                let smallest: Double = switch effect {
+                case .steps: 800
+                case .calories: 150
+                case .sleep: 0.33
+                case .restingHeartRate: 2
+                }
+                guard yes.count >= 4, no.count >= 4, let a = mean(yes), let b = mean(no), abs(a - b) >= smallest else { continue }
+                let squares = yes.reduce(0) { $0 + ($1 - a) * ($1 - a) } + no.reduce(0) { $0 + ($1 - b) * ($1 - b) }
+                let spread = (squares / Double(yes.count + no.count - 2)).squareRoot()
+                let strength = spread > 0 ? abs(a - b) / spread : 10
+                guard strength >= 0.5 else { continue }
+                found.append(Pattern(cause: cause, effect: effect, with: a, without: b,
+                                     withDays: yes.count, withoutDays: no.count, strength: strength))
+            }
+        }
+        return found.sorted { ($0.strength, $1.id) > ($1.strength, $0.id) }
     }
 
     /// Change between two values as a short phrase, or nil when it's negligible.

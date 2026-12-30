@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Stats: how each area is going, how they relate, and the one thing to work on.
+/// Stats: the summary of the period, each area as a picture, and what goes with what.
 struct StatsView: View {
     @Environment(AppState.self) private var state
     @State private var period = StatsPeriod.week
@@ -16,7 +16,7 @@ struct StatsView: View {
     var body: some View {
         let days = StatsData.days(state)
         let goals = state.insightGoals
-        let focus = Insights.focus(days, goals: goals, today: .now)
+        let series = StatsArea.allCases.map { StatsData.series(days, area: $0, period: period, goals: goals) }
 
         NavigationStack {
             ScrollView {
@@ -24,24 +24,29 @@ struct StatsView: View {
                     header
                     SegmentedToggle(options: StatsPeriod.allCases.map { ($0, $0.title) }, selection: $period)
 
-                    StatsTitle("Progress")
-                    ProgressCard(days: days, goals: goals, period: period)
-
-                    StatsTitle("Patterns", trailing: "30 days")
-                    PatternsCard(patterns: Insights.patterns(days, goals: goals, today: .now)
-                        // Recovery already counts sleep in, so it would only "discover" itself.
-                        .filter { $0.metric != .recovery })
-
-                    StatsTitle("Work on this")
-                    FocusCard(focus: focus)
-
-                    if let line = GoingWell.line(days, goals: goals, skipping: focus?.pillar) {
-                        StatsTitle("Going well")
-                        GoingWellCard(line: line)
+                    SummaryCard(series: series, focus: Insights.focus(days, goals: goals, today: .now), period: period) {
+                        if ready {
+                            ask("Look at my last \(period.days) days: what changed, what's going well and the one thing to work on?")
+                        } else {
+                            showGate = true
+                        }
                     }
 
-                    StatsTitle("Long term")
-                    LongTermCard(days: days, bandPaired: state.bandPaired)
+                    StatsTitle(period == .week ? "Last 7 days" : period == .month ? "Last 30 days" : "Last 3 months")
+
+                    ForEach(series, id: \.area) { s in
+                        NavigationLink {
+                            AreaHistoryView(area: s.area, period: period)
+                        } label: {
+                            AreaCard(series: s, period: period, bandPaired: state.bandPaired)
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityIdentifier("progress-\(s.area.rawValue)")
+                    }
+
+                    StatsTitle("What we noticed")
+                    PatternsCard(patterns: Insights.patterns(days, goals: goals, today: .now),
+                                 nights: days.filter { $0.sleepHours > 0 }.count)
 
                     Color.clear.frame(height: 16)
                 }
