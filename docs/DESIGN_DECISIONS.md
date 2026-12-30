@@ -80,4 +80,6 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
   - Check when building: it sends health data to the AI, so it needs consent (see `AIConsent.swift`) and an update to the privacy text.
 
 ## Stats
-Parked. To discuss after Home.
+- **Purpose:** Home is today's results; Stats is what to improve.
+- **Chat bar:** always visible while scrolling Stats, with a short placeholder like "Ask about your stats". No separate card promoting the chat.
+- **Proposed order, not decided:** by priority. The one thing to improve, then the other areas from furthest off goal to closest, then what is going well. (`Insights.focus` already picks the first; Stats does not use it.)
