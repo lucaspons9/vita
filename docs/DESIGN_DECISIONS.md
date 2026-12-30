@@ -126,4 +126,11 @@ Remove the "Home order" setting (cards are reordered on Home, see 10).
 ## Stats
 - **Purpose:** Home is today's results; Stats is what to improve.
 - **Chat bar:** always visible while scrolling Stats, with a short placeholder like "Ask about your stats". No separate card promoting the chat.
-- **Proposed order, not decided:** by priority. The one thing to improve, then the other areas from furthest off goal to closest, then what is going well. (`Insights.focus` already picks the first; Stats does not use it.)
+- **Order (decided), top to bottom:**
+  1. Period switch: week, month, three months.
+  2. **Progress:** a row each for body, sleep, activity and food, with a trend line and arrow; tap for that card's detail.
+  3. **Work on this:** the one area furthest from its goal, why, and one step. (`Insights.focus` already picks it.)
+  4. **Connections:** two or three findings linking areas, each with a tiny chart.
+  5. **Going well:** a short positive line.
+  6. **Long term:** slow trends such as resting heart rate and sleep score.
+- Always visible: the chat bar. Also an easy link to You → Goals.
