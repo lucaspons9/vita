@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Today's heart. Only shown with the band.
+/// Today's heart rate. Only shown with the band.
 struct BodyCard: View {
     @Environment(AppState.self) private var state
     var day: Date
@@ -9,9 +9,17 @@ struct BodyCard: View {
         HomeCardView(title: "Body") {
             BodyDetailView(day: day)
         } content: {
+            caption("Heart rate")
             DayHeartChart(band: state.band, day: day, workouts: state.workouts(on: day), scrubs: true, floatingReadout: true)
                 .frame(height: 140)
         }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Palette.secondary)
+            .padding(.bottom, -6)
     }
 }
 
