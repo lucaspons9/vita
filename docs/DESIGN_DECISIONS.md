@@ -24,5 +24,10 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Options:** (a) a one-line verdict; (b) a faint "usual day" line behind today's; (c) a small chart below, inside the card.
 - **Note:** the Recovery card (swipe from the heart card) already charts resting heart rate over 7 nights.
 
+### 4. Recovery score must explain itself (open)
+- **Problem:** "75" alone doesn't say if that's good or bad.
+- **Today:** 0–100 = HRV 40% + resting heart rate 25% + sleep 35% (`Vita/Models/Recovery.swift`). Heart parts score 70 at your usual, ±20 per standard deviation.
+- **Proposed, not decided:** show "/ 100", a word and colour (Low under 55, Fair 55–64, Good 65–79, Great 80+), and one line naming what moved it.
+
 ## Stats
 Parked. To discuss after Home.
