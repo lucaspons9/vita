@@ -78,6 +78,19 @@ Notes from the design session of 2026-12-30. Nothing here is implemented yet.
 - **Goals** is one item in the You list. Opening it shows a slider for each goal, steps included.
 - Stats has an easy button that goes straight to You → Goals.
 
+### 13. You page order (decided)
+A short list, each row opening its own page:
+1. **Goals:** sliders for calories, steps, sleep and workouts. Protein, carbs and fat follow calories.
+2. **About you:** goal type, weight, how active you are, sleep times, foods you don't eat.
+3. **Your activities**
+4. **Notifications**
+5. **Band**
+6. **Appearance**
+7. **AI and subscription**
+8. **Data and privacy**
+
+Remove the "Home order" setting (cards are reordered on Home, see 10).
+
 ### To do later
 - Tapping the hero opens a Coach screen. To be designed.
 - **Onboarding: a goals page you can edit.** The existing last page ("Your plan is ready", `PlanReadyStep`) comes after the personal questions and already shows calories, walking, workouts and sleep. Make each goal editable, with the worked-out value as the default, so you can just continue. Walking becomes **steps per day**. Each value is changed with a smooth slider, or left as it is. People already onboarded keep the worked-out value and need a way to change goals in You.
