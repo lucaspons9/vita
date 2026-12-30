@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 /// Steps and calories burned, the day by the hour, the last week and the day's workouts.
@@ -7,6 +6,13 @@ struct ActivityDetailView: View {
     @Environment(AppState.self) private var state
     @State private var logging = false
     @State private var deletions = 0
+    @State private var measure = Measure.steps
+
+    private enum Measure: String, CaseIterable, Identifiable {
+        case steps = "Steps", calories = "Calories"
+
+        var id: String { rawValue }
+    }
 
     var body: some View {
         let activity = state.activity(on: day)
@@ -15,19 +21,24 @@ struct ActivityDetailView: View {
         DetailScreen(title: "Activity", day: day) {
             DetailCard {
                 HomeValue(value: activity.steps.map { $0.formatted() } ?? "–", goal: "of \(goal.formatted()) steps")
-                if let kcal = activity.activeCalories {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(kcal.formatted()) kcal").font(.system(size: 20, weight: .bold)).monospacedDigit()
-                        Text("burned (estimate)").font(.system(size: 14)).foregroundStyle(Palette.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
                 HourlySteps(day: day)
+                if let kcal = activity.activeCalories {
+                    HomeValue(value: kcal.formatted(), goal: "kcal burned")
+                        .padding(.top, 8)
+                    StepsChart(day: day, hours: hourly { $0.kcal }, workouts: [], color: Palette.food, unit: "calories",
+                               floor: 12, stepHours: hourly { Double($0.steps) })
+                }
                 if let source = activity.source {
                     Text("From \(source.label)").font(.system(size: 12)).foregroundStyle(Palette.secondary)
                 }
             }
-            DetailCard(title: "Last 7 days") { week(goal: goal) }
+            DetailCard(title: "Last 7 days") {
+                Picker("Measure", selection: $measure) {
+                    ForEach(Measure.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                week
+            }
             DetailCard(title: "Workouts") {
                 if workouts.isEmpty {
                     Text("None logged").font(.system(size: 15)).foregroundStyle(Palette.secondary)
@@ -40,37 +51,28 @@ struct ActivityDetailView: View {
         .sensoryFeedback(.warning, trigger: deletions)
     }
 
-    private func week(goal: Int) -> some View {
+    /// The band's 15-minute slots of the day added up by the hour.
+    private func hourly(_ value: (BandActivity) -> Double) -> [DayStat] {
+        let cal = Calendar.current
+        return Dictionary(grouping: state.band.activitySlots(on: day)) { cal.dateInterval(of: .hour, for: $0.date)?.start ?? $0.date }
+            .map { DayStat(date: $0.key, value: $0.value.reduce(0) { $0 + value($1) }) }
+            .sorted { $0.date < $1.date }
+    }
+
+    private var week: some View {
         let cal = Calendar.current
         let end = cal.startOfDay(for: day)
-        let byDay = Dictionary(state.stepHistory.map { (cal.startOfDay(for: $0.date), $0.value) }, uniquingKeysWith: { $1 })
-        let days: [DayStat] = (0..<7).reversed().compactMap { offset in
-            guard let date = cal.date(byAdding: .day, value: -offset, to: end) else { return nil }
-            return DayStat(date: date, value: byDay[date] ?? 0)
-        }
-        return Chart {
-            ForEach(days) { stat in
-                BarMark(x: .value("Day", stat.date, unit: .day), y: .value("Steps", stat.value), width: .ratio(0.55))
-                    .cornerRadius(3)
-                    .foregroundStyle(Palette.steps.opacity(stat.value >= Double(goal) ? 1 : 0.45))
+        let days = (0..<7).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: end) }
+        let steps = Dictionary(state.stepHistory.map { (cal.startOfDay(for: $0.date), $0.value) }, uniquingKeysWith: { $1 })
+        // Calories only come from the band, so days without it stay empty.
+        let points = days.compactMap { date in
+            let value = switch measure {
+            case .steps: steps[date]
+            case .calories: state.activity(on: date).activeCalories.map(Double.init)
             }
-            RuleMark(y: .value("Goal", Double(goal)))
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                .foregroundStyle(Palette.secondary)
+            return value.flatMap { $0 > 0 ? DayStat(date: date, value: $0) : nil }
         }
-        .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
-                AxisValueLabel().font(.system(size: 11)).foregroundStyle(Palette.secondary)
-            }
-        }
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .day)) { _ in
-                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Palette.secondary)
-            }
-        }
-        .frame(height: 140)
+        return WeekTrend(days: days, points: points)
     }
 
     private func row(_ workout: Workout) -> some View {

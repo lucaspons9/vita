@@ -35,7 +35,7 @@ struct HomeMessage: Equatable {
             if let factor = i.recoveryFactor, factor.contains("above") || factor.contains("lower") || factor.contains("helped") {
                 return factor
             }
-            return "Recovery is \(level.title.lowercased())"
+            return "Last night was \(level.title.lowercased())"
         }
         if steps >= i.stepGoal { return "Step goal done" }
         if i.workoutMinutes > 0 { return "Workout done" }

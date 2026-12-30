@@ -56,6 +56,23 @@ struct WidgetSnapshot: Codable, Equatable {
     /// Workout minutes last week up to the same weekday and time.
     var workoutLastWeekMinutes: Int?
 
+    /// Home's top card, for the Summary widget. Optional so snapshots saved before it still load.
+    var summary: Summary?
+
+    struct Summary: Codable, Equatable {
+        var bandPaired: Bool
+        /// Last night's score, 0–100, and its word ("Good") or why there's none.
+        var nightScore: Int?
+        var nightNote: String
+        /// "low", "fair", "good" or "great".
+        var nightLevel: String?
+        var steps: Int?
+        var stepGoal: Int
+        /// The coach's two lines.
+        var good: String?
+        var next: String?
+    }
+
     /// Average night this week (nights with something recorded).
     var sleepWeekAvg: Double? {
         let nights = sleepThisWeek.filter { $0 > 0 }
@@ -108,7 +125,10 @@ struct WidgetSnapshot: Codable, Equatable {
         foodWeek: [2050, 2300, 1900, 2150, 2600, 2000, 2100],
         walkedKm: 4.6, walkGoalKm: 6,
         weekDaysSoFar: 4, sleepThisWeek: [7.5, 7.0, 7.6, 7.5], sleepLastWeekAvg: 7.1,
-        walkWeekKm: 20.4, walkLastWeekKm: 17.2, workoutLastWeekMinutes: 95
+        walkWeekKm: 20.4, walkLastWeekKm: 17.2, workoutLastWeekMinutes: 95,
+        summary: Summary(bandPaired: true, nightScore: 75, nightNote: "Good", nightLevel: "good",
+                         steps: 6400, stepGoal: 8000,
+                         good: "A good night's sleep helped", next: "Have protein at lunch")
     )
 
     private static let key = "widgetSnapshot"

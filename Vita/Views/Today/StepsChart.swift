@@ -7,9 +7,16 @@ struct StepsChart: View {
     /// Steps in each hour, dated at its start.
     var hours: [DayStat]
     var workouts: [Workout]
+    /// Draws another measure by the hour, such as calories, in place of steps.
+    var color = Palette.steps
+    var unit = "steps"
+    /// The least the tallest bar stands for, so a quiet day doesn't look busy.
+    var floor = 300.0
+    /// Sets where the day starts, so a second chart lines up with the steps above it.
+    var stepHours: [DayStat]?
 
     var body: some View {
-        let top = max(hours.map(\.value).max() ?? 0, 300)
+        let top = max(hours.map(\.value).max() ?? 0, floor)
         let end = Calendar.current.startOfDay(for: day).addingTimeInterval(24 * 3600)
         // Bars and lanes are separate functions: in one builder the compiler gives up type-checking.
         Chart {
@@ -42,7 +49,7 @@ struct StepsChart: View {
         return RectangleMark(xStart: .value("From", from), xEnd: .value("To", to),
                        yStart: .value("Nothing", 0.0), yEnd: .value("Steps", hour.value))
             .cornerRadius(3)
-            .foregroundStyle(Palette.steps)
+            .foregroundStyle(color)
     }
 
     private func lane(_ workout: Workout, height: Double, until end: Date) -> some ChartContent {
@@ -61,12 +68,12 @@ struct StepsChart: View {
     /// 6 AM, or earlier if you were already up and about.
     private var start: Date {
         let six = day.at(minutes: 6 * 60)
-        let early = (hours.filter { $0.value >= 70 }.map(\.date) + workouts.map(\.date)).min() ?? six
+        let early = ((stepHours ?? hours).filter { $0.value >= 70 }.map(\.date) + workouts.map(\.date)).min() ?? six
         return min(six, early)
     }
 
     private var spoken: String {
-        guard let busiest = hours.max(by: { $0.value < $1.value }), busiest.value > 0 else { return "No steps by the hour yet" }
-        return "Most steps around \(busiest.date.formatted(date: .omitted, time: .shortened)), \(Int(busiest.value))"
+        guard let busiest = hours.max(by: { $0.value < $1.value }), busiest.value > 0 else { return "No \(unit) by the hour yet" }
+        return "Most \(unit) around \(busiest.date.formatted(date: .omitted, time: .shortened)), \(Int(busiest.value.rounded()))"
     }
 }

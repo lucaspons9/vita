@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// One day's heart rate, midnight to midnight, filling in as the day goes. A gray band shows your usual
+/// One day's heart rate (or heart rate variability), midnight to midnight, filling in as the day goes. A gray band shows your usual
 /// range and the night is shaded and named.
 struct DayHeartChart: View {
     var band: BandData
@@ -11,6 +11,12 @@ struct DayHeartChart: View {
     var scrubs = false
     /// The reading rides on the marker instead of a line above the chart (Home).
     var floatingReadout = false
+    /// Draws the band's HRV readings in place of heart rate. `HeartSample.bpm` then holds milliseconds.
+    var variability = false
+    private var unit: String { variability ? "ms" : "bpm" }
+    private var color: Color { variability ? Palette.ink : Palette.heart }
+    /// HRV comes about once an hour, so one missed reading shouldn't break the line.
+    private var maxGap: TimeInterval { variability ? 2 * 3600 : 3600 }
     @State private var picked: HeartSample?
 
     /// Your usual range around one half hour.
@@ -33,7 +39,7 @@ struct DayHeartChart: View {
         let data = data
         VStack(alignment: .leading, spacing: 6) {
             if scrubs, !floatingReadout {
-                Text(picked.map { "\(Int($0.bpm.rounded())) bpm at \($0.date.formatted(date: .omitted, time: .shortened))" }
+                Text(picked.map { "\(Int($0.bpm.rounded())) \(unit) at \($0.date.formatted(date: .omitted, time: .shortened))" }
                      ?? "Hold to read a moment")
                     .font(.system(size: 13, weight: picked == nil ? .regular : .semibold))
                     .foregroundStyle(picked == nil ? Palette.secondary : Palette.ink)
@@ -41,7 +47,7 @@ struct DayHeartChart: View {
             chart(data)
                 .overlay {
                     if data.runs.isEmpty {
-                        Text("No heart data yet").font(.system(size: 14)).foregroundStyle(Palette.secondary)
+                        Text(variability ? "No HRV data yet" : "No heart data yet").font(.system(size: 14)).foregroundStyle(Palette.secondary)
                     }
                 }
         }
@@ -52,8 +58,8 @@ struct DayHeartChart: View {
         let cal = Calendar.current
         let start = cal.startOfDay(for: day)
         let end = cal.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
-        let samples = band.heart(from: start, to: min(end, .now)).filter { $0.date < end }
-        var runs = HeartDay.runs(HeartDay.averaged(samples, from: start, every: 30 * 60), maxGap: 60 * 60)
+        let samples = readings(from: start, to: min(end, .now)).filter { $0.date < end }
+        var runs = HeartDay.runs(HeartDay.averaged(samples, from: start, every: 30 * 60), maxGap: maxGap)
         // The line ends on the latest reading itself, not on its half hour's average.
         if let latest = samples.last, let end = runs.last?.last, latest.date > end.date {
             runs[runs.count - 1].append(latest)
@@ -71,8 +77,17 @@ struct DayHeartChart: View {
         }
 
         let values = runs.joined().map(\.bpm) + usual.joined().flatMap { [$0.low, $0.high] }
-        let range = ((values.min() ?? 50) - 6)...max((values.max() ?? 100) + 8, 115)
+        let range = variability
+            ? max((values.min() ?? 20) - 8, 0)...((values.max() ?? 80) + 12)
+            : ((values.min() ?? 50) - 6)...max((values.max() ?? 100) + 8, 115)
         return Series(start: start, end: end, runs: runs, usual: usual, nights: nights, range: range)
+    }
+
+    private func readings(from start: Date, to end: Date) -> [HeartSample] {
+        guard variability else { return band.heart(from: start, to: end) }
+        return band.hrv.filter { $0.date >= start && $0.date <= end }
+            .map { HeartSample(date: $0.date, bpm: $0.value) }
+            .sorted { $0.date < $1.date }
     }
 
     /// Where you usually are around each half hour, from the two weeks before `start` (three days at least). It
@@ -81,7 +96,7 @@ struct DayHeartChart: View {
     private func usualRange(from start: Date) -> [[Usual]] {
         let cal = Calendar.current
         let before = cal.date(byAdding: .day, value: -14, to: start) ?? start
-        let earlier = band.heart(from: before, to: start).filter { $0.date < start }
+        let earlier = readings(from: before, to: start).filter { $0.date < start }
         var buckets: [Int: [Date: [Double]]] = [:]
         for sample in earlier {
             let day = cal.startOfDay(for: sample.date)
@@ -100,14 +115,14 @@ struct DayHeartChart: View {
                 let below = Int(position), above = min(below + 1, sorted.count - 1)
                 return sorted[below] + (sorted[above] - sorted[below]) * (position - Double(below))
             }
-            let narrowest = 14.0
+            let narrowest = variability ? 10.0 : 14.0
             let low = quantile(0.2), high = quantile(0.8)
             let widen = max(narrowest - (high - low), 0) / 2
             return Usual(date: start.addingTimeInterval((Double(bucket) + 0.5) * 1800),
                          low: low - widen, high: high + widen)
         }
         let runs: [[Usual]] = points.reduce(into: []) { runs, point in
-            if let last = runs.last?.last, point.date.timeIntervalSince(last.date) <= 3600 {
+            if let last = runs.last?.last, point.date.timeIntervalSince(last.date) <= maxGap {
                 runs[runs.count - 1].append(point)
             } else {
                 runs.append([point])
@@ -148,21 +163,21 @@ struct DayHeartChart: View {
                         .foregroundStyle(Palette.secondary.opacity(0.28))
                 }
             }
-            lines(data.runs, name: "today", color: Palette.heart, width: 2.2)
+            lines(data.runs, name: "today", color: color, width: 2.2)
             ForEach(workouts) { workout in
                 peak(workout, data)
             }
             if let last = data.runs.last?.last {
                 PointMark(x: .value("Time", last.date), y: .value("Heart rate", last.bpm))
                     .symbolSize(50)
-                    .foregroundStyle(Palette.heart)
+                    .foregroundStyle(color)
                     // Today only, and out of the way while you read another moment.
                     .annotation(position: data.end.timeIntervalSince(last.date) < 3 * 3600 ? .leading : .trailing, spacing: 4) {
                         if picked == nil, Calendar.current.isDateInToday(day) {
-                            Text("\(Int(last.bpm.rounded()))")
+                            Text(variability ? "\(Int(last.bpm.rounded())) ms" : "\(Int(last.bpm.rounded()))")
                                 .font(.system(size: 12, weight: .semibold))
                                 .monospacedDigit()
-                                .foregroundStyle(Palette.heart)
+                                .foregroundStyle(color)
                         }
                     }
             }
@@ -173,7 +188,7 @@ struct DayHeartChart: View {
                     .annotation(position: .top, spacing: 2,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         if floatingReadout {
-                            Text("\(Int(picked.bpm.rounded())) bpm · \(picked.date.formatted(date: .omitted, time: .shortened))")
+                            Text("\(Int(picked.bpm.rounded())) \(unit) · \(picked.date.formatted(date: .omitted, time: .shortened))")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Palette.onInk)
                                 .padding(.horizontal, 10).padding(.vertical, 5)
@@ -250,7 +265,12 @@ struct DayHeartChart: View {
 
     private func spoken(_ data: Series) -> String {
         let values = data.runs.joined().map(\.bpm)
-        guard let low = values.min(), let high = values.max() else { return "No heart data yet" }
+        guard let low = values.min(), let high = values.max() else {
+            return variability ? "No HRV data yet" : "No heart data yet"
+        }
+        if variability {
+            return "Heart rate variability over the day, between \(Int(low.rounded())) and \(Int(high.rounded())) milliseconds"
+        }
         return "Heart rate over the day, between \(Int(low.rounded())) and \(Int(high.rounded())) beats a minute"
     }
 }

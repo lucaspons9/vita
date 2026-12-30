@@ -276,7 +276,7 @@ struct QuickLogWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: WidgetKind.activity, intent: QuickLogConfigIntent.self, provider: QuickLogProvider()) { entry in
             QuickLogWidgetView(snapshot: entry.snapshot, presets: entry.presets, done: entry.presetsDone)
-                .vitaWidgetStyle(wash: true)
+                .vitaWidgetStyle()
         }
         .configurationDisplayName("Quick log")
         .description("Sleep and walking this week against last week, and today's calories. One tap to log an activity, fix last night's sleep or dictate food.")
@@ -289,11 +289,23 @@ struct QuickLogMiniWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: WidgetKind.quickLogMini, intent: QuickLogConfigIntent.self, provider: QuickLogProvider()) { entry in
             QuickLogMiniView(snapshot: entry.snapshot, presets: entry.presets, done: entry.presetsDone)
-                .vitaNightWidgetStyle()
+                .vitaWidgetStyle()
         }
         .configurationDisplayName("Quick log mini")
         .description("The smallest Quick log: fix last night's sleep, tap two usual activities or dictate food.")
         .supportedFamilies([.systemSmall])
+    }
+}
+
+struct SummaryWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "VitaSummaryWidget", provider: ActionProvider()) { entry in
+            SummaryWidgetView(snapshot: entry.snapshot)
+                .vitaWidgetStyle()
+        }
+        .configurationDisplayName("Summary")
+        .description("Last night, steps and food, with what to do next.")
+        .supportedFamilies([.systemMedium])
     }
 }
 
@@ -312,6 +324,7 @@ struct FoodWidget: Widget {
 @main
 struct VitaWidgetBundle: WidgetBundle {
     var body: some Widget {
+        SummaryWidget()
         QuickLogWidget()
         QuickLogMiniWidget()
         FoodWidget()

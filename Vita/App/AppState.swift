@@ -1263,7 +1263,7 @@ final class AppState {
         let cal = Calendar.current
         let lastToday = workouts.last { cal.isDateInToday($0.date) }
         let week = weekComparison
-        return WidgetSnapshot(calories: caloriesToday, calorieGoal: plan.calories,
+        var snapshot = WidgetSnapshot(calories: caloriesToday, calorieGoal: plan.calories,
                               // Unused: the widgets show walkedKm / walkGoalKm.
                               steps: 0, stepGoal: 0,
                               sleepHours: lastNightSleep, sleepGoal: plan.sleepHours,
@@ -1283,6 +1283,36 @@ final class AppState {
                               sleepLastWeekAvg: week.sleepLastWeekAvg,
                               walkWeekKm: week.walkWeekKm, walkLastWeekKm: week.walkLastWeekKm,
                               workoutLastWeekMinutes: week.workoutLastWeekMinutes)
+        snapshot.summary = widgetSummary
+        return snapshot
+    }
+
+    /// What Home's top card says about today.
+    private var widgetSummary: WidgetSnapshot.Summary {
+        let recovery = recovery(on: .now)
+        let activity = activity(on: .now)
+        let meals = todayMeals
+        let message = HomeMessage(.init(
+            isToday: true,
+            hour: Calendar.current.component(.hour, from: .now),
+            recovery: recovery?.level, recoveryFactor: recovery?.factor,
+            sleepHours: sleepSource(for: .now) == .assumed ? 0 : sleepHours(for: .now), sleepGoal: plan.sleepHours,
+            steps: activity.steps, stepGoal: plan.stepGoal,
+            calories: caloriesToday, calorieGoal: plan.calories,
+            protein: meals.reduce(0) { $0 + $1.protein }, proteinGoal: plan.protein,
+            meals: meals.count, workoutMinutes: workoutMinutes(on: .now)))
+        let note: String
+        if let level = recovery?.level {
+            note = level.title
+        } else if let recovery {
+            let nights = Recovery.nightsForScore - recovery.earlierNights
+            note = nights > 0 ? "In \(nights) night\(nights == 1 ? "" : "s")" : "No reading"
+        } else {
+            note = "No night"
+        }
+        return .init(bandPaired: bandPaired, nightScore: recovery?.score, nightNote: note,
+                     nightLevel: recovery?.level?.rawValue, steps: activity.steps, stepGoal: plan.stepGoal,
+                     good: message.good, next: message.next)
     }
 
     func updateWidget() {

@@ -337,6 +337,87 @@ private struct FadingDivider: View {
     }
 }
 
+// MARK: Summary
+
+/// Home's top card on the Home Screen: last night, steps and food as rings, then the coach's two lines.
+struct SummaryWidgetView: View {
+    var snapshot: WidgetSnapshot
+
+    /// A snapshot from an earlier day shows dashes, never yesterday's numbers as today's.
+    private var summary: WidgetSnapshot.Summary? {
+        Calendar.current.isDateInToday(snapshot.updatedAt) ? snapshot.summary : nil
+    }
+
+    var body: some View {
+        let s = summary
+        let kcal = snapshot.caloriesLoggedToday
+        VStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                if snapshot.summary?.bandPaired ?? true {
+                    ring("Last night", value: s?.nightScore.map(String.init) ?? "–", unit: "/ 100",
+                         note: s?.nightNote ?? "Open Vita",
+                         progress: Double(s?.nightScore ?? 0) / 100, color: nightColor(s?.nightLevel))
+                }
+                ring("Activity", value: s?.steps.map { $0.formatted() } ?? "–", unit: "steps",
+                     note: "of \((snapshot.summary?.stepGoal ?? 0).formatted())",
+                     progress: Double(s?.steps ?? 0) / Double(max(s?.stepGoal ?? 1, 1)), color: Palette.steps)
+                ring("Food", value: kcal.formatted(), unit: "kcal", note: "of \(snapshot.calorieGoal.formatted())",
+                     progress: Double(kcal) / Double(max(snapshot.calorieGoal, 1)), color: Palette.food)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                if let good = s?.good { line(good, symbol: "checkmark.circle.fill", color: Palette.steps) }
+                if let next = s?.next { line(next, symbol: "arrow.right.circle.fill", color: Palette.ink) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxHeight: .infinity)
+        .foregroundStyle(Palette.ink)
+    }
+
+    private func nightColor(_ level: String?) -> Color {
+        switch level {
+        case "low": Palette.protein
+        case "fair": Palette.carbs
+        case "good", "great": Palette.steps
+        default: Palette.secondary
+        }
+    }
+
+    private func ring(_ title: String, value: String, unit: String, note: String, progress: Double, color: Color) -> some View {
+        VStack(spacing: 4) {
+            ZStack {
+                RingView(progress: progress, color: color, lineWidth: 6)
+                VStack(spacing: -1) {
+                    Text(value)
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text(unit).font(.system(size: 9, weight: .medium)).foregroundStyle(Palette.secondary)
+                }
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.horizontal, 8)
+            }
+            .frame(width: 66, height: 66)
+            .padding(.top, 3)
+            VStack(spacing: 0) {
+                Text(title).font(.system(size: 11, weight: .semibold))
+                Text(note).font(.system(size: 10)).foregroundStyle(Palette.secondary)
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title): \(value) \(unit), \(note)")
+    }
+
+    private func line(_ text: String, symbol: String, color: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(color)
+            Text(text).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
+}
+
 // MARK: Food
 
 /// Medium widget: today's food against your plan, the week, and Dictate (opens the app to the mic).

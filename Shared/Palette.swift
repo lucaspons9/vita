@@ -107,60 +107,21 @@ enum Appearance: String, CaseIterable, Identifiable {
 }
 
 extension View {
-    /// Widget background and colour scheme, following You → Appearance.
-    /// `wash` puts the sleep → food colour wash behind the widget instead of the flat surface.
-    func vitaWidgetStyle(wash: Bool = false) -> some View {
-        modifier(WidgetAppearance(appearance: Appearance.saved, wash: wash))
-    }
-}
-
-extension View {
-    /// The small Quick log: always dark graphite with light text, whatever the appearance.
-    func vitaNightWidgetStyle() -> some View {
-        environment(\.colorScheme, .dark)
-            .containerBackground(for: .widget) { NightBackground() }
-    }
-}
-
-/// Cool graphite, a touch lighter at the top.
-struct NightBackground: View {
-    var body: some View {
-        LinearGradient(colors: [Color(red: 0.114, green: 0.129, blue: 0.157), Color(red: 0.051, green: 0.059, blue: 0.075)],
-                       startPoint: .top, endPoint: .bottom)
+    /// Widget background (the app's card colour) and colour scheme, following You → Appearance.
+    func vitaWidgetStyle() -> some View {
+        modifier(WidgetAppearance(appearance: Appearance.saved))
     }
 }
 
 private struct WidgetAppearance: ViewModifier {
     var appearance: Appearance
-    var wash: Bool
     @Environment(\.colorScheme) private var system
 
     func body(content: Content) -> some View {
         let scheme = appearance.colorScheme ?? system
         content
             .environment(\.colorScheme, scheme)
-            .containerBackground(for: .widget) {
-                Group {
-                    if wash { WidgetWash() } else { Palette.surface }
-                }
-                .environment(\.colorScheme, scheme)
-            }
-    }
-}
-
-/// Quick log's background: the surface with an indigo (sleep) glow from the top-left and a warm (food) glow from the bottom-right.
-struct WidgetWash: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let dark = scheme == .dark
-        ZStack {
-            Palette.surface
-            RadialGradient(colors: [Palette.sleep.opacity(dark ? 0.30 : 0.20), .clear],
-                           center: .topLeading, startRadius: 0, endRadius: 220)
-            RadialGradient(colors: [Palette.food.opacity(dark ? 0.24 : 0.20), .clear],
-                           center: .bottomTrailing, startRadius: 0, endRadius: 220)
-        }
+            .containerBackground(for: .widget) { Palette.homeCard.environment(\.colorScheme, scheme) }
     }
 }
 

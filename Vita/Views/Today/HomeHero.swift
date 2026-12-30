@@ -29,7 +29,7 @@ struct HomeHero: View {
                 if state.bandPaired {
                     // Recovery comes from the heart signals and the night, so it opens Body.
                     NavigationLink { BodyDetailView(day: day) } label: {
-                        ring("Recovery", value: recovery?.score.map { "\($0)" } ?? "–", unit: "/ 100",
+                        ring("Last night", value: recovery?.score.map { "\($0)" } ?? "–", unit: "/ 100",
                              note: recoveryNote(recovery),
                              progress: Double(recovery?.score ?? 0) / 100, color: Self.color(recovery?.level))
                     }

@@ -122,6 +122,8 @@ Vita has walking distance from Apple Health.
   - Movement: about 0.5 kcal × kg × km, outside workouts.
   - Exercise: from HR during workouts (Keytel 2005), or MET values without HR.
 
+⬜ **Pending: add logged workouts to calories burned.** Today a workout doesn't change the figure, which comes from the band only. For each workout, add only what its estimate has above the band's calories during the same time, so nothing counts twice. Applies to the daily total, the hourly chart and the 7-day chart. Needs the workout's start time to be roughly right.
+
 ### Training and fitness 🟡/⬜
 
 - Weekly active minutes vs. goal (default 150). Vigorous minutes count double.

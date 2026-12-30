@@ -74,12 +74,24 @@ struct ActivityCard: View {
     var onWorkout: () -> Void
 
     var body: some View {
-        let steps = state.activity(on: day).steps
+        let activity = state.activity(on: day)
+        let steps = activity.steps
         let minutes = state.workoutMinutes(on: day)
         HomeCardView(title: "Activity", note: minutes > 0 ? "\(minutes) min workout" : "") {
             ActivityDetailView(day: day)
         } content: {
-            HomeValue(value: steps.map { $0.formatted() } ?? "–", goal: "of \(state.plan.stepGoal.formatted()) steps")
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HomeValue(value: steps.map { $0.formatted() } ?? "–", goal: "of \(state.plan.stepGoal.formatted()) steps")
+                Spacer(minLength: 0)
+                if let kcal = activity.activeCalories {
+                    Text("\(kcal.formatted()) kcal burned")
+                        .font(.system(size: 15, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.food)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
             HStack(alignment: .bottom, spacing: 8) {
                 HourlySteps(day: day)
                 addButton
