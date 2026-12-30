@@ -50,9 +50,20 @@ struct WorkoutLogSheet: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 72)
                         .foregroundStyle(kind == k ? .white : Palette.ink)
-                        .background(RoundedRectangle(cornerRadius: 16).fill(kind == k ? Palette.steps : Palette.card))
+                        .contentShape(RoundedRectangle(cornerRadius: 20))
+                        .vitaGlass(in: RoundedRectangle(cornerRadius: 20), tint: kind == k ? Palette.steps : nil, interactive: true)
+                        .overlay(alignment: .topTrailing) {
+                            if kind == k {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 16))
+                                    .foregroundStyle(.white)
+                                    .padding(7)
+                                    .transition(.scale.combined(with: .opacity))
+                            }
+                        }
                     }
-                    .buttonStyle(PressableStyle())
+                    .buttonStyle(PressDownStyle())
+                    .accessibilityAddTraits(kind == k ? .isSelected : [])
                 }
             }
 
@@ -67,15 +78,17 @@ struct WorkoutLogSheet: View {
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)
                             .foregroundStyle(minutes == d ? Palette.onInk : Palette.ink)
-                            .background(Capsule().fill(minutes == d ? Palette.ink : Palette.card))
+                            .contentShape(Capsule())
+                            .vitaGlass(in: Capsule(), tint: minutes == d ? Palette.ink : nil, interactive: true)
                     }
-                    .buttonStyle(PressableStyle())
+                    .buttonStyle(PressDownStyle())
+                    .accessibilityAddTraits(minutes == d ? .isSelected : [])
                 }
             }
 
             Spacer(minLength: 0)
 
-            Button("Save") {
+            Button {
                 guard let kind else { return }
                 if let found {
                     state.saveWalk(found, as: kind, minutes: minutes, on: day)
@@ -83,8 +96,16 @@ struct WorkoutLogSheet: View {
                     state.addWorkout(kind, minutes: minutes, on: day)
                 }
                 dismiss()
+            } label: {
+                Text("Save")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
+                    .foregroundStyle(Palette.onInk)
+                    .contentShape(Capsule())
+                    .vitaGlass(in: Capsule(), tint: Palette.ink, interactive: true)
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(PressDownStyle())
             .disabled(kind == nil)
             .opacity(kind == nil ? 0.4 : 1)
             .accessibilityIdentifier("save-workout")
@@ -92,7 +113,17 @@ struct WorkoutLogSheet: View {
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 22)
         .padding(.bottom, 12)
-        .sensoryFeedback(.selection, trigger: picks)
+        .animation(.snappy(duration: 0.25), value: picks)
+        .sensoryFeedback(.impact(weight: .medium), trigger: picks)
         .onAppear { if found == nil { kind = state.workoutLogs.last?.kind } }
+    }
+}
+
+/// A deeper press than usual, so a tap on a tile is unmistakable.
+private struct PressDownStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(.bouncy(duration: 0.3), value: configuration.isPressed)
     }
 }

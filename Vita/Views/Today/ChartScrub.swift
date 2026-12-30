@@ -21,9 +21,19 @@ extension View {
 private struct HoldAndSlide: UIGestureRecognizerRepresentable {
     var position: (CGFloat?) -> Void
 
+    /// Holding a chart reads it, even inside a card that can be held and dragged.
+    final class Priority: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ press: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            !(other is UIPanGestureRecognizer)
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Priority { Priority() }
+
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let press = UILongPressGestureRecognizer()
         press.minimumPressDuration = 0.15
+        press.delegate = context.coordinator
         return press
     }
 

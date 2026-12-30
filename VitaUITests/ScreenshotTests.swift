@@ -345,8 +345,14 @@ final class ScreenshotTests: XCTestCase {
         for _ in 0..<5 where !(recovery.exists && recovery.isHittable) { app.swipeDown() }
         if recovery.exists, recovery.isHittable {
             recovery.tap()
-            shot("recovery")
-            app.swipeDown(velocity: .fast)
+            let score = app.buttons["body-recovery"].firstMatch
+            for _ in 0..<5 where !(score.exists && score.isHittable) { app.swipeUp() }
+            if score.exists, score.isHittable {
+                score.tap()
+                shot("recovery")
+                app.swipeDown(velocity: .fast)
+            }
+            app.navigationBars.buttons.firstMatch.tap()
         }
 
         tab("Add")

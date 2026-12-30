@@ -6,6 +6,7 @@ struct BodyDetailView: View {
     var day: Date = .now
     @Environment(AppState.self) private var state
     @State private var measure = Measure.resting
+    @State private var showRecovery = false
 
     private enum Measure: String, CaseIterable, Identifiable {
         case resting = "Resting", hrv = "HRV", stress = "Stress"
@@ -46,6 +47,26 @@ struct BodyDetailView: View {
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.secondary)
         }
+        DetailCard {
+            Button { showRecovery = true } label: {
+                HStack {
+                    Text("Recovery").font(.system(size: 17, weight: .semibold))
+                    Spacer()
+                    Text(state.recovery(on: day)?.score.map { "\($0) / 100" } ?? "–")
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Palette.secondary)
+                }
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityHint("Shows how it is worked out")
+            .accessibilityIdentifier("body-recovery")
+        }
+        .sheet(isPresented: $showRecovery) { RecoverySheet(day: day) }
         DetailCard(title: "Against your usual") {
             BodyNumbers(signals: signals)
             ForEach(signals.all) { signal in

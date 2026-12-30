@@ -57,7 +57,8 @@ struct DayPicker: View {
             .frame(maxWidth: title == nil ? 52 : .infinity)
             .frame(height: 38)
             .foregroundStyle(selected ? Palette.onInk : Palette.ink)
-            .background(Capsule().fill(selected ? Palette.ink : Palette.card))
+            .contentShape(Capsule())
+            .vitaGlass(in: Capsule(), tint: selected ? Palette.ink : nil, interactive: true)
         }
         .buttonStyle(PressableStyle())
     }

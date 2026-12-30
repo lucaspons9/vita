@@ -11,9 +11,7 @@ struct TodayView: View {
     @State private var showWorkoutLog = false
     @State private var showFocus = false
     @State private var showCoach = false
-    @State private var showRecovery = false
     @State private var modifyingWalk: DetectedWalk?
-    @State private var detailDay: SelectedDay?
     @State private var dragging: HomeCardKind?
     /// 0 is this week, -1 last week…
     @State private var weekOffset = 0
@@ -57,7 +55,7 @@ struct TodayView: View {
                     .padding(.top, 6)
 
                     VStack(spacing: 14) {
-                        HomeHero(day: selected, onCoach: { showCoach = true }, onRecovery: { showRecovery = true })
+                        HomeHero(day: selected, onCoach: { showCoach = true })
                         ForEach(cards) { card in
                             cardView(card)
                                 .onDrag {
@@ -87,9 +85,7 @@ struct TodayView: View {
             .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet(day: selected).workoutSheetStyle() }
             .sheet(item: $modifyingWalk) { WorkoutLogSheet(found: $0).workoutSheetStyle() }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.fraction(0.75), .large]) }
-            .sheet(isPresented: $showCoach) { CoachChatView() }
-            .sheet(isPresented: $showRecovery) { RecoverySheet(day: selected) }
-            .sheet(item: $detailDay) { DayDetailView(day: $0.date) }
+            .sheet(isPresented: $showCoach) { CoachChatView(focusInput: true) }
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
             .onAppear { openRequestedVoiceLog(); openRequestedWorkoutLog() }
             .onChange(of: state.pendingWorkoutLog) { _, _ in openRequestedWorkoutLog() }
@@ -202,16 +198,6 @@ struct TodayView: View {
                     .fixedSize()
                     .frame(height: 44)
             }
-            Button { detailDay = SelectedDay(date: selected) } label: {
-                Image(systemName: "list.bullet")
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Palette.homeCard))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel("Everything logged that day")
             Button { showFocus = true } label: {
                 Image(systemName: state.focusSleep ? "moon.zzz.fill" : "moon.zzz")
                     .font(.system(size: 16, weight: .semibold))
@@ -238,11 +224,6 @@ struct TodayView: View {
         .buttonStyle(PressableStyle())
         .accessibilityLabel(label)
     }
-}
-
-private struct SelectedDay: Identifiable {
-    let date: Date
-    var id: Date { date }
 }
 
 private enum Pillar: CaseIterable {

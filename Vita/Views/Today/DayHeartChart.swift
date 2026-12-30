@@ -7,8 +7,10 @@ struct DayHeartChart: View {
     var band: BandData
     var day: Date
     var workouts: [Workout]
-    /// Hold and slide to read a point (off on Home, where holding drags the card).
+    /// Hold and slide to read a point.
     var scrubs = false
+    /// The reading rides on the marker instead of a line above the chart (Home).
+    var floatingReadout = false
     @State private var picked: HeartSample?
 
     private struct Series {
@@ -23,7 +25,7 @@ struct DayHeartChart: View {
     var body: some View {
         let data = data
         VStack(alignment: .leading, spacing: 6) {
-            if scrubs {
+            if scrubs, !floatingReadout {
                 Text(picked.map { "\(Int($0.bpm.rounded())) bpm at \($0.date.formatted(date: .omitted, time: .shortened))" }
                      ?? "Hold to read a moment")
                     .font(.system(size: 13, weight: picked == nil ? .regular : .semibold))
@@ -97,6 +99,16 @@ struct DayHeartChart: View {
                 RuleMark(x: .value("Time", picked.date))
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .foregroundStyle(Palette.secondary)
+                    .annotation(position: .top, spacing: 2,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        if floatingReadout {
+                            Text("\(Int(picked.bpm.rounded())) bpm · \(picked.date.formatted(date: .omitted, time: .shortened))")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Palette.onInk)
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(Capsule().fill(Palette.ink))
+                        }
+                    }
                 PointMark(x: .value("Time", picked.date), y: .value("Heart rate", picked.bpm))
                     .symbolSize(80)
                     .foregroundStyle(Palette.ink)

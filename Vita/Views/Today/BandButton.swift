@@ -34,18 +34,22 @@ enum BandDot: Equatable {
     }
 }
 
-/// A plain wristband: the strap's loop and the sensor on it.
+/// A bracelet: a thin loop seen from a little above, with the sensor at the front.
 struct BandGlyph: View {
     var height: CGFloat = 18
 
     var body: some View {
+        let line = max(height * 0.09, 1.4)
         ZStack {
-            Capsule()
-                .strokeBorder(lineWidth: max(height * 0.09, 1.3))
-                .frame(width: height * 0.54, height: height)
-            RoundedRectangle(cornerRadius: height * 0.17)
-                .frame(width: height * 0.7, height: height * 0.5)
+            Ellipse()
+                .strokeBorder(lineWidth: line)
+                .frame(width: height * 1.2 - line, height: height * 0.6 + line)
+                .offset(y: -height * 0.06)
+            RoundedRectangle(cornerRadius: height * 0.11)
+                .frame(width: height * 0.5, height: height * 0.3)
+                .offset(y: height * 0.25)
         }
+        .frame(width: height * 1.2, height: height)
         .accessibilityHidden(true)
     }
 }

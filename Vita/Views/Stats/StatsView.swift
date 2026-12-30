@@ -93,32 +93,25 @@ private struct AskBar: View {
     var body: some View {
         HStack(spacing: 0) {
             Button { open(.typing) } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "sparkles").font(.system(size: 15, weight: .semibold))
+                HStack(spacing: 0) {
                     Text("Ask about your stats").font(.system(size: 16))
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(Palette.secondary)
                 .padding(.leading, 18)
-                .frame(height: 52)
+                .frame(height: AskBarStyle.height)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("ask-stats")
 
             Button { open(.voice) } label: {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Palette.onInk)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(Palette.ink))
-                    .padding(6)
+                AskBarCircle(symbol: "mic.fill")
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel("Ask by voice")
         }
-        .vitaGlass(in: Capsule())
-        .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+        .askBarStyle()
     }
 }
 

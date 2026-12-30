@@ -13,6 +13,7 @@ struct CoachChatView: View {
     @State private var askAI = false
     @State private var showPaywall = false
     @FocusState private var focused: Bool
+    @State private var didAutoFocus = false
 
     private var chat: CoachChat { .shared }
 
@@ -59,11 +60,11 @@ struct CoachChatView: View {
             recorder.onLimit = { sendRecording() }
         }
         .task {
-            guard ready, startRecording || focusInput else { return }
+            guard ready, startRecording else { return }
             // After the sheet has settled.
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled else { return }
-            if startRecording { toggleRecording() } else { focused = true }
+            toggleRecording()
         }
         .onDisappear { recorder.cancel() }
     }
@@ -153,9 +154,14 @@ struct CoachChatView: View {
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
     }
 
+    /// The same bar as on Stats, so tapping it there only seems to lift it above the keyboard.
     private var inputBar: some View {
         VStack(spacing: 6) {
-            HStack(alignment: .bottom, spacing: 8) {
+            // Above the bar, so nothing sits between it and the keyboard.
+            Text("AI can be wrong. Not medical advice.")
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.secondary)
+            HStack(alignment: .bottom, spacing: 0) {
                 if recorder.isRecording {
                     HStack(spacing: 8) {
                         Circle().fill(Palette.protein).frame(width: 8, height: 8)
@@ -166,17 +172,26 @@ struct CoachChatView: View {
                         Button("Cancel") { recorder.cancel() }
                             .foregroundStyle(Palette.secondary)
                     }
-                    .font(.system(size: 15.5))
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .background(Capsule().fill(Palette.card))
+                    .font(.system(size: 16))
+                    .padding(.leading, 18)
+                    .padding(.trailing, 8)
+                    .frame(minHeight: AskBarStyle.height)
                 } else {
-                    TextField("Ask about your stats", text: $draft, axis: .vertical)
+                    TextField("Ask about your stats", text: $draft,
+                              prompt: Text("Ask about your stats").foregroundStyle(Palette.secondary), axis: .vertical)
                         .lineLimit(1...4)
                         .focused($focused)
                         .font(.system(size: 16))
-                        .padding(.horizontal, 16).padding(.vertical, 11)
-                        .background(RoundedRectangle(cornerRadius: 22).fill(Palette.card))
+                        .padding(.leading, 18)
+                        .padding(.trailing, 8)
+                        .padding(.vertical, 14)
+                        .frame(minHeight: AskBarStyle.height)
+                        // As the sheet appears, so the keyboard comes up with it rather than after.
+                        .onAppear {
+                            guard focusInput, !didAutoFocus else { return }
+                            didAutoFocus = true
+                            focused = true
+                        }
                 }
 
                 if typed.isEmpty || recorder.isRecording {
@@ -186,22 +201,15 @@ struct CoachChatView: View {
                     circleButton("arrow.up", label: "Send") { send(typed) }
                 }
             }
-            Text("AI can be wrong. Not medical advice.")
-                .font(.system(size: 11))
-                .foregroundStyle(Palette.secondary)
+            .askBarStyle()
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Palette.background)
     }
 
     private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Palette.onInk)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(chat.thinking ? Palette.disabled : Palette.ink))
+            AskBarCircle(symbol: symbol, color: chat.thinking ? Palette.disabled : Palette.ink)
         }
         .buttonStyle(PressableStyle())
         .disabled(chat.thinking)
@@ -238,5 +246,38 @@ struct CoachChatView: View {
             return
         }
         Task { await chat.send(nil, audio: audio, state: state) }
+    }
+}
+
+// MARK: Ask bar
+
+/// The look of the bar you ask the coach from, shared by Stats and the chat.
+struct AskBarStyle: ViewModifier {
+    static let height: CGFloat = 52
+
+    func body(content: Content) -> some View {
+        content
+            // A capsule at one line; it keeps its corners as the text grows.
+            .vitaGlass(in: RoundedRectangle(cornerRadius: Self.height / 2, style: .circular))
+            .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+    }
+}
+
+extension View {
+    func askBarStyle() -> some View { modifier(AskBarStyle()) }
+}
+
+/// The round button at the end of the bar.
+struct AskBarCircle: View {
+    var symbol: String
+    var color = Palette.ink
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(Palette.onInk)
+            .frame(width: 40, height: 40)
+            .background(Circle().fill(color))
+            .padding(6)
     }
 }

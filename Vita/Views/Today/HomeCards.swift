@@ -10,9 +10,12 @@ struct BodyCard: View {
         HomeCardView(title: "Body") {
             BodyDetailView(day: day)
         } content: {
+            // Quieter than the title, so the two don't read as two headings.
             Text(signals.verdict)
-                .font(.system(size: 22, weight: .bold))
-            DayHeartChart(band: state.band, day: day, workouts: state.workouts(on: day))
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Palette.secondary)
+                .padding(.top, -10)
+            DayHeartChart(band: state.band, day: day, workouts: state.workouts(on: day), scrubs: true, floatingReadout: true)
                 .frame(height: 140)
             BodyNumbers(signals: signals)
         }

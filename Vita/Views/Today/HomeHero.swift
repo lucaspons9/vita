@@ -6,7 +6,6 @@ struct HomeHero: View {
     @Environment(AppState.self) private var state
     var day: Date
     var onCoach: () -> Void
-    var onRecovery: () -> Void
 
     var body: some View {
         let recovery = state.recovery(on: day)
@@ -28,20 +27,31 @@ struct HomeHero: View {
         VStack(spacing: 16) {
             HStack(alignment: .top, spacing: 8) {
                 if state.bandPaired {
-                    Button(action: onRecovery) {
+                    // Recovery comes from the heart signals and the night, so it opens Body.
+                    NavigationLink { BodyDetailView(day: day) } label: {
                         ring("Recovery", value: recovery?.score.map { "\($0)" } ?? "–", unit: "/ 100",
                              note: recoveryNote(recovery),
                              progress: Double(recovery?.score ?? 0) / 100, color: Self.color(recovery?.level))
                     }
                     .buttonStyle(PressableStyle())
-                    .accessibilityHint("Shows how it is worked out")
+                    .accessibilityHint("Shows Body details")
                     .accessibilityIdentifier("hero-recovery")
                 }
-                ring("Activity", value: activity.steps.map { $0.formatted() } ?? "–", unit: "steps",
-                     note: "of \(plan.stepGoal.formatted())",
-                     progress: Double(activity.steps ?? 0) / Double(max(plan.stepGoal, 1)), color: Palette.steps)
-                ring("Food", value: kcal.formatted(), unit: "kcal", note: "of \(plan.calories.formatted())",
-                     progress: Double(kcal) / Double(max(plan.calories, 1)), color: Palette.food)
+                NavigationLink { ActivityDetailView(day: day) } label: {
+                    ring("Activity", value: activity.steps.map { $0.formatted() } ?? "–", unit: "steps",
+                         note: "of \(plan.stepGoal.formatted())",
+                         progress: Double(activity.steps ?? 0) / Double(max(plan.stepGoal, 1)), color: Palette.steps)
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityHint("Shows Activity details")
+                .accessibilityIdentifier("hero-activity")
+                NavigationLink { FoodDetailView(day: day) } label: {
+                    ring("Food", value: kcal.formatted(), unit: "kcal", note: "of \(plan.calories.formatted())",
+                         progress: Double(kcal) / Double(max(plan.calories, 1)), color: Palette.food)
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityHint("Shows Food details")
+                .accessibilityIdentifier("hero-food")
             }
             Button(action: onCoach) {
                 HStack(spacing: 8) {
@@ -51,7 +61,7 @@ struct HomeHero: View {
                         if message.good == nil, message.next == nil { line("Ask your coach", symbol: "bubble.fill", color: Palette.ink) }
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "bubble.left.and.bubble.right")
+                    Image(systemName: "chevron.right")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Palette.secondary)
                         .accessibilityHidden(true)
