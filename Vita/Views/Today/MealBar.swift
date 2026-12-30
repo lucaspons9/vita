@@ -36,7 +36,7 @@ struct MealBar: View {
                             .fill(Palette.food)
                             .frame(width: width(block, geo.size.width, total))
                     }
-                    if eaten < goal { RoundedRectangle(cornerRadius: 4).fill(Palette.track) }
+                    if eaten < goal { RoundedRectangle(cornerRadius: 4).fill(Palette.stroke) }
                 }
             }
             .frame(height: 34)

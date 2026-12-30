@@ -1,21 +1,26 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// Home: pick a day in the week strip and everything below is about it. On top, how your body is (the band's heart
-/// rate); under it the three things that shape it: sleep, food and activity. The arrows (or a swipe) go to past weeks.
+/// Home: pick a day in the week strip and everything below is about it. On top, the hero sums the day up; under it
+/// the Body, Sleep, Activity and Food cards, which you can drag into your own order. The arrows (or a swipe) go to
+/// past weeks.
 struct TodayView: View {
     @Environment(AppState.self) private var state
     @State private var showVoiceLog = false
     @State private var voiceType: MealType?
     @State private var showWorkoutLog = false
     @State private var showFocus = false
+    @State private var showCoach = false
+    @State private var showRecovery = false
     @State private var modifyingWalk: DetectedWalk?
     @State private var detailDay: SelectedDay?
+    @State private var dragging: HomeCardKind?
     /// 0 is this week, -1 last week…
     @State private var weekOffset = 0
     /// The day the page shows.
     @State private var selected = Calendar.vita.startOfDay(for: .now)
     @State private var lastActive = Date.now
-    @AppStorage(HomeCard.key, store: AppGroup.defaults) private var homeOrder = ""
+    @AppStorage(HomeCardKind.key, store: AppGroup.defaults) private var homeOrder = ""
     @Environment(\.scenePhase) private var scenePhase
 
     private var cal: Calendar { .vita }
@@ -23,7 +28,8 @@ struct TodayView: View {
     var body: some View {
         let marks = state.dayMarks(state.daySummaries())
         let week = weekDays
-        let heart = HeartDay(band: state.band, day: selected)
+        // Without the band there is no Body card.
+        let cards = HomeCardKind.order(homeOrder).filter { $0 != .body || state.bandPaired }
 
         NavigationStack {
             ScrollView {
@@ -50,31 +56,23 @@ struct TodayView: View {
                     .padding(.horizontal, -14)
                     .padding(.top, 6)
 
-                    VStack(spacing: 26) {
-                        // Only with band data: nothing is made up without it.
-                        if let heart {
-                            TopCards {
-                                HeartCard(heart: heart, workouts: workouts(in: heart),
-                                          lastSync: state.bandLastSync)
-                            } second: {
-                                RecoveryCard(recovery: Recovery(band: state.band, day: selected, sleepGoal: state.plan.sleepHours),
-                                             isToday: cal.isDateInToday(selected),
-                                             week: NightSummary.week(band: state.band, to: selected), lastSync: state.bandLastSync)
-                            }
-                        } else if let lastSync = state.bandLastSync {
-                            // No heart card for this day: the band's status still shows.
-                            BandStatus(lastSync: lastSync)
-                                .foregroundStyle(Palette.secondary)
+                    VStack(spacing: 14) {
+                        HomeHero(day: selected, onCoach: { showCoach = true }, onRecovery: { showRecovery = true })
+                        ForEach(cards) { card in
+                            cardView(card)
+                                .onDrag {
+                                    dragging = card
+                                    return NSItemProvider(object: card.rawValue as NSString)
+                                }
+                                .onDrop(of: [.plainText], delegate: HomeCardDrop(card: card, dragging: $dragging, order: $homeOrder))
+                                .accessibilityAction(named: "Move up") { move(card, by: -1, in: cards) }
+                                .accessibilityAction(named: "Move down") { move(card, by: 1, in: cards) }
                         }
-                        ForEach(HomeCard.order(homeOrder)) { card in
-                            switch card {
-                            case .sleep: SleepSection(day: selected)
-                            case .food: FoodSection(day: selected, onVoice: { voiceType = nil; showVoiceLog = true })
-                            case .activity: ActivitySection(day: selected, onWorkout: { showWorkoutLog = true })
-                            }
+                        if !state.bandPaired {
+                            connectBand
                         }
                     }
-                    .padding(.top, 18)
+                    .padding(.top, 14)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
@@ -82,19 +80,21 @@ struct TodayView: View {
                 .animation(.smooth(duration: 0.25), value: selected)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .background(Palette.canvas)
-            .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield(color: Palette.canvas) }
-            .overlay(alignment: .top) { UpdatedToast(trigger: state.bandUpdates) }
+            .background(Palette.homeBackground)
+            .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield(color: Palette.homeBackground) }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType, day: selected) }
             .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet(day: selected).workoutSheetStyle() }
             .sheet(item: $modifyingWalk) { WorkoutLogSheet(found: $0).workoutSheetStyle() }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.fraction(0.75), .large]) }
+            .sheet(isPresented: $showCoach) { CoachChatView() }
+            .sheet(isPresented: $showRecovery) { RecoverySheet(day: selected) }
             .sheet(item: $detailDay) { DayDetailView(day: $0.date) }
             .onChange(of: state.pendingVoiceLog) { _, _ in openRequestedVoiceLog() }
             .onAppear { openRequestedVoiceLog(); openRequestedWorkoutLog() }
             .onChange(of: state.pendingWorkoutLog) { _, _ in openRequestedWorkoutLog() }
             .sensoryFeedback(.selection, trigger: selected)
+            .sensoryFeedback(.impact(weight: .light), trigger: homeOrder)
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
                 // Coming back on a new day: start from today again.
@@ -108,9 +108,36 @@ struct TodayView: View {
         }
     }
 
-    /// Workouts within the 24 hours the heart card shows (they can be from the day before).
-    private func workouts(in heart: HeartDay) -> [Workout] {
-        state.workouts.filter { $0.date >= heart.start && $0.date <= heart.end }
+    @ViewBuilder
+    private func cardView(_ card: HomeCardKind) -> some View {
+        switch card {
+        case .body: BodyCard(day: selected)
+        case .sleep: SleepCard(day: selected)
+        case .activity: ActivityCard(day: selected, onWorkout: { showWorkoutLog = true })
+        case .food: FoodCard(day: selected, onVoice: { voiceType = nil; showVoiceLog = true })
+        }
+    }
+
+    /// The same as dragging, for VoiceOver.
+    private func move(_ card: HomeCardKind, by step: Int, in cards: [HomeCardKind]) {
+        guard let index = cards.firstIndex(of: card), cards.indices.contains(index + step) else { return }
+        withAnimation(.snappy) { homeOrder = HomeCardKind.moving(card, to: cards[index + step], in: homeOrder) }
+    }
+
+    private var connectBand: some View {
+        NavigationLink {
+            BandDeviceView()
+        } label: {
+            HStack(spacing: 8) {
+                BandGlyph(height: 17)
+                Text("Connect your band")
+                    .font(.system(size: 15, weight: .semibold))
+            }
+            .foregroundStyle(Palette.secondary)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
     }
 
     private var weekDays: [Date] {
@@ -179,7 +206,7 @@ struct TodayView: View {
                 Image(systemName: "list.bullet")
                     .font(.system(size: 16, weight: .semibold))
                     .frame(width: 38, height: 38)
-                    .background(Circle().fill(Palette.surface))
+                    .background(Circle().fill(Palette.homeCard))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -190,13 +217,14 @@ struct TodayView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(state.focusSleep ? .white : Palette.ink)
                     .frame(width: 38, height: 38)
-                    .background(Circle().fill(state.focusSleep ? Palette.sleep : Palette.surface))
+                    .background(Circle().fill(state.focusSleep ? Palette.sleep : Palette.homeCard))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel("Busy week")
             .accessibilityValue(state.focusSleep ? "On: lighter goals, more sleep" : "Off")
+            BandButton()
         }
     }
 
@@ -239,7 +267,7 @@ private enum Pillar: CaseIterable {
 
 // MARK: Week
 
-/// Seven days to pick from, each with three dots (food, sleep, walking, in the cards' order): bright when the goal was
+/// Seven days to pick from, each with three dots (food, sleep, movement): bright when the goal was
 /// met, faint when missed, half while today is still open. Swipe for other weeks.
 private struct WeekStrip: View {
     var days: [Date]
@@ -262,11 +290,11 @@ private struct WeekStrip: View {
                     VStack(spacing: 3) {
                         Text(day.formatted(.dateTime.weekday(.narrow)))
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(isSelected ? .white.opacity(0.65) : Palette.secondary)
+                            .foregroundStyle(isSelected ? Palette.onInk.opacity(0.65) : Palette.secondary)
                         Text("\(cal.component(.day, from: day))")
                             .font(.system(size: 17, weight: .semibold))
                             .monospacedDigit()
-                            .foregroundStyle(isSelected ? .white : Palette.ink)
+                            .foregroundStyle(isSelected ? Palette.onInk : Palette.ink)
                         HStack(spacing: 3) {
                             ForEach(Pillar.allCases, id: \.self) { p in
                                 Circle()
@@ -278,7 +306,7 @@ private struct WeekStrip: View {
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 64)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(isSelected ? Palette.hero : .clear))
+                    .background(RoundedRectangle(cornerRadius: 14).fill(isSelected ? Palette.ink : .clear))
                     .overlay(RoundedRectangle(cornerRadius: 14)
                         .strokeBorder(isToday && !isSelected ? Palette.ink.opacity(0.35) : .clear, lineWidth: 1))
                     .opacity(isFuture ? 0.35 : 1)
@@ -303,14 +331,14 @@ private struct WeekStrip: View {
         case .met: color
         case .missed: color.opacity(0.3)
         case .pending: color.opacity(0.55)
-        case .noData, nil: isSelected ? .white.opacity(0.2) : Palette.track
+        case .noData, nil: isSelected ? Palette.onInk.opacity(0.25) : Palette.track
         }
     }
 
     private func label(_ day: Date, _ m: Insights.DayMarks?, isFuture: Bool) -> String {
         let date = day.formatted(.dateTime.weekday(.wide).day())
         guard !isFuture, let m else { return date }
-        return "\(date). Food \(m.food.spoken), sleep \(m.sleep.spoken), walking \(m.move.spoken)"
+        return "\(date). Food \(m.food.spoken), sleep \(m.sleep.spoken), movement \(m.move.spoken)"
     }
 }
 
@@ -337,7 +365,7 @@ private struct FoundWalkCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Was this a workout?")
                         .font(.system(size: 17, weight: .semibold))
-                    Text("\(kind.title) · \(day) \(walk.interval.start.formatted(time))–\(walk.interval.end.formatted(time))\n\(walk.minutes) min · \(formatMeters(walk.meters))")
+                    Text("\(kind.title) · \(day) \(walk.interval.start.formatted(time))–\(walk.interval.end.formatted(time))\n\(walk.minutes) min · about \((Int(walk.meters / 1000 * Double(Plan.stepsPerKm) / 100) * 100).formatted()) steps")
                         .font(.system(size: 13))
                         .foregroundStyle(Palette.secondary)
                 }
@@ -347,7 +375,7 @@ private struct FoundWalkCard: View {
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(Palette.secondary)
                         .frame(width: 30, height: 30)
-                        .background(Circle().fill(Palette.canvas))
+                        .background(Circle().fill(Palette.homeBackground))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -365,7 +393,7 @@ private struct FoundWalkCard: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20).fill(Palette.surface))
+        .background(RoundedRectangle(cornerRadius: 20).fill(Palette.homeCard))
     }
 }
 
@@ -384,7 +412,7 @@ struct FocusSheet: View {
                        selected: state.focusSleep) { state.focusSleep = true; dismiss() }
             VStack(alignment: .leading, spacing: 8) {
                 Text("A busy week changes").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.secondary)
-                change("figure.walk", "Walking", formatMeters(normal.walkMeters), formatMeters(busy.walkMeters), normal.walkMeters != busy.walkMeters)
+                change("figure.walk", "Steps", normal.stepGoal.formatted(), busy.stepGoal.formatted(), normal.stepGoal != busy.stepGoal)
                 change("dumbbell.fill", "Workouts", "\(normal.weeklyActiveMinutes) min", "\(busy.weeklyActiveMinutes) min",
                        normal.weeklyActiveMinutes != busy.weeklyActiveMinutes)
                 change("bed.double.fill", "Sleep", Coach.formatHours(normal.sleepHours), Coach.formatHours(busy.sleepHours), true)

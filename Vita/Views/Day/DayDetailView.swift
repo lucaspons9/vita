@@ -15,7 +15,7 @@ struct DayDetailView: View {
         let meals = state.meals(on: day)
         let workouts = state.workouts(on: day)
         let sleep = state.sleepHours(for: day)
-        let walked = Int(state.walkHistory.first { Calendar.current.isDate($0.date, inSameDayAs: day) }?.value ?? 0)
+        let steps = state.activity(on: day).steps ?? 0
         let score = state.score(for: day, progress: isToday ? state.dayProgress : 1)
         NavigationStack {
             List {
@@ -35,8 +35,8 @@ struct DayDetailView: View {
 
                 Section("Activity") {
                     row(symbol: "figure.walk", color: Palette.steps,
-                        title: walked > 0 ? "\(formatMeters(walked)) walked" : "No walking recorded",
-                        detail: "Goal \(formatMeters(state.plan.walkMeters))", trailing: "")
+                        title: steps > 0 ? "\(steps.formatted()) steps" : "No steps recorded",
+                        detail: "Goal \(state.plan.stepGoal.formatted())", trailing: "")
                     if workouts.isEmpty {
                         emptyRow("No workouts")
                     }

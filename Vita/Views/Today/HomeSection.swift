@@ -1,29 +1,94 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// A section of Home: its name and a short note over a white card. Each one draws its own data its own way.
-struct HomeSection<Content: View>: View {
+/// Home's cards under the hero. Hold one and drag it; the order is saved.
+enum HomeCardKind: String, CaseIterable, Identifiable {
+    case body, sleep, activity, food
+
+    static let key = "homeOrder"
+
+    var id: String { rawValue }
+
+    var title: String { rawValue.capitalized }
+
+    /// The saved order. A card it doesn't mention (Body is newer than it) goes where it is by default.
+    static func order(_ saved: String) -> [HomeCardKind] {
+        var cards: [HomeCardKind] = []
+        for name in saved.split(separator: ",") {
+            if let card = HomeCardKind(rawValue: String(name)), !cards.contains(card) { cards.append(card) }
+        }
+        for (index, card) in allCases.enumerated() where !cards.contains(card) {
+            cards.insert(card, at: min(index, cards.count))
+        }
+        return cards
+    }
+
+    /// The order with `dragged` taking the place of `target`.
+    static func moving(_ dragged: HomeCardKind, to target: HomeCardKind, in saved: String) -> String {
+        var cards = order(saved)
+        guard dragged != target, let from = cards.firstIndex(of: dragged), let to = cards.firstIndex(of: target) else { return saved }
+        cards.remove(at: from)
+        cards.insert(dragged, at: to)
+        return cards.map(\.rawValue).joined(separator: ",")
+    }
+}
+
+/// Makes room for the dragged card as it passes over another.
+struct HomeCardDrop: DropDelegate {
+    let card: HomeCardKind
+    @Binding var dragging: HomeCardKind?
+    @Binding var order: String
+
+    func dropEntered(info: DropInfo) {
+        guard let dragging, dragging != card else { return }
+        withAnimation(.snappy) { order = HomeCardKind.moving(dragging, to: card, in: order) }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        dragging = nil
+        return true
+    }
+}
+
+/// A card of Home: its name, an arrow to its detail, and its content.
+struct HomeCardView<Detail: View, Content: View>: View {
     var title: String
     var note: String = ""
+    @ViewBuilder var detail: Detail
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
                 Text(title)
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(size: 20, weight: .bold))
                     .accessibilityAddTraits(.isHeader)
-                Spacer()
+                Spacer(minLength: 4)
                 Text(note)
-                    .font(.system(size: 15))
+                    .font(.system(size: 14))
                     .foregroundStyle(Palette.secondary)
+                NavigationLink {
+                    detail
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Palette.secondary)
+                        .frame(width: 44, height: 32, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("\(title) details")
+                .accessibilityIdentifier("detail-\(title.lowercased())")
             }
             .lineLimit(1)
-            .padding(.horizontal, 2)
-            VStack(alignment: .leading, spacing: 14) { content }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 20).fill(Palette.surface))
+            content
         }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 22).fill(Palette.homeCard))
+        .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 22))
     }
 }
 
@@ -49,7 +114,7 @@ struct HomeValue: View {
     }
 }
 
-/// A button in a section's action row: a quiet fill, or solid colour when done.
+/// A button in a card's action row: a quiet fill, or solid colour when done.
 struct CardButton: View {
     var text: String
     var symbol: String?
@@ -74,8 +139,59 @@ struct CardButton: View {
             .frame(maxWidth: .infinity)
             .frame(height: 44)
             .foregroundStyle(filled ? .white : Palette.ink)
-            .background(RoundedRectangle(cornerRadius: 12).fill(filled ? color : Palette.canvas))
+            .background(RoundedRectangle(cornerRadius: 12).fill(filled ? color : Palette.homeBackground))
         }
         .buttonStyle(PressableStyle())
+    }
+}
+
+/// The small round "+" at the bottom right of a card.
+struct PlusIcon: View {
+    var color: Color
+
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.system(size: 16, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 36, height: 36)
+            .background(Circle().fill(color))
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+/// A named bar filling towards a goal.
+struct GoalBar: View {
+    var name: String
+    var value: Int
+    var goal: Int
+    var unit: String
+    var color: Color
+
+    var body: some View {
+        VStack(spacing: 5) {
+            HStack {
+                Text(name).foregroundStyle(Palette.secondary)
+                Spacer()
+                Text("\(value.formatted()) / \(goal.formatted()) \(unit)")
+                    .fontWeight(.semibold)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+            }
+            .font(.system(size: 14))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(color.opacity(0.18))
+                    Capsule().fill(color)
+                        .frame(width: geo.size.width * min(Double(value) / Double(max(goal, 1)), 1))
+                }
+            }
+            .frame(height: 8)
+        }
+        .animation(.smooth, value: value)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name) \(value) of \(goal) \(unit)")
     }
 }

@@ -1,20 +1,21 @@
 import Charts
 import SwiftUI
 
-struct WalkChart: View {
+/// Steps hour by hour, with the day's workouts over them.
+struct StepsChart: View {
     var day: Date
-    /// Meters walked in each hour, dated at its start.
+    /// Steps in each hour, dated at its start.
     var hours: [DayStat]
     var workouts: [Workout]
 
     var body: some View {
-        let top = max(hours.map(\.value).max() ?? 0, 200)
+        let top = max(hours.map(\.value).max() ?? 0, 300)
         let end = Calendar.current.startOfDay(for: day).addingTimeInterval(24 * 3600)
         // Bars and lanes are separate functions: in one builder the compiler gives up type-checking.
         Chart {
             RuleMark(y: .value("Nothing", 0))
                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
-                .foregroundStyle(Palette.track)
+                .foregroundStyle(Palette.stroke)
             ForEach(hours.filter { $0.value > 0 }) { bar($0) }
             // Workouts sit in their own lane above the bars, as long as they lasted.
             ForEach(workouts) { lane($0, height: top, until: end) }
@@ -26,11 +27,11 @@ struct WalkChart: View {
         .chartXAxis {
             AxisMarks(values: [6, 12, 18].map { day.at(minutes: $0 * 60) }) { _ in
                 AxisValueLabel(format: .dateTime.hour(), anchor: .topLeading, collisionResolution: .disabled)
-                    .font(.system(size: 13))
+                    .font(.system(size: 12))
                     .foregroundStyle(Palette.secondary)
             }
         }
-        .frame(height: workouts.isEmpty ? 76 : 104)
+        .frame(height: workouts.isEmpty ? 72 : 100)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }
@@ -39,7 +40,7 @@ struct WalkChart: View {
         let from: Date = hour.date.addingTimeInterval(4 * 60)
         let to: Date = hour.date.addingTimeInterval(56 * 60)
         return RectangleMark(xStart: .value("From", from), xEnd: .value("To", to),
-                       yStart: .value("Nothing", 0.0), yEnd: .value("Walked", hour.value))
+                       yStart: .value("Nothing", 0.0), yEnd: .value("Steps", hour.value))
             .cornerRadius(3)
             .foregroundStyle(Palette.steps)
     }
@@ -53,19 +54,19 @@ struct WalkChart: View {
             .cornerRadius(2)
             .foregroundStyle(Palette.ink)
             .annotation(position: .top, spacing: 2) {
-                Text(workout.kind.title).font(.system(size: 13, weight: .semibold)).fixedSize()
+                Text(workout.kind.title).font(.system(size: 12, weight: .semibold)).fixedSize()
             }
     }
 
     /// 6 AM, or earlier if you were already up and about.
     private var start: Date {
         let six = day.at(minutes: 6 * 60)
-        let early = (hours.filter { $0.value >= 50 }.map(\.date) + workouts.map(\.date)).min() ?? six
+        let early = (hours.filter { $0.value >= 70 }.map(\.date) + workouts.map(\.date)).min() ?? six
         return min(six, early)
     }
 
     private var spoken: String {
-        guard let busiest = hours.max(by: { $0.value < $1.value }), busiest.value > 0 else { return "No walking by the hour yet" }
-        return "Walked most around \(busiest.date.formatted(date: .omitted, time: .shortened)), \(formatMeters(busiest.value))"
+        guard let busiest = hours.max(by: { $0.value < $1.value }), busiest.value > 0 else { return "No steps by the hour yet" }
+        return "Most steps around \(busiest.date.formatted(date: .omitted, time: .shortened)), \(Int(busiest.value))"
     }
 }

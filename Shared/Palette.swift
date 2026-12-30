@@ -8,8 +8,9 @@ enum Palette {
     // Neutrals
     /// Screen background.
     static let background = dynamic(light: .white, dark: .black)
-    /// Home's background, a step behind its white (or dark grey) cards. Also the fill of buttons inside them.
-    static let canvas = dynamic(light: rgb(0.949, 0.949, 0.961), dark: gray(0.045))
+    /// Home and its detail screens: the background and the cards on it. Change them here.
+    static let homeBackground = dynamic(light: .white, dark: gray(0.045))
+    static let homeCard = dynamic(light: rgb(0.949, 0.949, 0.961), dark: gray(0.11))
     /// Cards, tiles and widgets.
     static let surface = dynamic(light: .white, dark: gray(0.11))
     /// The dictate button: white in light mode, near-black in dark.
@@ -37,11 +38,10 @@ enum Palette {
     static let fat = dynamic(light: rgb(0.35, 0.56, 0.95), dark: rgb(0.45, 0.64, 1.00))
 
     // Band
-    /// Home's top card and the day it belongs to: dark in both modes, so its text is always white.
-    static let hero = dynamic(light: rgb(0.11, 0.11, 0.14), dark: rgb(0.16, 0.16, 0.185))
-    /// Drawn on `hero`.
     static let heart = Color(red: 1.00, green: 0.42, blue: 0.47)
-    static let night = Color(red: 0.53, green: 0.51, blue: 1.00).opacity(0.28)
+    static let night = Color(red: 0.53, green: 0.51, blue: 1.00).opacity(0.18)
+    /// The band button's yellow dot.
+    static let looking = dynamic(light: rgb(0.96, 0.74, 0.10), dark: rgb(1.00, 0.80, 0.22))
     static let sleepAwake = dynamic(light: rgb(0.73, 0.73, 0.77), dark: rgb(0.47, 0.47, 0.50))
     static let sleepREM = dynamic(light: rgb(0.42, 0.40, 0.95), dark: rgb(0.73, 0.71, 1.00))
     static let sleepLight = dynamic(light: rgb(0.56, 0.55, 0.96), dark: rgb(0.56, 0.54, 1.00))
