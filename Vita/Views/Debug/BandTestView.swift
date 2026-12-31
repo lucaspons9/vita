@@ -2,7 +2,8 @@
 import CoreBluetooth
 import SwiftUI
 
-/// Debug-only probe for an H59 band. It only reads stored data and shows the raw replies.
+/// Debug-only probe for an H59 band. It reads stored data, can start a live measurement, and shows the raw replies.
+/// It writes no settings.
 /// Protocol facts: github.com/guidojacoo/bandinha, docs/BLE_PROTOCOL.md (not yet verified on this band).
 @Observable
 final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
@@ -12,13 +13,20 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     private static let bulk = CBUUID(string: "DE5BF728-D711-4E47-AF26-65E3012A5DC7")
     private static let bulkWrite = CBUUID(string: "DE5BF72A-D711-4E47-AF26-65E3012A5DC7")
     private static let bulkNotify = CBUUID(string: "DE5BF729-D711-4E47-AF26-65E3012A5DC7")
+    /// The standard Bluetooth heart rate value, which may carry beat-to-beat (RR) intervals.
+    private static let heartMeasurement = CBUUID(string: "2A37")
 
     private(set) var log: [String] = []
     private(set) var writable: Set<CBUUID> = []
     var canReadBattery: Bool { writable.contains(Self.uartWrite) }
     var canReadSleep: Bool { writable.contains(Self.bulkWrite) }
     private(set) var isReadingAll = false
+    private(set) var isTestingHRV = false
+    var isBusy: Bool { isReadingAll || isTestingHRV }
     private var fullRead: Task<Void, Never>?
+    private var hrvTest: Task<Void, Never>?
+    private var liveType: UInt8?
+    private var testStart: Date?
 
     private var central: CBCentralManager?
     private var band: CBPeripheral?
@@ -33,6 +41,9 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func stop() {
         fullRead?.cancel()
         isReadingAll = false
+        hrvTest?.cancel()
+        stopLive()
+        endHRVTest()
         central?.stopScan()
         if let band { central?.cancelPeripheralConnection(band) }
         band = nil
@@ -76,6 +87,65 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             log.append("## Full read done")
             isReadingAll = false
         }
+    }
+
+    /// Looks for what the band's HRV number is made of: runs a live heart rate and then a live HRV measurement,
+    /// logs every reply with the seconds since the start, and ends with today's stored HRV.
+    /// Command codes are from community notes (0x69 start, 0x6A stop; type 1 heart rate, 10 HRV).
+    func testHRV() {
+        isTestingHRV = true
+        testStart = .now
+        UIApplication.shared.isIdleTimerDisabled = true
+        hrvTest = Task { @MainActor in
+            for (title, type, seconds) in [("Live heart rate", UInt8(1), 45), ("Live HRV", UInt8(10), 150)] {
+                log.append("## \(title), \(seconds) s")
+                liveType = type
+                command(0x69, [type, 1])
+                try? await Task.sleep(for: .seconds(seconds))
+                if Task.isCancelled { return }
+                stopLive()
+                try? await Task.sleep(for: .seconds(3))
+                if Task.isCancelled { return }
+            }
+            log.append("## HRV history, today")
+            command(0x39, [0])
+            try? await Task.sleep(for: .seconds(3))
+            if Task.isCancelled { return }
+            log.append("## HRV test done")
+            endHRVTest()
+        }
+    }
+
+    private func stopLive() {
+        guard let type = liveType else { return }
+        command(0x6A, [type, 0, 0])
+        liveType = nil
+    }
+
+    private func endHRVTest() {
+        isTestingHRV = false
+        testStart = nil
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    /// Seconds since the HRV test began, in front of each received line while it runs.
+    private var stamp: String {
+        testStart.map { String(format: "%6.1f ", Date.now.timeIntervalSince($0)) } ?? ""
+    }
+
+    /// Flags, then the heart rate (one or two bytes), maybe energy (two), then RR intervals in 1/1024 s.
+    private func logHeartMeasurement(_ bytes: [UInt8]) {
+        log.append(stamp + "2A37 ← " + hex(bytes))
+        guard let flags = bytes.first else { return }
+        var at = flags & 0x01 == 0 ? 2 : 3
+        if flags & 0x08 != 0 { at += 2 }
+        guard flags & 0x10 != 0 else { return }
+        var intervals: [Int] = []
+        while at + 1 < bytes.count {
+            intervals.append((Int(bytes[at]) | Int(bytes[at + 1]) << 8) * 1000 / 1024)
+            at += 2
+        }
+        log.append("RR ms: " + intervals.map(String.init).joined(separator: " "))
     }
 
     /// The device information every Bluetooth gadget may publish: maker, hardware and firmware.
@@ -164,6 +234,9 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         guard peripheral == band else { return }
         writable = []
         log.append("Disconnected. \(error?.localizedDescription ?? "")")
+        hrvTest?.cancel()
+        liveType = nil
+        endHRVTest()
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
@@ -177,14 +250,16 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         for c in service.characteristics ?? [] {
             log.append("  \(c.uuid.uuidString)")
             characteristics[c.uuid] = c
-            if c.uuid == Self.uartNotify || c.uuid == Self.bulkNotify { peripheral.setNotifyValue(true, for: c) }
+            if [Self.uartNotify, Self.bulkNotify, Self.heartMeasurement].contains(c.uuid) {
+                peripheral.setNotifyValue(true, for: c)
+            }
             if Self.deviceInfo.contains(c.uuid) { peripheral.readValue(for: c) }
         }
     }
 
     /// A command can be sent once we're listening for its reply.
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor c: CBCharacteristic, error: Error?) {
-        guard error == nil, c.isNotifying else { return }
+        guard error == nil, c.isNotifying, c.uuid != Self.heartMeasurement else { return }
         writable.insert(c.uuid == Self.uartNotify ? Self.uartWrite : Self.bulkWrite)
     }
 
@@ -195,7 +270,11 @@ final class BandProbe: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             log.append("Device info \(c.uuid.uuidString): \(String(decoding: data, as: UTF8.self))")
             return
         }
-        log.append("← " + hex(bytes))
+        if c.uuid == Self.heartMeasurement {
+            logHeartMeasurement(bytes)
+            return
+        }
+        log.append(stamp + "← " + hex(bytes))
         if c.uuid == Self.uartNotify, bytes.count >= 3, bytes[0] == 0x03 {
             log.append("Battery: \(bytes[1])%\(bytes[2] == 1 ? ", charging" : "")")
         }
@@ -212,11 +291,13 @@ struct BandTestView: View {
                 Button("Read battery") { probe.readBattery() }.disabled(!probe.canReadBattery)
                 Button("Read sleep") { probe.readSleep() }.disabled(!probe.canReadSleep)
                 Button(probe.isReadingAll ? "Reading… (about 40 s)" : "Full read") { probe.readAll() }
-                    .disabled(!probe.canReadBattery || !probe.canReadSleep || probe.isReadingAll)
+                    .disabled(!probe.canReadBattery || !probe.canReadSleep || probe.isBusy)
+                Button(probe.isTestingHRV ? "Measuring… (about 3½ min)" : "HRV test") { probe.testHRV() }
+                    .disabled(!probe.canReadBattery || probe.isBusy)
                 Button("Copy log") { UIPasteboard.general.string = probe.log.joined(separator: "\n") }
                 Button("Clear log", role: .destructive) { probe.clearLog() }
             } footer: {
-                Text("Close DuckDik first. The log can include your sleep data.")
+                Text("Close DuckDik first. For the HRV test, wear the band snugly, sit still and keep this screen open. The log can include your sleep and heart data.")
             }
             Section("Log") {
                 ForEach(Array(probe.log.enumerated()), id: \.offset) { _, line in
