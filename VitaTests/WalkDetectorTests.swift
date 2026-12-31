@@ -37,14 +37,9 @@ final class WalkDetectorTests: XCTestCase {
 
     func testRunIsFoundBetweenWarmUpAndCoolDown() {
         let samples = minutes(repeated(80, 10) + repeated(160, 12) + repeated(80, 10))
-        let found = WalkDetector.runs(minutes: samples, now: start.addingTimeInterval(6 * 3600))
+        let found = WalkDetector.found(minutes: samples, now: start.addingTimeInterval(6 * 3600))
         XCTAssertEqual(found.map(\.minutes), [12])
-        XCTAssertEqual(WalkDetector.runsToAdd(found, answered: [], logged: []), found)
-        XCTAssertTrue(WalkDetector.runsToAdd(found, answered: [found[0].interval], logged: []).isEmpty)
-        var other = Workout(date: start.addingTimeInterval(5 * 3600), kind: .run, minutes: 30, calories: 300)
-        XCTAssertTrue(WalkDetector.runsToAdd(found, answered: [], logged: [other]).isEmpty)
-        other.auto = true
-        XCTAssertEqual(WalkDetector.runsToAdd(found, answered: [], logged: [other]), found)
+        XCTAssertEqual(found.first?.looksLike, .run)
     }
 
     func testStretchStillGoingIsNotOfferedYet() {

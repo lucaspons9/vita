@@ -38,15 +38,13 @@ enum WalkDetector {
         stretches(samples, moving: runningMeters, atLeast: minRunMinutes, pace: minRunMetersPerMinute, now: now)
     }
 
-    /// The runs to add without asking: not added or turned down before, and not already logged. A run logged by
-    /// hand that day counts as this one, since its time is only a guess.
-    static func runsToAdd(_ runs: [DetectedWalk], answered: [DateInterval], logged: [Workout]) -> [DetectedWalk] {
-        runs.filter { run in
-            !answered.contains { overlap($0, run.interval) } && !logged.contains { w in
-                overlap(DateInterval(start: w.date, duration: Double(w.minutes * 60)), run.interval)
-                    || (w.kind == .run && w.auto != true && Calendar.current.isDate(w.date, inSameDayAs: run.interval.start))
-            }
+    /// What can be offered: the runs, plus the walks that aren't part of one, oldest first.
+    static func found(minutes samples: [(start: Date, meters: Double)], now: Date) -> [DetectedWalk] {
+        let runs = runs(minutes: samples, now: now)
+        let others = walks(minutes: samples, now: now).filter { walk in
+            !runs.contains { overlap($0.interval, walk.interval) }
         }
+        return (runs + others).sorted { $0.interval.start < $1.interval.start }
     }
 
     private static func overlap(_ a: DateInterval, _ b: DateInterval) -> Bool {

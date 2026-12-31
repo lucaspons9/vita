@@ -67,8 +67,6 @@ struct Workout: Codable, Identifiable, Equatable {
     var note: String? = nil
     /// Set when logged from one of your usual activities.
     var presetID: UUID? = nil
-    /// Added by Vita itself from a run it found; nil for everything else.
-    var auto: Bool? = nil
 }
 
 /// A default activity the user does often ("Run 7 km", "Gym 30 min"), logged in one tap from the Quick log widget.
