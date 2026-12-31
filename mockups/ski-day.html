@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Vita ski day mock-up</title>
 <style>
-body{margin:0;padding:36px;background:#e9e9ee;font-family:-apple-system,"SF Pro Display",Inter,"Helvetica Neue",sans-serif;display:flex;gap:28px;width:max-content;color:#f5f5f5}
+body{margin:0;padding:36px;background:#e9e9ee;font-family:-apple-system,"SF Pro Display",Inter,"Helvetica Neue",sans-serif;display:grid;grid-template-columns:repeat(4,348px);gap:34px 28px;width:max-content;color:#f5f5f5}
 h3{color:#1c1c24;font-size:15px;margin:0 0 12px;text-align:center;font-weight:600}
 .p{width:300px;height:640px;border-radius:46px;background:#000;border:6px solid #222;padding:22px 18px;box-sizing:content-box;position:relative;overflow:hidden}
 .t{font-size:13px;font-weight:600;display:flex;justify-content:space-between;padding:0 8px 22px}
@@ -17,15 +17,10 @@ h1{font-size:30px;margin:0 0 4px;letter-spacing:-.8px}
 .row:first-of-type{border:0}
 </style>
 
-<div><h3>1 · Start (from the + button)</h3><div class="p">
-<div class="t"><span>9:12</span><span>●●● ▮</span></div><h1>Today</h1><div class="s">Thursday</div>
-<div class="c" style="margin-top:18px;height:150px;opacity:.35"></div><div class="c" style="height:100px;opacity:.25"></div>
-<div class="bottom"><div class="c" style="background:#262628;text-align:center;padding:22px">
-<div class="ice" style="font-size:34px">⛷</div><div class="n" style="margin:6px 0">Ski day</div>
-<div class="s" style="margin-bottom:18px">Speed and runs from your iPhone,<br>heart rate from your band</div>
-<div class="btn">Start</div></div></div></div></div>
-
-<div><h3>2 · While skiing</h3><div class="p">
+<style>.two{display:flex;gap:10px}.two .btn{flex:1}.dark{background:#262628;color:#f5f5f5}.pill{background:#10303f;color:#6fd0ff;border-radius:20px;padding:8px 13px;font-size:13px;font-weight:700}.top{display:flex;justify-content:space-between;align-items:center}.tile{background:#262628;border-radius:18px;padding:16px 0;text-align:center;font-size:13px}.tile b{display:block;font-size:26px;margin-bottom:4px}</style>
+<div><h3>1 · + → Workout → Ski</h3><div class="p"><div class="t"><span>9:12</span><span>●●● ▮</span></div><h1>Today</h1><div class="s">Thursday</div><div class="c" style="margin-top:18px;height:150px;opacity:.3"></div><div class="bottom"><div class="c" style="background:#1c1c1c"><div class="n" style="font-size:20px;margin-bottom:12px">Workout</div><div class="g" style="grid-template-columns:1fr 1fr 1fr"><div class="tile"><b>🏃</b>Run</div><div class="tile" style="outline:2px solid #6fd0ff"><b class="ice">⛷</b>Ski</div><div class="tile"><b>🏋</b>Gym</div></div><div class="s" style="text-align:center;margin-top:12px">Tap Ski and it starts</div></div></div></div></div>
+<div><h3>2 · Home while it runs</h3><div class="p"><div class="t"><span>9:13</span><span>●●● ▮</span></div><div class="top"><div><h1>Today</h1><div class="s">Thursday</div></div><div class="pill">● Live · 0:01</div></div><div class="c" style="margin-top:18px;height:170px;opacity:.35"></div><div class="c" style="height:120px;opacity:.3"></div><div class="c" style="height:120px;opacity:.2"></div></div></div>
+<div><h3>3 · Tap Live</h3><div class="p">
 <div class="t"><span>11:47</span><span>●●● ▮</span></div>
 <div class="s" style="text-align:center">Run 6 · <span class="ice">going down</span></div>
 <div style="text-align:center;margin:34px 0 30px"><div class="big">43</div><div class="s">km/h</div></div>
@@ -33,21 +28,19 @@ h1{font-size:30px;margin:0 0 4px;letter-spacing:-.8px}
 <div class="c"><div class="s">Top speed</div><div class="n">58 <small>km/h</small></div></div>
 <div class="c"><div class="s">Time</div><div class="n">2:35</div></div>
 <div class="c"><div class="s">Heart</div><div class="n heart">♥ 128</div></div></div>
-<div class="bottom"><div class="btn" style="background:#262628;color:#f5f5f5">Hold to finish</div></div></div></div>
+<div class="bottom"><div class="two"><div class="btn">❚❚ Pause</div><div class="btn dark">End</div></div></div></div></div>
 
-<div><h3>3 · Phone in your pocket (lock screen)</h3><div class="p" style="background:linear-gradient(#10243a,#000 70%)">
+<div><h3>4 · Paused for lunch</h3><div class="p"><div class="t"><span>13:05</span><span>●●● ▮</span></div><div class="s" style="text-align:center">Paused · GPS is off</div><div style="text-align:center;margin:60px 0 40px"><div class="big" style="color:#666">3:41</div><div class="s">ski time</div></div><div class="g"><div class="c"><div class="s">Runs</div><div class="n">9</div></div><div class="c"><div class="s">Descended</div><div class="n">3,210 <small>m</small></div></div></div><div class="bottom"><div class="two"><div class="btn">▶ Resume</div><div class="btn dark">End</div></div></div></div></div>
+<div><h3>5 · End asks first</h3><div class="p"><div class="t"><span>15:24</span><span>●●● ▮</span></div><div style="opacity:.2;text-align:center;margin-top:70px"><div class="big">0</div><div class="s">km/h</div></div><div class="bottom"><div class="c" style="background:#262628;text-align:center;padding:22px"><div class="n" style="font-size:21px">End your ski day?</div><div class="s" style="margin:8px 0 18px">14 runs · 4,980 m descended</div><div class="btn" style="margin-bottom:10px">Keep skiing</div><div class="btn" style="background:none;color:#ff6b78;padding:10px">End and save</div></div></div></div></div>
+<div><h3>6 · The map, once you finish</h3><div class="p">
+<div class="t"><span>15:30</span><span>●●● ▮</span></div><h1>Ski day</h1><div class="s">9:12 – 15:24</div>
+<div class="c" style="margin-top:14px;padding:0;overflow:hidden"><svg viewBox="0 0 264 200" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect width="264" height="200" fill="#1a2430"/><path d="M0 170L60 90L100 130L170 40L264 150V200H0Z" fill="#24313f"/><path d="M40 180L170 40M110 185L210 90" stroke="#778" stroke-width="2" stroke-dasharray="5 5"/><g stroke-width="4"><path stroke="#6fd0ff" d="M170 40C140 60 180 80 140 95"/><path stroke="#b58cff" d="M140 95C100 110 150 130 100 140"/><path stroke="#ff6b78" d="M100 140C60 150 80 175 40 180"/><path stroke="#6fd0ff" d="M210 90C240 120 180 130 190 155S130 170 110 185"/></g></svg></div><div class="s" style="margin:-2px 4px 10px;font-size:11px">Slower <span class="ice">●</span> <span style="color:#b58cff">●</span> <span class="heart">●</span> faster</div><div class="g"><div class="c"><div class="s">Runs</div><div class="n">14</div></div><div class="c"><div class="s">Descended</div><div class="n">4,980 <small>m</small></div></div>
+<div class="c"><div class="s">Top speed</div><div class="n">64 <small>km/h</small></div></div><div class="c"><div class="s">Avg heart</div><div class="n heart">♥ 112</div></div></div>
+<div class="s" style="text-align:center;margin-top:16px">Ended too soon? <span class="ice">Resume</span></div></div></div></div>
+<div><h3>7 · Lock screen (Live Activity)</h3><div class="p" style="background:linear-gradient(#10243a,#000 70%)">
 <div style="text-align:center;margin-top:44px"><div class="s">Thursday 31 December</div><div style="font-size:76px;font-weight:650">11:52</div></div>
 <div class="bottom" style="bottom:70px"><div class="c" style="background:#1c1c1ce6">
 <div style="display:flex;justify-content:space-between"><b>⛷ Ski day</b><span class="ice">↑ On the lift</span></div>
 <div style="display:flex;justify-content:space-between;margin-top:14px">
 <div><div class="n">6</div><div class="s">runs</div></div><div><div class="n">2,140</div><div class="s">m down</div></div><div><div class="n">58</div><div class="s">top km/h</div></div></div></div></div></div></div>
 
-<div><h3>4 · Saved to your day</h3><div class="p">
-<div class="t"><span>15:30</span><span>●●● ▮</span></div><h1>Ski day</h1><div class="s">9:12 – 15:24</div>
-<div class="c" style="margin-top:16px"><div class="s">Altitude</div>
-<svg viewBox="0 0 260 90" fill="none" stroke-width="3" stroke-linejoin="round" style="margin-top:8px">
-<path stroke="#555" d="M0 80L24 20M46 78L70 16M94 76L122 12M144 82L170 22M194 78L222 14M242 80L260 36"/>
-<path stroke="#6fd0ff" d="M24 20L31 42L36 46L46 78M70 16L80 44L84 48L94 76M122 12L130 40L136 44L144 82M170 22L180 50L184 52L194 78M222 14L232 46L242 80"/></svg></div>
-<div class="g"><div class="c"><div class="s">Runs</div><div class="n">14</div></div><div class="c"><div class="s">Descended</div><div class="n">4,980 <small>m</small></div></div>
-<div class="c"><div class="s">Top speed</div><div class="n">64 <small>km/h</small></div></div><div class="c"><div class="s">Avg heart</div><div class="n heart">♥ 112</div></div></div>
-<div class="c" style="margin-top:10px;padding:6px 16px"><div class="row"><span>Fastest · run 9</span><span>64 km/h</span></div><div class="row"><span>Longest · run 4</span><span>2.8 km</span></div></div></div></div>
