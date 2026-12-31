@@ -5,10 +5,12 @@ struct DetectedWalk: Equatable, Identifiable {
     var id: Date { interval.start }
     var interval: DateInterval
     var meters: Double
+    /// Set when the band's steps and heart rate already say it was a run.
+    var running = false
 
     var minutes: Int { Int((interval.duration / 60).rounded()) }
     /// From the average pace: about 7.5 km/h or more is running.
-    var looksLike: WorkoutKind { meters / max(interval.duration / 60, 1) >= 125 ? .run : .walk }
+    var looksLike: WorkoutKind { running || meters / max(interval.duration / 60, 1) >= 125 ? .run : .walk }
 }
 
 /// Finds long, steady stretches in minute by minute walking distance.
@@ -45,6 +47,39 @@ enum WalkDetector {
             !runs.contains { overlap($0.interval, walk.interval) }
         }
         return (runs + others).sorted { $0.interval.start < $1.interval.start }
+    }
+
+    /// Running steps in one of the band's 15-minute slots (about 133 a minute).
+    static let bandRunSteps = 2000
+    /// Fewer steps still count with the heart working this hard: a slot only partly spent running, or a slow jog.
+    static let bandJogSteps = 1200
+    static let bandJogHeart = 130.0
+
+    /// Runs in what the band recorded. Times are only as fine as its 15-minute step slots.
+    static func bandRuns(slots: [BandActivity], heart: [HeartSample], now: Date) -> [DetectedWalk] {
+        let slot = 15.0 * 60
+        var found: [DetectedWalk] = []
+        for activity in slots.sorted(by: { $0.date < $1.date }) {
+            let end = activity.date.addingTimeInterval(slot)
+            let beats = heart.filter { $0.date >= activity.date && $0.date < end }.map(\.bpm)
+            let average = beats.isEmpty ? 0 : beats.reduce(0, +) / Double(beats.count)
+            guard activity.steps >= bandRunSteps || (activity.steps >= bandJogSteps && average >= bandJogHeart)
+            else { continue }
+            if let last = found.last, last.interval.end == activity.date {
+                found[found.count - 1].interval.duration += slot
+                found[found.count - 1].meters += Double(activity.meters)
+            } else {
+                found.append(DetectedWalk(interval: DateInterval(start: activity.date, duration: slot),
+                                          meters: Double(activity.meters), running: true))
+            }
+        }
+        return found.filter { now.timeIntervalSince($0.interval.end) >= Double(settleMinutes) * 60 }
+    }
+
+    /// The band's runs, plus what else was found that isn't part of one, oldest first.
+    static func adding(_ bandRuns: [DetectedWalk], to others: [DetectedWalk]) -> [DetectedWalk] {
+        (bandRuns + others.filter { other in !bandRuns.contains { overlap($0.interval, other.interval) } })
+            .sorted { $0.interval.start < $1.interval.start }
     }
 
     private static func overlap(_ a: DateInterval, _ b: DateInterval) -> Bool {

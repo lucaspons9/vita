@@ -1018,7 +1018,12 @@ final class AppState {
     // MARK: Found walks
 
     var walkSuggestion: DetectedWalk? {
-        WalkDetector.suggestion(from: detectedWalks, answered: answeredWalks, logged: workouts)
+        // From yesterday on: the card only says "Today" or "Yesterday".
+        let since = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: .now)) ?? .now
+        let slots = band.activityDays.filter { $0 >= since }.flatMap { band.activitySlots(on: $0) }
+        let runs = WalkDetector.bandRuns(slots: slots, heart: band.heart(from: since, to: .now), now: .now)
+        return WalkDetector.suggestion(from: WalkDetector.adding(runs, to: detectedWalks),
+                                       answered: answeredWalks, logged: workouts)
     }
 
     /// Saves a found walk, as found or with what was changed in the log sheet. Its start time is kept unless
