@@ -11,7 +11,7 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Vita reads your steps and walking distance to count how much you move each day and to spot walks you may want to save as workouts.</string>
+	<string>Vita reads your steps and walking distance to count how much you move each day, to add your runs as workouts and to spot walks you may want to save.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Vita only reads your steps and walking distance and doesn't add or change any data in Apple Health.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>

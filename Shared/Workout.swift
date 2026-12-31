@@ -1,7 +1,7 @@
 import Foundation
 
 enum WorkoutKind: String, Codable, CaseIterable, Identifiable {
-    case gym, run, walk, cycling, swim, teamSport, racket, yoga, hike, other
+    case gym, run, walk, cycling, swim, teamSport, racket, yoga, hike, ski, other
 
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable {
         case .racket: "Padel/Tennis"
         case .yoga: "Yoga/Pilates"
         case .hike: "Hike"
+        case .ski: "Ski"
         case .other: "Other"
         }
     }
@@ -31,6 +32,7 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable {
         case .racket: "figure.tennis"
         case .yoga: "figure.yoga"
         case .hike: "figure.hiking"
+        case .ski: "figure.skiing.downhill"
         case .other: "figure.mixed.cardio"
         }
     }
@@ -46,6 +48,7 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable {
         case .teamSport, .racket: 7
         case .yoga: 3
         case .hike: 6
+        case .ski: 7
         case .other: 5
         }
     }
@@ -64,6 +67,8 @@ struct Workout: Codable, Identifiable, Equatable {
     var note: String? = nil
     /// Set when logged from one of your usual activities.
     var presetID: UUID? = nil
+    /// Added by Vita itself from a run it found; nil for everything else.
+    var auto: Bool? = nil
 }
 
 /// A default activity the user does often ("Run 7 km", "Gym 30 min"), logged in one tap from the Quick log widget.

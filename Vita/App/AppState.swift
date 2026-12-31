@@ -710,7 +710,9 @@ final class AppState {
             walkLastWeekByNow = await lastWeekWalk
             let cal = Calendar.current
             if let since = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: .now)) {
-                detectedWalks = WalkDetector.walks(minutes: await health.minuteDistance(since: since), now: .now)
+                let minutes = await health.minuteDistance(since: since)
+                detectedWalks = WalkDetector.walks(minutes: minutes, now: .now)
+                addRuns(WalkDetector.runs(minutes: minutes, now: .now))
             }
         }
         updateWidget()
@@ -1019,6 +1021,17 @@ final class AppState {
 
     var walkSuggestion: DetectedWalk? {
         WalkDetector.suggestion(from: detectedWalks, answered: answeredWalks, logged: workouts)
+    }
+
+    /// Saves found runs right away. Each is marked answered, so one that gets deleted isn't added again.
+    private func addRuns(_ runs: [DetectedWalk]) {
+        for run in WalkDetector.runsToAdd(runs, answered: answeredWalks, logged: workouts) {
+            let kcal = Int((WorkoutKind.run.met * profile.weightKg * Double(run.minutes) / 60).rounded())
+            workoutLogs = Array(workoutLogs.suffix(500)) + [Workout(
+                date: run.interval.start, kind: .run, minutes: run.minutes, calories: kcal,
+                distanceKm: run.meters / 1000, auto: true)]
+            answerWalk(run)
+        }
     }
 
     /// Saves a found walk, as found or with what was changed in the log sheet. Its start time is kept unless
