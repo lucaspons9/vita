@@ -85,6 +85,8 @@ final class AppState {
     private var bandTried = Date.distantPast
     /// Walks and runs of yesterday and today found in the walking distance.
     var detectedWalks: [DetectedWalk] = []
+    /// Whether walks are offered as workouts too (You → Your activities). Off unless switched on: runs always are.
+    var walkWorkouts: Bool { didSet { defaults.set(walkWorkouts, forKey: "walkWorkouts") } }
     /// Found walks the user already saved or turned down.
     private var answeredWalks: [DateInterval] {
         didSet { defaults.set(try? JSONEncoder().encode(answeredWalks), forKey: "answeredWalks") }
@@ -130,7 +132,7 @@ final class AppState {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-reset") {
             Keychain.set(Self.ownKeyAccount, nil)
-            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiHealthConsent", "takeaways", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks", "homeOrder", "bandPaired"] {
+            for key in ["profile", "hasOnboarded", "focusSleep", "notificationsOn", "healthConnected", "openAIKey", "meals", "skippedMeals", "freeAILogsLeft", "paywallShownDay", "sleepLogs", "sleepPromptedDay", "workoutLogs", "activitySince", "healthWorkoutsAsked", "activityPresets", "dishes", "checkInMinutes", "notificationsV2", "aiConsent", "aiConsentAsked", "aiHealthConsent", "takeaways", "aiNextUp", "uploadReminder", "reminders", "weighedAt", "answeredWalks", "walkWorkouts", "homeOrder", "bandPaired"] {
                 AppGroup.defaults.removeObject(forKey: key)
             }
             BandHistory.erase()
@@ -171,6 +173,8 @@ final class AppState {
         paywallShownDay = d.string(forKey: "paywallShownDay") ?? ""
         ownOpenAIKey = Keychain.get(Self.ownKeyAccount)
         answeredWalks = d.data(forKey: "answeredWalks").flatMap { try? JSONDecoder().decode([DateInterval].self, from: $0) } ?? []
+        // -detectedWalk (screenshots) shows a walk, so it counts them.
+        walkWorkouts = d.bool(forKey: "walkWorkouts") || args.contains("-detectedWalk")
         aiNextUp = d.data(forKey: "aiNextUp").flatMap { try? JSONDecoder().decode(AINextUp.self, from: $0) }
         if isDemo {
             seedDemo()
@@ -1018,12 +1022,17 @@ final class AppState {
     // MARK: Found walks
 
     var walkSuggestion: DetectedWalk? {
+        // The screenshots' sample walk, which the sample band data would otherwise replace.
+        if isDemo, !detectedWalks.isEmpty {
+            return WalkDetector.suggestion(from: detectedWalks, answered: answeredWalks, logged: workouts)
+        }
         // From yesterday on: the card only says "Today" or "Yesterday".
         let since = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: .now)) ?? .now
         let slots = band.activityDays.filter { $0 >= since }.flatMap { band.activitySlots(on: $0) }
         let found = WalkDetector.combined(slots: slots, heart: band.heart(from: since, to: .now),
                                           phone: detectedWalks, now: .now)
-        return WalkDetector.suggestion(from: found, answered: answeredWalks, logged: workouts)
+        return WalkDetector.suggestion(from: walkWorkouts ? found : found.filter { $0.looksLike == .run },
+                                       answered: answeredWalks, logged: workouts)
     }
 
     /// Saves a found walk, as found or with what was changed in the log sheet. Its start time is kept unless

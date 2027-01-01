@@ -6,6 +6,7 @@ struct ActivitiesView: View {
     @State private var editing: ActivityPreset?
 
     var body: some View {
+        @Bindable var state = state
         Form {
             Section {
                 ForEach(state.activityPresets) { preset in
@@ -23,6 +24,11 @@ struct ActivitiesView: View {
                 Text(state.activityPresets.count > 2
                      ? "The first two show on the Quick log widget. To show others, hold the widget and tap Edit Widget."
                      : "Log them in one tap from the Quick log widget on your Home Screen.")
+            }
+            Section {
+                Toggle("Suggest walks as workouts", isOn: $state.walkWorkouts)
+            } footer: {
+                Text("Vita asks about your runs. Turn this on to be asked about long walks too.")
             }
         }
         .navigationTitle("Your activities")
