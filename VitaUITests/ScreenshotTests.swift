@@ -298,8 +298,9 @@ final class ScreenshotTests: XCTestCase {
         if ask.waitForExistence(timeout: 3) {
             ask.tap()
             shot("coach")
-            // Outside the bar, to put the keyboard away.
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+            // The coach is a sheet over the tabs: close it before going on.
+            let close = app.buttons["Close"].firstMatch
+            if close.waitForExistence(timeout: 3) { close.tap() }
         }
 
         tab("You")
