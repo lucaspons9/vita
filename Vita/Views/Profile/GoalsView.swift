@@ -30,6 +30,8 @@ struct GoalsView: View {
             }
         }
         .animation(.snappy, value: changes.isEmpty)
+        // It all fits on one screen, so it only scrolls if it has to (large text, small phones).
+        .scrollBounceBehavior(.basedOnSize)
         .navigationTitle("Goals")
         .navigationBarTitleDisplayMode(.large)
         .onChange(of: state.profile) { _, _ in state.refreshNudges() }
