@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vita goals</title>
+<style>
+:root{color-scheme:light;--ink:#1c1c24;--sec:#8a8a94;--card:#f7f7fc;--stroke:#e6e6ed;--track:#ebebf0;--group:#f2f2f7;--sf:#fff;--bg:#fff;--onink:#fff}
+:root.dark{color-scheme:dark;--ink:#f5f5f5;--sec:#9999a3;--card:#2b2b2b;--stroke:#333;--track:#383838;--group:#000;--sf:#1c1c1c;--bg:#000;--onink:#121212}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d9d9de;font:17px/1.29 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink)}
+:root.dark body{background:#2a2a2e}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+main{display:flex;gap:36px;overflow-x:auto;padding:24px 20px 32px;align-items:flex-start}
+figure{flex:none}figcaption{font-size:14px;font-weight:600;margin:0 0 10px 6px;color:var(--ink)}
+.phone{width:402px;height:874px;border-radius:56px;overflow:hidden;position:relative;background:var(--bg);box-shadow:0 0 0 8px #151517}
+.status{position:absolute;top:0;left:0;right:0;height:62px;display:flex;justify-content:space-between;align-items:center;padding:8px 38px 0 56px;font-weight:600;z-index:5}
+.status svg{height:12px;fill:var(--ink)}
+.screen{position:absolute;inset:0}
+.list{background:var(--group)}
+.circle{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+.list .circle{position:absolute;left:16px;top:62px;background:var(--sf);box-shadow:0 4px 24px #0000000f}
+h1{font-size:34px;font-weight:700;letter-spacing:.01em}
+.list h1{position:absolute;left:16px;top:118px}
+.group{position:absolute;left:16px;right:16px;top:170px;background:var(--sf);border-radius:26px}
+.row{display:flex;align-items:center;width:100%;height:52px;padding-left:16px;text-align:left}
+.row svg.i{width:22px;height:22px;margin-right:17px;flex:none}
+.row div{flex:1;height:52px;display:flex;align-items:center;margin-right:16px;border-bottom:1px solid var(--stroke)}
+.row:last-child div{border:0}.row span{flex:1}.row em{font-style:normal;color:var(--sec);margin-right:10px;font-variant-numeric:tabular-nums}
+.row svg.c{width:8px;height:13px;color:#c4c4c8}
+.note{position:absolute;left:32px;right:32px;top:390px;font-size:13px;color:var(--sec)}
+.tabs{position:absolute;left:21px;right:21px;bottom:21px;display:flex;gap:8px}
+.tabs>div{height:62px;border-radius:31px;background:var(--sf);box-shadow:0 4px 24px #00000014;display:flex}
+.tabs .t{flex:1;padding:4px}.t p{flex:1;border-radius:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:600}
+.t p.on{background:var(--track)}.t svg{width:25px;height:24px;fill:var(--ink)}
+.plus{width:62px;align-items:center;justify-content:center}.plus b{width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--onink);display:grid;place-items:center;font-size:21px;line-height:1}
+.edit{display:flex;flex-direction:column;padding:70px 22px 34px;background:var(--bg)}
+.edit .circle{background:var(--card)}
+.edit h1{margin-top:28px;line-height:1.2}
+.sub{color:var(--sec);margin-top:8px}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center}
+.label{text-align:center;color:var(--sec);font-size:16px}
+.big{text-align:center;font:700 40px/1.2 ui-rounded,"SF Pro Rounded",-apple-system,Inter,sans-serif;font-variant-numeric:tabular-nums;margin-top:4px}
+.ruler{position:relative;margin:36px -22px 0;height:100px}
+.ticks{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;height:100px;padding:0 196px;cursor:grab}
+.ticks::-webkit-scrollbar{display:none}
+.ticks i{flex:none;width:10px;height:100px;scroll-snap-align:center;position:relative}
+.ticks i:after{content:"";position:absolute;left:4.5px;top:0;width:1px;height:56px;background:var(--sec);opacity:.5}
+.ticks i.m:after{height:70px}.ticks i.l:after{height:90px;width:1.5px;opacity:.9}
+.needle{position:absolute;left:199.5px;top:-12px;width:3px;height:100px;border-radius:2px;background:var(--ink);pointer-events:none}
+.info{margin-top:30px;background:var(--card);border-radius:18px;padding:18px;font-size:15px}
+.info small{display:block;font-size:15px;color:var(--sec);margin-bottom:6px}.info b{font-weight:600}
+.primary{height:58px;flex:none;border-radius:29px;background:var(--ink);color:var(--onink);font-weight:600;width:100%}
+.second{height:34px;margin-top:8px;flex:none;font-size:16px;font-weight:500;color:var(--sec)}
+.opts{display:flex;flex-direction:column;gap:12px}
+.opt{display:flex;align-items:center;gap:14px;text-align:left;padding:16px;border-radius:18px;border:1px solid var(--stroke);width:100%}
+.opt.on{border:1.5px solid var(--ink);padding:15.5px}
+.opt .circle{background:var(--card)}.opt .circle svg{width:22px;height:22px}
+.opt span{flex:1;font-weight:500}.opt small{display:block;font-size:14px;font-weight:400;color:var(--sec);margin-top:2px}
+.radio{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--stroke)}
+.on .radio{border:0;background:radial-gradient(circle,var(--onink) 4px,var(--ink) 4.5px)}
+.hidden{display:none!important}
+.row2{padding-left:16px;display:flex}.row2 svg.i{width:22px;height:22px;margin:17px 17px 0 0;flex:none}
+.row2>div{flex:1;margin-right:16px;padding:16px 0 12px;border-bottom:1px solid var(--stroke)}.row2:last-child>div{border:0}
+.top{display:flex;justify-content:space-between}.top em{font-style:normal;color:var(--sec);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:30px;margin-top:6px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--p),var(--track) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:24px;border-radius:12px;background:#fff;box-shadow:0 1px 8px #0000002e;margin-top:-9px}
+.below{display:block;margin-top:20px}
+.wrap{position:absolute;left:16px;right:16px;top:170px}.wrap .group{position:static}
+main{justify-content:center}
+</style></head><body>
+<main id="board"></main>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.get('dark') !== null) document.documentElement.classList.add('dark');
+
+const S = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const icon = {
+  calories: S('<path d="M6 3v6a2.5 2.5 0 0 0 5 0V3M8.500 3v18M17 21V3c-2.500 1.500-3.500 4.500-3.500 9H17"/>'),
+  steps: S('<circle cx="13" cy="4" r="1.800"/><path d="M10 21l2.500-6-1-6 4 4 3 1M11.500 9L8 11l-1 3M12.500 15l3 2.500 1 3.500"/>'),
+  sleep: S('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z"/>'),
+  workouts: S('<circle cx="15" cy="4" r="1.800"/><path d="M4 12l3-4 5-1 3 5 4 1M12 7l-2 8 4 3v4M10 15l-2 3H4"/>'),
+  flame: S('<path d="M12 21c-4 0-6.500-2.700-6.500-6.300C5.500 10 11 8 11 3c4 2.500 7.500 7 7.500 11.700C18.500 18.300 16 21 12 21Z"/>'),
+};
+const time = m => { m = (m + 1440) % 1440; const h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2,'0')} ${h < 12 ? 'AM' : 'PM'}`; };
+const hours = v => Math.floor(v) + 'h' + (v % 1 ? ' ' + Math.round(v % 1 * 60) + 'm' : '');
+const n = v => v.toLocaleString('en-US');
+
+const goals = {
+  calories: { name:'Calories', min:1200, max:5000, step:50, rec:2300, title:'How many calories a day?', sub:'Your macros follow it.', label:'Daily goal',
+    big:v => n(v) + ' kcal', row:v => n(v) + ' kcal',
+    info:v => { const p=115, f=Math.round(72*v/2300), c=Math.max(0,Math.round((v-p*4-f*9)/20)*5); return `<small>That gives you</small><b>${p}g protein · ${c}g carbs · ${f}g fat</b>`; } },
+  steps: { name:'Steps', min:2000, max:20000, step:500, rec:7000, title:'How many steps a day?', sub:'Walking counts, wherever you do it.', label:'Daily goal',
+    big:v => n(v), row:v => n(v), info:v => `<small>In real life that's</small><b>About ${v/100} minutes of walking</b>` },
+  sleep: { name:'Sleep', min:6, max:10, step:.25, rec:8, title:'How long do you want to sleep?', sub:'Your bedtime moves with it.', label:'Every night',
+    big:hours, row:hours, info:v => `<small>To make it</small><b>Bed at ${time(450 - v*60 - 15)}, up at 7:30 AM</b>` },
+  workouts: { name:'Workouts', rec:150, title:'How much do you want to move each week?', sub:'Any workout counts: gym, a run, padel, a long walk.', row:v => v + ' min',
+    options:[[90,'steps','Light: a few walks'],[150,'workouts','Recommended by the WHO'],[200,'flame','Active: most days'],[300,'flame','Very active']] },
+};
+
+const status = `<div class="status"><span>9:41</span><svg viewBox="0 0 70 12"><path d="M0 8h3v4H0zM5 6h3v6H5zM10 3h3v9h-3zM15 0h3v12h-3zM24 4q7-7 14 0l-2 2q-5-4.500-10 0zM28 8q3-3 6 0l-3 3.500z"/><rect x="45" y="0" width="22" height="12" rx="3.500"/><rect x="68" y="4" width="2" height="4"/></svg></div>`;
+const tabs = `<div class="tabs"><div class="t">
+<p><svg viewBox="0 0 24 24"><path d="M12 3l10 9h-3v9h-5v-6h-4v6H5v-9H2z"/></svg>Home</p>
+<p><svg viewBox="0 0 24 24"><path d="M3 3h2v16h17v2H3zM6 15l5-6 4 4 5-6 1.500 1.200-6.300 7.600-4-4-3.700 4.500z"/></svg>Stats</p>
+<p class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><path d="M3 22c0-11 18-11 18 0z"/></svg>You</p></div><div class="plus"><b>+</b></div></div>`;
+
+const ranges = { workouts:[30,600,10] };
+const saved = Object.fromEntries(Object.entries(goals).map(([k,g]) => [k,g.rec]));
+const f = document.createElement('figure');
+f.innerHTML = `<div class="phone">${status}<div class="screen list">
+<button class="circle" aria-label="Back"><svg width="11" height="19" viewBox="0 0 11 19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M9 2L2 9.500 9 17"/></svg></button><h1>Goals</h1>
+<div class="wrap"><div class="group">${Object.entries(goals).map(([k,g]) => { const [min,max,step] = ranges[k] || [g.min,g.max,g.step];
+  return `<div class="row2">${icon[k]}<div><div class="top"><span>${g.name}</span><em></em></div><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${g.rec}" aria-label="${g.name}"></div></div>`; }).join('')}</div>
+<button class="primary below hidden">Save</button></div>${tabs}</div></div>`;
+document.getElementById('board').append(f);
+const bars = [...f.querySelectorAll('input')], below = f.querySelector('.below');
+const unit = { calories:' a day', steps:' a day', sleep:' a night', workouts:' a week' };
+function draw() {
+  bars.forEach(b => { const k = b.dataset.k, v = +b.value;
+    b.style.setProperty('--p', (v - b.min) / (b.max - b.min) * 100 + '%');
+    b.parentElement.querySelector('em').textContent = goals[k].row(v) + unit[k]; });
+  below.classList.toggle('hidden', bars.every(b => +b.value === saved[b.dataset.k]));
+}
+bars.forEach(b => b.oninput = draw);
+below.onclick = () => { bars.forEach(b => saved[b.dataset.k] = +b.value); draw(); };
+draw();
+</script></body></html>

@@ -1,30 +1,88 @@
 import SwiftUI
 
-/// You → Goals (Stats opens it too): a slider for each goal. Protein, carbs and fat follow the calories.
+/// You → Goals (Stats opens it too): your stored goals, a bar for each. Nothing changes until you press Save.
 struct GoalsView: View {
     @Environment(AppState.self) private var state
+    /// Where you've moved the bars to, until saved.
+    @State private var draft: [GoalKind: Double] = [:]
 
     var body: some View {
-        Form {
-            ForEach(GoalKind.allCases) { kind in
-                Section {
-                    GoalSlider(kind: kind, offersRecommended: true)
+        List {
+            Section {
+                ForEach(GoalKind.allCases) { kind in
+                    row(kind)
                         // A busy week caps workouts, so there's nothing to set until it's over.
                         .disabled(kind == .workouts && state.focusSleep)
-                } header: {
-                    Text(kind.title)
                 }
-            }
-            if state.focusSleep {
-                Section {
-                } footer: {
+            } footer: {
+                if state.focusSleep {
                     Text("Busy week is on, so recommended walking and workouts are lower and sleep is longer. Switch it off from Home.")
                 }
             }
+            if !changes.isEmpty {
+                Section {
+                    Button("Save", action: save)
+                        .buttonStyle(PrimaryButtonStyle())
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("goals-save")
+                }
+            }
         }
+        .animation(.snappy, value: changes.isEmpty)
+        // It all fits on one screen, so it only scrolls if it has to (large text, small phones).
+        .scrollBounceBehavior(.basedOnSize)
         .navigationTitle("Goals")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .onChange(of: state.profile) { _, _ in state.refreshNudges() }
+    }
+
+    /// The goals moved away from what's stored, on their nearest step.
+    private var changes: [GoalKind: Double] {
+        var changes: [GoalKind: Double] = [:]
+        for (kind, value) in draft where kind.snap(value) != kind.value(in: state.plan) {
+            changes[kind] = kind.snap(value)
+        }
+        return changes
+    }
+
+    private func row(_ kind: GoalKind) -> some View {
+        let current = kind.value(in: state.plan)
+        let shown = draft[kind].map(kind.snap) ?? current
+        return Label {
+            VStack(spacing: 6) {
+                LabeledContent(kind.title, value: "\(kind.shortLabel(shown)) \(kind.period)")
+                    .monospacedDigit()
+                Slider(value: Binding(
+                    get: { draft[kind] ?? kind.clamp(current) },
+                    set: { value in
+                        guard value != (draft[kind] ?? kind.clamp(current)) else { return }
+                        draft[kind] = value
+                    }),
+                       in: kind.range,
+                       onEditingChanged: { editing in
+                           // Let go: rest on the step that would be saved.
+                           if !editing, let value = draft[kind] { draft[kind] = kind.snap(value) }
+                       })
+                .tint(Palette.ink)
+                .accessibilityLabel(kind.title)
+                .accessibilityValue("\(kind.label(shown)) \(kind.period)")
+                .accessibilityIdentifier("goal-\(kind.title.lowercased())")
+            }
+        } icon: {
+            Image(systemName: kind.outlineSymbol).foregroundStyle(Palette.ink)
+        }
+        .padding(.vertical, 4)
+        .sensoryFeedback(.selection, trigger: shown)
+    }
+
+    private func save() {
+        var profile = state.profile
+        for (kind, value) in changes { kind.set(value, in: &profile) }
+        withAnimation(.snappy) {
+            state.profile = profile
+            draft = [:]
+        }
     }
 }
 
@@ -50,6 +108,10 @@ enum GoalKind: CaseIterable, Identifiable {
         case .sleep: "moon.fill"
         case .workouts: "figure.run"
         }
+    }
+
+    var outlineSymbol: String {
+        self == .sleep ? "moon" : symbol
     }
 
     var color: Color {
@@ -124,6 +186,11 @@ enum GoalKind: CaseIterable, Identifiable {
         }
     }
 
+    /// The label without "steps", which the row's title already says.
+    func shortLabel(_ value: Double) -> String {
+        self == .steps ? Int(value).formatted() : label(value)
+    }
+
     var period: String {
         switch self {
         case .calories, .steps: "a day"
@@ -147,12 +214,10 @@ enum GoalKind: CaseIterable, Identifiable {
     }
 }
 
-/// One goal: its value and a smooth slider. Nothing is saved until you move it.
+/// One goal in onboarding: its value and a smooth slider. Nothing is saved until you move it.
 struct GoalSlider: View {
     @Environment(AppState.self) private var state
     var kind: GoalKind
-    /// Show whether it's the recommended value, with a way back to it.
-    var offersRecommended = false
     /// Where the thumb is while you move it; saved on release, to the nearest step.
     @State private var drag: Double?
     @State private var editing = false
@@ -202,7 +267,6 @@ struct GoalSlider: View {
             .accessibilityLabel(kind.title)
             .accessibilityValue("\(kind.label(shown)) \(kind.period)")
             .accessibilityIdentifier("goal-\(kind.title.lowercased())")
-            if offersRecommended { recommendation(current) }
         }
         .padding(.vertical, 4)
         .sensoryFeedback(.selection, trigger: shown)
@@ -213,25 +277,6 @@ struct GoalSlider: View {
         var profile = state.profile
         if let drag { kind.set(kind.snap(drag), in: &profile) }
         return profile
-    }
-
-    @ViewBuilder
-    private func recommendation(_ current: Double) -> some View {
-        let recommended = kind.value(in: Plan.recommended(for: state.profile, focusSleep: state.focusSleep))
-        if kind.isCustom(state.profile) && recommended != current {
-            Button("Use recommended: \(kind.label(recommended))") {
-                var profile = state.profile
-                kind.set(nil, in: &profile)
-                withAnimation(.snappy) { state.profile = profile }
-            }
-            .font(.system(size: 14, weight: .medium))
-            // Borderless, or a tap anywhere in the row would press it.
-            .buttonStyle(.borderless)
-        } else {
-            Text("Recommended for you")
-                .font(.system(size: 14))
-                .foregroundStyle(Palette.secondary)
-        }
     }
 
     private func commit() {
