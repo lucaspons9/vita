@@ -5,42 +5,42 @@ Result: ** TEST SUCCEEDED **
 
 
 --- last lines ---
-    t =   159.33s     Checking `Expect predicate `existsNoRetry == 1` for object "Food" Button`
-    t =   159.33s         Checking existence of `"Food" Button`
-    t =   159.56s         Capturing element debug description
-    t =   160.30s     Checking `Expect predicate `existsNoRetry == 1` for object "Food" Button`
-    t =   160.30s         Checking existence of `"Food" Button`
-    t =   160.60s         Capturing element debug description
-    t =   160.60s     Checking existence of `"Food" Button`
-    t =   161.20s Collecting debug information to assist test failure triage
-    t =   161.20s     Requesting snapshot of accessibility hierarchy for app with pid 10776
-    t =   161.34s Tear Down
-Test Case '-[VitaUITests.ScreenshotTests testMainScreens]' passed (161.746 seconds).
+    t =   166.22s     Checking `Expect predicate `existsNoRetry == 1` for object "Food" Button`
+    t =   166.22s         Checking existence of `"Food" Button`
+    t =   166.55s         Capturing element debug description
+    t =   167.20s     Checking `Expect predicate `existsNoRetry == 1` for object "Food" Button`
+    t =   167.20s         Checking existence of `"Food" Button`
+    t =   167.52s         Capturing element debug description
+    t =   167.52s     Checking existence of `"Food" Button`
+    t =   167.94s Collecting debug information to assist test failure triage
+    t =   167.94s     Requesting snapshot of accessibility hierarchy for app with pid 12361
+    t =   168.13s Tear Down
+Test Case '-[VitaUITests.ScreenshotTests testMainScreens]' passed (168.625 seconds).
 Test Case '-[VitaUITests.ScreenshotTests testOnboarding]' started.
-    t =     0.00s Start Test at 2027-01-01 19:02:30.538
-    t =     0.10s Set Up
-    t =     0.10s Open com.lucaspons.vita
-    t =     0.10s     Launch com.lucaspons.vita
-    t =     0.10s         Terminate com.lucaspons.vita:10776
-2027-01-01 19:02:32.554 xcodebuild[3654:16448] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
-2027-01-01 19:02:32.554 xcodebuild[3654:16448] [MT] IDELaunchParametersSnapshot: no debugger version
-    t =     3.69s         Setting up automation session
-    t =     7.32s         Wait for com.lucaspons.vita to idle
-    t =    10.70s Added attachment named 'onboarding'
-    t =    10.71s Tear Down
-Test Case '-[VitaUITests.ScreenshotTests testOnboarding]' passed (10.981 seconds).
-Test Suite 'ScreenshotTests' passed at 2027-01-01 19:02:41.520.
-	 Executed 3 tests, with 0 failures (0 unexpected) in 243.393 (243.402) seconds
-Test Suite 'VitaUITests.xctest' passed at 2027-01-01 19:02:41.527.
-	 Executed 3 tests, with 0 failures (0 unexpected) in 243.393 (243.409) seconds
-Test Suite 'Selected tests' passed at 2027-01-01 19:02:41.528.
-	 Executed 3 tests, with 0 failures (0 unexpected) in 243.393 (243.411) seconds
-2027-01-01 19:02:43.616 xcodebuild[3654:16448] [MT] IDETestOperationsObserverDebug: 301.352 elapsed -- Testing started completed.
-2027-01-01 19:02:43.616 xcodebuild[3654:16448] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
-2027-01-01 19:02:43.616 xcodebuild[3654:16448] [MT] IDETestOperationsObserverDebug: 301.352 sec, +301.352 sec -- end
+    t =     0.01s Start Test at 2027-01-01 19:43:22.410
+    t =     0.11s Set Up
+    t =     0.11s Open com.lucaspons.vita
+    t =     0.11s     Launch com.lucaspons.vita
+    t =     0.11s         Terminate com.lucaspons.vita:12361
+2027-01-01 19:43:24.184 xcodebuild[4238:17626] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2027-01-01 19:43:24.184 xcodebuild[4238:17626] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     2.44s         Setting up automation session
+    t =     5.12s         Wait for com.lucaspons.vita to idle
+    t =     8.18s Added attachment named 'onboarding'
+    t =     8.19s Tear Down
+Test Case '-[VitaUITests.ScreenshotTests testOnboarding]' passed (8.451 seconds).
+Test Suite 'ScreenshotTests' passed at 2027-01-01 19:43:30.857.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 266.487 (266.499) seconds
+Test Suite 'VitaUITests.xctest' passed at 2027-01-01 19:43:30.858.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 266.487 (266.501) seconds
+Test Suite 'Selected tests' passed at 2027-01-01 19:43:30.859.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 266.487 (266.504) seconds
+2027-01-01 19:43:31.973 xcodebuild[4238:17626] [MT] IDETestOperationsObserverDebug: 324.195 elapsed -- Testing started completed.
+2027-01-01 19:43:31.973 xcodebuild[4238:17626] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 19:43:31.973 xcodebuild[4238:17626] [MT] IDETestOperationsObserverDebug: 324.195 sec, +324.195 sec -- end
 
 Test session results, code coverage, and logs:
-	/Users/runner/Library/Developer/Xcode/DerivedData/Vita-ahvsjajkmswxyuavnkantcmmgpwe/Logs/Test/Test-Vita-2027.01.01_18-54-28-+0000.xcresult
+	/Users/runner/Library/Developer/Xcode/DerivedData/Vita-ahvsjajkmswxyuavnkantcmmgpwe/Logs/Test/Test-Vita-2027.01.01_19-34-14-+0000.xcresult
 
 ** TEST SUCCEEDED **
 
