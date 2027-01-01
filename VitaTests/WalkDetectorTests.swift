@@ -54,6 +54,18 @@ final class WalkDetectorTests: XCTestCase {
         XCTAssertEqual(WalkDetector.bandRuns(slots: slots, heart: [], now: now).map(\.minutes), [15])
     }
 
+    func testBandDaysIgnoreTheIPhone() {
+        let now = start.addingTimeInterval(6 * 3600)
+        let phone = walks(repeated(80, 30))
+        let slots = [1300, 1300].enumerated().map {
+            BandActivity(date: start.addingTimeInterval(3600 + Double($0.offset) * 900), steps: $0.element, kcal: 0, meters: 900)
+        }
+        let found = WalkDetector.combined(slots: slots, heart: [], phone: phone, now: now)
+        XCTAssertEqual(found.map(\.minutes), [30])
+        XCTAssertEqual(found.first?.interval.start, slots[0].date)
+        XCTAssertEqual(WalkDetector.combined(slots: [], heart: [], phone: phone, now: now), phone)
+    }
+
     func testStretchStillGoingIsNotOfferedYet() {
         let samples = minutes(repeated(80, 30))
         XCTAssertTrue(WalkDetector.walks(minutes: samples, now: start.addingTimeInterval(32 * 60)).isEmpty)

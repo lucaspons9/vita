@@ -76,10 +76,36 @@ enum WalkDetector {
         return found.filter { now.timeIntervalSince($0.interval.end) >= Double(settleMinutes) * 60 }
     }
 
-    /// The band's runs, plus what else was found that isn't part of one, oldest first.
-    static func adding(_ bandRuns: [DetectedWalk], to others: [DetectedWalk]) -> [DetectedWalk] {
-        (bandRuns + others.filter { other in !bandRuns.contains { overlap($0.interval, other.interval) } })
-            .sorted { $0.interval.start < $1.interval.start }
+    /// Walking steps in a 15-minute slot (80 a minute). A walk needs two in a row.
+    static let bandWalkSteps = 1200
+
+    /// Walks in what the band recorded.
+    static func bandWalks(slots: [BandActivity], now: Date) -> [DetectedWalk] {
+        let slot = 15.0 * 60
+        var found: [DetectedWalk] = []
+        for activity in slots.sorted(by: { $0.date < $1.date }) where activity.steps >= bandWalkSteps {
+            if let last = found.last, last.interval.end == activity.date {
+                found[found.count - 1].interval.duration += slot
+                found[found.count - 1].meters += Double(activity.meters)
+            } else {
+                found.append(DetectedWalk(interval: DateInterval(start: activity.date, duration: slot),
+                                          meters: Double(activity.meters)))
+            }
+        }
+        return found.filter { $0.interval.duration >= 2 * slot && now.timeIntervalSince($0.interval.end) >= Double(settleMinutes) * 60 }
+    }
+
+    /// One source per day, like the step totals: where the band counted steps, only what it saw; on other days,
+    /// what the iPhone saw. Oldest first.
+    static func combined(slots: [BandActivity], heart: [HeartSample], phone: [DetectedWalk], now: Date,
+                         calendar: Calendar = .current) -> [DetectedWalk] {
+        let runs = bandRuns(slots: slots, heart: heart, now: now)
+        let walks = bandWalks(slots: slots, now: now).filter { walk in
+            !runs.contains { overlap($0.interval, walk.interval) }
+        }
+        let bandDays = Set(slots.map { calendar.startOfDay(for: $0.date) })
+        let others = phone.filter { !bandDays.contains(calendar.startOfDay(for: $0.interval.start)) }
+        return (runs + walks + others).sorted { $0.interval.start < $1.interval.start }
     }
 
     private static func overlap(_ a: DateInterval, _ b: DateInterval) -> Bool {
