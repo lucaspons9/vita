@@ -398,6 +398,8 @@ struct MealsResultView: View {
     @Binding var meals: [FoodAnalysis]
     /// Day of meals the user didn't put a day on.
     var defaultDay: Date
+    /// Off in onboarding, where there is no plan yet to measure against.
+    var showsGoal = true
     var reanalyze: (String) async -> FoodAnalysis?
 
     static func saveTitle(_ meals: [FoodAnalysis], defaultDay: Date) -> String {
@@ -414,7 +416,7 @@ struct MealsResultView: View {
                 Text(meals.count > 1 ? "\(meals.count) meals" : "Your meal")
                     .font(.system(size: 22, weight: .bold))
                     .padding(.top, 28)
-                GoalPreview(meals: meals, defaultDay: defaultDay)
+                if showsGoal { GoalPreview(meals: meals, defaultDay: defaultDay) }
                 ForEach($meals) { $meal in
                     MealCard(meal: $meal, defaultDay: defaultDay, reanalyze: reanalyze) {
                         withAnimation { meals.removeAll { $0.id == meal.id } }

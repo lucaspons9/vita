@@ -162,7 +162,7 @@ struct LogDemoStep: View {
     /// The same page a voice log ends on: one editable card per meal.
     private var results: some View {
         NavigationStack {
-            MealsResultView(meals: $meals, defaultDay: .now) { text in
+            MealsResultView(meals: $meals, defaultDay: .now, showsGoal: false) { text in
                 // Not subscribed yet: the built-in food list, without offering the paywall mid-onboarding.
                 guard state.aiUnlocked else { return LocalFoodEstimator.estimateMeals(text).first }
                 return await state.analyzeFood(text).0.first
