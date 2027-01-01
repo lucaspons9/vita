@@ -26,9 +26,12 @@ struct VoiceLogSheet: View {
     @FocusState private var fieldFocused: Bool
     @State private var keyboardUp = false
     @State private var micTaps = 0
+    /// Opened from the lock screen: record without another tap.
+    @State private var startRecording: Bool
 
-    init(initialType: MealType? = nil, day: Date = .now) {
+    init(initialType: MealType? = nil, day: Date = .now, record: Bool = false) {
         self.initialType = initialType
+        _startRecording = State(initialValue: record)
         _day = State(initialValue: day)
     }
 
@@ -54,6 +57,7 @@ struct VoiceLogSheet: View {
             // No AI features, or AI estimates declined: typing (voice needs the AI).
             if !state.aiUnlocked || state.aiDeclined { typing = true }
             recorder.onLimit = { sendRecording() }
+            recordIfAsked()
         }
         // AI features turned on from the paywall (or the subscription finished loading): offer the mic; lapsed: back to typing.
         .onChange(of: state.aiUnlocked) { _, pro in
@@ -62,6 +66,7 @@ struct VoiceLogSheet: View {
             let type = !pro || state.aiDeclined
             withAnimation { typing = type }
             fieldFocused = type
+            recordIfAsked()
         }
         .sheet(isPresented: $showPaywall) { PaywallSheet() }
         .aiConsentAlert(isPresented: $askAI, state: state) {
@@ -212,6 +217,17 @@ struct VoiceLogSheet: View {
         }
         voiceMessage = nil
         Task { _ = await recorder.start() }
+    }
+
+    /// Waits for the subscription to load, and never asks for consent by itself. The short pause lets the app
+    /// finish coming to the front, or the microphone may not start.
+    private func recordIfAsked() {
+        guard startRecording, state.aiUnlocked, state.aiConsent else { return }
+        startRecording = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !recorder.isRecording, !analyzing, results.isEmpty { toggleRecording() }
+        }
     }
 
     private func sendRecording() {

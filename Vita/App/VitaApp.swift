@@ -34,9 +34,9 @@ struct VitaApp: App {
                 applyAppearance()
                 SharedStore.reloadWidgets()
             }
-            // vita://log-food from the widgets' mic button, vita://add-activity from an empty activity slot.
+            // vita://log-food from the widgets' mic button (?record=1 from the lock screen starts recording), vita://add-activity from an empty activity slot.
             .onOpenURL { url in
-                if url.host == "log-food" { state.openVoiceLog(nil) }
+                if url.host == "log-food" { state.openVoiceLog(nil, record: url.query == "record=1") }
                 if url.host == "add-activity" { state.pendingAddActivity = true }
             }
             .tint(Palette.ink)

@@ -23,6 +23,11 @@ final class BandSync: NSObject {
     /// True once Bluetooth was allowed (from You → Band test). Home never asks on its own.
     static var isAllowed: Bool { CBManager.authorization == .allowedAlways }
 
+    /// The band last connected to, so it can be reconnected with the app in the background, where scanning for
+    /// it by name doesn't work.
+    private static let knownKey = "bandPeripheral"
+    static func forgetPeripheral() { AppGroup.defaults.removeObject(forKey: knownKey) }
+
     private var central: CBCentralManager?
     private var band: CBPeripheral?
     private var characteristics: [CBUUID: CBCharacteristic] = [:]
@@ -36,7 +41,11 @@ final class BandSync: NSObject {
     /// Today and the `days - 1` days before it, then the stored nights. Nil when the band can't be reached.
     func read(days: Int) async -> Result? {
         defer { disconnect() }
-        guard await connect() else { return nil }
+        guard await connect() else {
+            // It may be a new band: look for it by name next time.
+            Self.forgetPeripheral()
+            return nil
+        }
         var result = Result()
         let calendar = Calendar.current
         let now = Date.now
@@ -49,6 +58,16 @@ final class BandSync: NSObject {
             return true
         }
 
+        // The night first: a sync from the lock screen has little time.
+        var message: [UInt8] = []
+        let slept = await request(bulkFrame(0x27, [0xFF, 0x01]), to: Self.bulkWrite) { id, bytes in
+            guard id == Self.bulkNotify else { return false }
+            // Skip anything before a sleep reply starts.
+            if message.isEmpty, !(bytes.count >= 2 && bytes[0] == 0xBC && bytes[1] == 0x27) { return false }
+            message += bytes
+            return BandDecoder.bulkLength(message).map { message.count >= $0 } ?? false
+        }
+        if slept { result.nights = BandDecoder.nights(message, today: now) }
         for daysAgo in 0..<days {
             guard let day = calendar.date(byAdding: .day, value: -daysAgo, to: now) else { continue }
             let midnight = calendar.startOfDay(for: day)
@@ -65,15 +84,6 @@ final class BandSync: NSObject {
             result.activity += await steps(daysAgo: daysAgo, midnight: midnight, now: now)
         }
 
-        var message: [UInt8] = []
-        let slept = await request(bulkFrame(0x27, [0xFF, 0x01]), to: Self.bulkWrite) { id, bytes in
-            guard id == Self.bulkNotify else { return false }
-            // Skip anything before a sleep reply starts.
-            if message.isEmpty, !(bytes.count >= 2 && bytes[0] == 0xBC && bytes[1] == 0x27) { return false }
-            message += bytes
-            return BandDecoder.bulkLength(message).map { message.count >= $0 } ?? false
-        }
-        if slept { result.nights = BandDecoder.nights(message, today: now) }
         return answered || slept ? result : nil
     }
 
@@ -186,6 +196,9 @@ extension BandSync: @preconcurrency CBCentralManagerDelegate, @preconcurrency CB
         if let connected = central.retrieveConnectedPeripherals(withServices: known)
             .first(where: { $0.name?.hasPrefix("H59") == true }) {
             use(connected)
+        } else if let id = AppGroup.defaults.string(forKey: Self.knownKey).flatMap(UUID.init),
+                  let known = central.retrievePeripherals(withIdentifiers: [id]).first {
+            use(known)
         } else {
             central.scanForPeripherals(withServices: nil)
         }
@@ -198,6 +211,7 @@ extension BandSync: @preconcurrency CBCentralManagerDelegate, @preconcurrency CB
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        AppGroup.defaults.set(peripheral.identifier.uuidString, forKey: Self.knownKey)
         peripheral.discoverServices([Self.uart, Self.bulk])
     }
 

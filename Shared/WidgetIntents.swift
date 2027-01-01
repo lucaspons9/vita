@@ -35,3 +35,21 @@ struct ToggleActivityIntent: AppIntent {
     }
 }
 
+
+/// The app sets this at launch; the widget extension never does.
+enum BandSyncHook {
+    @MainActor static var run: (@MainActor () async -> Void)?
+}
+
+/// Sync on the lock screen widget. A LiveActivityIntent runs in the app's process without opening the app,
+/// which Bluetooth needs; no Live Activity is started.
+struct SyncBandIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Sync band"
+    static var isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await BandSyncHook.run?()
+        return .result()
+    }
+}

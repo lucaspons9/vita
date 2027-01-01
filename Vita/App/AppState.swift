@@ -758,6 +758,7 @@ final class AppState {
         bandState = .notPaired
         bandBattery = nil
         guard !isDemo else { return }
+        BandSync.forgetPeripheral()
         defaults.set(false, forKey: "bandPaired")
         bandHistory.battery = nil
         bandHistory.save()
@@ -765,7 +766,7 @@ final class AppState {
 
     /// Reads the band, retrying for about 30 s before giving up. Does nothing without a paired band.
     /// `force` (a tap on "Sync") skips the once-a-minute limit.
-    func syncBand(force: Bool = false) async {
+    func syncBand(force: Bool = false, giveUpAfter: TimeInterval = BandState.giveUpAfter) async {
         guard !isDemo, !isSyncingBand else { return }
         guard isBandPaired else { bandState = .notPaired; return }
         guard force || Date.now.timeIntervalSince(bandTried) > 60 else { return }
@@ -777,7 +778,7 @@ final class AppState {
         var result: BandSync.Result?
         while true {
             result = await BandSync().read(days: days)
-            if result != nil || Date.now.timeIntervalSince(started) >= BandState.giveUpAfter { break }
+            if result != nil || Date.now.timeIntervalSince(started) >= giveUpAfter { break }
             try? await Task.sleep(for: .seconds(2))
             if !isBandPaired { break }
         }
@@ -785,6 +786,7 @@ final class AppState {
         // Forgotten while we were reading.
         guard isBandPaired else { bandState = .notPaired; return }
         guard let result else { bandState = .failed; return }
+        SharedStore.widgetSyncFailed = false
         // Animated, so the numbers on Home roll to their new values.
         withAnimation(.smooth(duration: 0.8)) {
             bandHistory.merge(heart: result.heart, nights: result.nights, at: .now)
@@ -797,6 +799,24 @@ final class AppState {
             bandUpdates += 1
         }
         bandHistory.save()
+        updateWidget()
+    }
+
+    /// Sync on the lock screen widget: runs with the app closed, in the short time iOS gives it. One try.
+    func syncBandFromWidget() async {
+        guard SharedStore.widgetSyncStarted.map({ Date.now.timeIntervalSince($0) > 45 }) ?? true else { return }
+        SharedStore.widgetSyncStarted = .now
+        SharedStore.widgetSyncFailed = false
+        SharedStore.reloadWidgets()
+        reloadShared()
+        // Loaded first, or the widgets would be saved without today's walking.
+        await refreshHealth()
+        let before = bandLastSync
+        await syncBand(force: true, giveUpAfter: 0)
+        // Already syncing in the app: wait for that one.
+        while isSyncingBand { try? await Task.sleep(for: .milliseconds(500)) }
+        SharedStore.widgetSyncFailed = bandLastSync == before
+        SharedStore.widgetSyncStarted = nil
         updateWidget()
     }
 
@@ -955,8 +975,8 @@ final class AppState {
         refreshNudges()
     }
 
-    func openVoiceLog(_ type: MealType?) {
-        pendingVoiceLog = VoiceLogRequest(meal: type)
+    func openVoiceLog(_ type: MealType?, record: Bool = false) {
+        pendingVoiceLog = VoiceLogRequest(meal: type, record: record)
     }
 
     func openWorkoutLog() {
@@ -1298,7 +1318,36 @@ final class AppState {
                               walkWeekKm: week.walkWeekKm, walkLastWeekKm: week.walkLastWeekKm,
                               workoutLastWeekMinutes: week.workoutLastWeekMinutes)
         snapshot.summary = widgetSummary
+        snapshot.food = widgetFood
+        snapshot.night = widgetNight
         return snapshot
+    }
+
+    private var widgetFood: WidgetSnapshot.Food {
+        let focus = profile.foodFocus
+        let cal = Calendar.current
+        let earlier = (1...7).compactMap { cal.date(byAdding: .day, value: -$0, to: .now) }
+            .map { focus.value(of: meals(on: $0)) }
+            .filter { $0 > 0 }
+        return .init(followsProtein: focus == .protein, protein: proteinToday, proteinGoal: plan.protein,
+                     weekAverage: earlier.isEmpty ? nil : earlier.reduce(0, +) / earlier.count)
+    }
+
+    /// Last night, if there is one from the band or you corrected it by hand.
+    private var widgetNight: WidgetSnapshot.Night? {
+        guard bandPaired else { return nil }
+        let cal = Calendar.current
+        let recorded = band.night(endingOn: .now)
+        let edited = sleepLog(for: .now) != nil
+        let hours = edited ? sleepHours(for: .now) : recorded?.asleepHours ?? 0
+        guard hours > 0 else { return nil }
+        let week = (0..<7).compactMap { cal.date(byAdding: .day, value: -$0, to: .now) }
+            .compactMap { band.night(endingOn: $0)?.asleepHours }
+        let stretches = edited ? [] : (recorded?.stretches ?? []).map {
+            WidgetSnapshot.Night.Stretch(stage: $0.stage.rawValue, minutes: $0.end.timeIntervalSince($0.start) / 60)
+        }
+        return .init(day: cal.startOfDay(for: .now), hours: hours, score: sleepScore(on: .now)?.total,
+                     stretches: stretches, weekAverageHours: week.isEmpty ? nil : week.reduce(0, +) / Double(week.count))
     }
 
     /// What Home's top card says about today.
@@ -1490,6 +1539,8 @@ private struct NightScores {
 struct VoiceLogRequest: Equatable {
     let id = UUID()
     var meal: MealType?
+    /// Start recording as the sheet opens.
+    var record = false
 }
 
 struct SeededGenerator: RandomNumberGenerator {
