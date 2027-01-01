@@ -64,7 +64,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em}
 input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:30px;margin-top:6px;background:none;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--p),var(--track) var(--p))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:24px;border-radius:12px;background:#fff;box-shadow:0 1px 8px #0000002e;margin-top:-9px}
-.below{position:static;display:block;width:100%;margin-top:14px;text-align:center;font-size:15px;font-weight:500;color:var(--sec)}
+.below{display:block;margin-top:20px}
 .wrap{position:absolute;left:16px;right:16px;top:170px}.wrap .group{position:static}
 main{justify-content:center}
 </style></head><body>
@@ -104,12 +104,13 @@ const tabs = `<div class="tabs"><div class="t">
 <p class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><path d="M3 22c0-11 18-11 18 0z"/></svg>You</p></div><div class="plus"><b>+</b></div></div>`;
 
 const ranges = { workouts:[30,600,10] };
+const saved = Object.fromEntries(Object.entries(goals).map(([k,g]) => [k,g.rec]));
 const f = document.createElement('figure');
 f.innerHTML = `<div class="phone">${status}<div class="screen list">
 <button class="circle" aria-label="Back"><svg width="11" height="19" viewBox="0 0 11 19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M9 2L2 9.500 9 17"/></svg></button><h1>Goals</h1>
 <div class="wrap"><div class="group">${Object.entries(goals).map(([k,g]) => { const [min,max,step] = ranges[k] || [g.min,g.max,g.step];
   return `<div class="row2">${icon[k]}<div><div class="top"><span>${g.name}</span><em></em></div><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${g.rec}" aria-label="${g.name}"></div></div>`; }).join('')}</div>
-<button class="below"></button></div>${tabs}</div></div>`;
+<button class="primary below hidden">Save</button></div>${tabs}</div></div>`;
 document.getElementById('board').append(f);
 const bars = [...f.querySelectorAll('input')], below = f.querySelector('.below');
 const unit = { calories:' a day', steps:' a day', sleep:' a night', workouts:' a week' };
@@ -117,10 +118,9 @@ function draw() {
   bars.forEach(b => { const k = b.dataset.k, v = +b.value;
     b.style.setProperty('--p', (v - b.min) / (b.max - b.min) * 100 + '%');
     b.parentElement.querySelector('em').textContent = goals[k].row(v) + unit[k]; });
-  const rec = bars.every(b => +b.value === goals[b.dataset.k].rec);
-  below.textContent = rec ? 'Recommended for you' : 'Back to recommended'; below.disabled = rec;
+  below.classList.toggle('hidden', bars.every(b => +b.value === saved[b.dataset.k]));
 }
 bars.forEach(b => b.oninput = draw);
-below.onclick = () => { bars.forEach(b => b.value = goals[b.dataset.k].rec); draw(); };
+below.onclick = () => { bars.forEach(b => saved[b.dataset.k] = +b.value); draw(); };
 draw();
 </script></body></html>
