@@ -5,7 +5,15 @@ struct GoalsView: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
+        @Bindable var state = state
         Form {
+            Section {
+                Picker("Food goal you follow", selection: $state.profile.foodFocus) {
+                    ForEach(FoodFocus.allCases) { Text($0.title).tag($0) }
+                }
+            } footer: {
+                Text("Shown first on Home and on the Food page.")
+            }
             ForEach(GoalKind.allCases) { kind in
                 Section {
                     GoalSlider(kind: kind, offersRecommended: true)

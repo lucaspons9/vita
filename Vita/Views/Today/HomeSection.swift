@@ -168,6 +168,7 @@ struct GoalBar: View {
     var goal: Int
     var unit: String
     var color: Color
+    var height: CGFloat = 8
 
     var body: some View {
         VStack(spacing: 5) {
@@ -189,10 +190,29 @@ struct GoalBar: View {
                         .frame(width: geo.size.width * min(Double(value) / Double(max(goal, 1)), 1))
                 }
             }
-            .frame(height: 8)
+            .frame(height: height)
         }
         .animation(.smooth, value: value)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) \(value) of \(goal) \(unit)")
     }
+}
+
+/// How the food goal you follow is counted and drawn.
+extension FoodFocus {
+    var unit: String { self == .calories ? "kcal" : "g" }
+    /// The unit where there's no title to say what it counts.
+    var longUnit: String { self == .calories ? "kcal" : "g protein" }
+    var color: Color { self == .calories ? Palette.food : Palette.protein }
+    var other: FoodFocus { self == .calories ? .protein : .calories }
+
+    func value(of meals: [Meal]) -> Int {
+        meals.reduce(0) { $0 + (self == .calories ? $1.calories : $1.protein) }
+    }
+
+    func value(of analyses: [FoodAnalysis]) -> Int {
+        analyses.flatMap(\.items).reduce(0) { $0 + (self == .calories ? $1.calories : $1.protein) }
+    }
+
+    func goal(in plan: Plan) -> Int { self == .calories ? plan.calories : plan.protein }
 }
