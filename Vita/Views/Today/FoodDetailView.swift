@@ -11,10 +11,13 @@ struct FoodDetailView: View {
     var body: some View {
         let meals = state.meals(on: day)
         let plan = state.plan
+        let focus = state.profile.foodFocus
         DetailScreen(title: "Food", day: day) {
             DetailCard {
-                GoalBar(name: "Calories", value: meals.reduce(0) { $0 + $1.calories }, goal: plan.calories, unit: "kcal", color: Palette.food)
-                GoalBar(name: "Protein", value: meals.reduce(0) { $0 + $1.protein }, goal: plan.protein, unit: "g", color: Palette.protein)
+                SegmentedToggle(options: FoodFocus.allCases.map { ($0, $0.title) }, selection: focusBinding)
+                goalRing(focus, value: focus.value(of: meals), goal: focus.goal(in: plan))
+                GoalBar(name: focus.other.title, value: focus.other.value(of: meals), goal: focus.other.goal(in: plan),
+                        unit: focus.other.unit, color: focus.other.color)
                 GoalBar(name: "Carbs", value: meals.reduce(0) { $0 + $1.carbs }, goal: plan.carbs, unit: "g", color: Palette.carbs)
                 GoalBar(name: "Fat", value: meals.reduce(0) { $0 + $1.fat }, goal: plan.fat, unit: "g", color: Palette.fat)
             }
@@ -27,11 +30,46 @@ struct FoodDetailView: View {
                 }
                 CardButton(text: "Add food", symbol: "plus", color: Palette.food) { logging = true }
             }
-            DetailCard(title: "Last 7 days") { week(goal: plan.calories) }
+            DetailCard(title: "Last 7 days") { week(focus, goal: focus.goal(in: plan)) }
             mostEaten
         }
         .sheet(isPresented: $logging) { VoiceLogSheet(day: day) }
         .sheet(item: $editing) { MealEditSheet(meal: $0) }
+    }
+
+    private var focusBinding: Binding<FoodFocus> {
+        Binding(get: { state.profile.foodFocus }, set: { state.profile.foodFocus = $0 })
+    }
+
+    /// The goal you care about, big: what's left in the middle.
+    private func goalRing(_ focus: FoodFocus, value: Int, goal: Int) -> some View {
+        let left = goal - value
+        let word = left < 0 ? "over" : Calendar.current.isDateInToday(day) ? "left" : "under"
+        return VStack(spacing: 10) {
+            ZStack {
+                RingView(progress: Double(value) / Double(max(goal, 1)), color: focus.color, lineWidth: 18)
+                VStack(spacing: 0) {
+                    Text(abs(left).formatted())
+                        .font(.system(size: 42, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text("\(focus.longUnit) \(word)")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Palette.secondary)
+                }
+            }
+            .frame(width: 180, height: 180)
+            Text("\(value.formatted()) of \(goal.formatted()) \(focus.unit)")
+                .font(.system(size: 14, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(Palette.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .animation(.smooth, value: value)
+        .animation(.smooth, value: focus)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(focus.title): \(value) of \(goal) \(focus.unit)")
     }
 
     private func row(_ meal: Meal) -> some View {
@@ -60,18 +98,18 @@ struct FoodDetailView: View {
         }
     }
 
-    private func week(goal: Int) -> some View {
+    private func week(_ focus: FoodFocus, goal: Int) -> some View {
         let cal = Calendar.current
         let end = cal.startOfDay(for: day)
         let days: [DayStat] = (0..<7).reversed().compactMap { offset in
             guard let date = cal.date(byAdding: .day, value: -offset, to: end) else { return nil }
-            return DayStat(date: date, value: Double(state.meals(on: date).reduce(0) { $0 + $1.calories }))
+            return DayStat(date: date, value: Double(focus.value(of: state.meals(on: date))))
         }
         return Chart {
             ForEach(days) { stat in
-                BarMark(x: .value("Day", stat.date, unit: .day), y: .value("Calories", stat.value), width: .ratio(0.55))
+                BarMark(x: .value("Day", stat.date, unit: .day), y: .value(focus.title, stat.value), width: .ratio(0.55))
                     .cornerRadius(3)
-                    .foregroundStyle(Palette.food)
+                    .foregroundStyle(focus.color)
             }
             RuleMark(y: .value("Goal", Double(goal)))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))

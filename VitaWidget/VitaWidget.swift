@@ -321,6 +321,69 @@ struct FoodWidget: Widget {
     }
 }
 
+// MARK: Lock screen
+
+struct LockFoodWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetKind.lockFood, provider: ActionProvider()) { entry in
+            LockFoodView(snapshot: entry.snapshot, now: entry.date)
+                .widgetURL(URL(string: "vita://log-food?record=1"))
+                .containerBackground(for: .widget) { Color.clear }
+        }
+        .configurationDisplayName("Food goal")
+        .description("Today against your goal and your week. Tap to dictate.")
+        .supportedFamilies([.accessoryRectangular])
+    }
+}
+
+struct LockSleepEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot
+    let syncing: Bool
+    let failed: Bool
+}
+
+struct LockSleepProvider: TimelineProvider {
+    /// A sync that hasn't finished by now was cut off by iOS.
+    private static let timeout: TimeInterval = 45
+
+    func placeholder(in context: Context) -> LockSleepEntry {
+        LockSleepEntry(date: .now, snapshot: .placeholder, syncing: false, failed: false)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (LockSleepEntry) -> Void) {
+        completion(context.isPreview ? placeholder(in: context) : entries()[0])
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LockSleepEntry>) -> Void) {
+        let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86400)).addingTimeInterval(60)
+        completion(Timeline(entries: entries(), policy: .after(min(midnight, .now.addingTimeInterval(30 * 60)))))
+    }
+
+    private func entries() -> [LockSleepEntry] {
+        let snapshot = WidgetSnapshot.load() ?? .placeholder
+        let now = Date.now
+        if let started = SharedStore.widgetSyncStarted {
+            let end = started.addingTimeInterval(Self.timeout)
+            let cutOff = LockSleepEntry(date: max(end, now), snapshot: snapshot, syncing: false, failed: true)
+            return end > now ? [LockSleepEntry(date: now, snapshot: snapshot, syncing: true, failed: false), cutOff] : [cutOff]
+        }
+        return [LockSleepEntry(date: now, snapshot: snapshot, syncing: false, failed: SharedStore.widgetSyncFailed)]
+    }
+}
+
+struct LockSleepWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetKind.lockSleep, provider: LockSleepProvider()) { entry in
+            LockSleepView(snapshot: entry.snapshot, syncing: entry.syncing, failed: entry.failed, now: entry.date)
+                .containerBackground(for: .widget) { Color.clear }
+        }
+        .configurationDisplayName("Sleep and sync")
+        .description("Last night from your band. Sync without opening Vita.")
+        .supportedFamilies([.accessoryRectangular])
+    }
+}
+
 @main
 struct VitaWidgetBundle: WidgetBundle {
     var body: some Widget {
@@ -330,5 +393,7 @@ struct VitaWidgetBundle: WidgetBundle {
         FoodWidget()
         VitaScoreWidget()
         VitaWidget()
+        LockFoodWidget()
+        LockSleepWidget()
     }
 }

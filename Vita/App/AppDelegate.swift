@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().setNotificationCategories([])
+        BandSyncHook.run = { await AppState.shared.syncBandFromWidget() }
         AppState.shared.startBackgroundUpdates()
         return true
     }

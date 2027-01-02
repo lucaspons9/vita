@@ -146,7 +146,7 @@ struct HourlySteps: View {
     }
 }
 
-/// Calories and protein against their goals.
+/// Calories and protein against their goals, your focus first and bigger.
 struct FoodCard: View {
     @Environment(AppState.self) private var state
     var day: Date
@@ -155,17 +155,17 @@ struct FoodCard: View {
     var body: some View {
         let meals = state.meals(on: day)
         let plan = state.plan
-        let kcal = meals.reduce(0) { $0 + $1.calories }
-        let left = plan.calories - kcal
+        let focus = state.profile.foodFocus
+        let left = focus.goal(in: plan) - focus.value(of: meals)
         let word = left < 0 ? "over" : Calendar.current.isDateInToday(day) ? "left" : "under"
         HomeCardView(title: "Food", note: meals.isEmpty ? "Nothing logged" : "") {
             FoodDetailView(day: day)
         } content: {
-            HomeValue(value: abs(left).formatted(), goal: "kcal \(word)")
+            HomeValue(value: abs(left).formatted(), goal: "\(focus.longUnit) \(word)")
             HStack(alignment: .bottom, spacing: 8) {
                 VStack(spacing: 10) {
-                    GoalBar(name: "Calories", value: kcal, goal: plan.calories, unit: "kcal", color: Palette.food)
-                    GoalBar(name: "Protein", value: meals.reduce(0) { $0 + $1.protein }, goal: plan.protein, unit: "g", color: Palette.protein)
+                    bar(focus, meals, plan, height: 18)
+                    bar(focus.other, meals, plan, height: 8)
                 }
                 // Logs to the day shown. Without AI features the sheet offers them and lets you type instead.
                 Button(action: onVoice) { PlusIcon(color: Palette.food) }
@@ -174,5 +174,10 @@ struct FoodCard: View {
                     .accessibilityIdentifier("log-food")
             }
         }
+    }
+
+    private func bar(_ kind: FoodFocus, _ meals: [Meal], _ plan: Plan, height: CGFloat) -> some View {
+        GoalBar(name: kind.title, value: kind.value(of: meals), goal: kind.goal(in: plan), unit: kind.unit,
+                color: kind.color, height: height)
     }
 }

@@ -26,9 +26,12 @@ struct VoiceLogSheet: View {
     @FocusState private var fieldFocused: Bool
     @State private var keyboardUp = false
     @State private var micTaps = 0
+    /// Opened from the lock screen: record without another tap.
+    @State private var startRecording: Bool
 
-    init(initialType: MealType? = nil, day: Date = .now) {
+    init(initialType: MealType? = nil, day: Date = .now, record: Bool = false) {
         self.initialType = initialType
+        _startRecording = State(initialValue: record)
         _day = State(initialValue: day)
     }
 
@@ -54,6 +57,7 @@ struct VoiceLogSheet: View {
             // No AI features, or AI estimates declined: typing (voice needs the AI).
             if !state.aiUnlocked || state.aiDeclined { typing = true }
             recorder.onLimit = { sendRecording() }
+            recordIfAsked()
         }
         // AI features turned on from the paywall (or the subscription finished loading): offer the mic; lapsed: back to typing.
         .onChange(of: state.aiUnlocked) { _, pro in
@@ -62,6 +66,7 @@ struct VoiceLogSheet: View {
             let type = !pro || state.aiDeclined
             withAnimation { typing = type }
             fieldFocused = type
+            recordIfAsked()
         }
         .sheet(isPresented: $showPaywall) { PaywallSheet() }
         .aiConsentAlert(isPresented: $askAI, state: state) {
@@ -212,6 +217,17 @@ struct VoiceLogSheet: View {
         }
         voiceMessage = nil
         Task { _ = await recorder.start() }
+    }
+
+    /// Waits for the subscription to load, and never asks for consent by itself. The short pause lets the app
+    /// finish coming to the front, or the microphone may not start.
+    private func recordIfAsked() {
+        guard startRecording, state.aiUnlocked, state.aiConsent else { return }
+        startRecording = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !recorder.isRecording, !analyzing, results.isEmpty { toggleRecording() }
+        }
     }
 
     private func sendRecording() {
@@ -398,6 +414,8 @@ struct MealsResultView: View {
     @Binding var meals: [FoodAnalysis]
     /// Day of meals the user didn't put a day on.
     var defaultDay: Date
+    /// Off in onboarding, where there is no plan yet to measure against.
+    var showsGoal = true
     var reanalyze: (String) async -> FoodAnalysis?
 
     static func saveTitle(_ meals: [FoodAnalysis], defaultDay: Date) -> String {
@@ -412,8 +430,9 @@ struct MealsResultView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(meals.count > 1 ? "\(meals.count) meals" : "Your meal")
-                    .font(.system(size: 26, weight: .bold))
-                    .padding(.top, 32)
+                    .font(.system(size: 22, weight: .bold))
+                    .padding(.top, 28)
+                if showsGoal { GoalPreview(meals: meals, defaultDay: defaultDay) }
                 ForEach($meals) { $meal in
                     MealCard(meal: $meal, defaultDay: defaultDay, reanalyze: reanalyze) {
                         withAnimation { meals.removeAll { $0.id == meal.id } }
@@ -428,6 +447,55 @@ struct MealsResultView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .sensoryFeedback(.warning, trigger: meals.count) { old, new in new < old }
+    }
+}
+
+/// Where your food goal lands once these are saved: what was already logged, plus the new part.
+/// Hidden when the meals are for different days.
+private struct GoalPreview: View {
+    var meals: [FoodAnalysis]
+    var defaultDay: Date
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        let days = Set(meals.map { Calendar.current.startOfDay(for: $0.day ?? defaultDay) })
+        if days.count == 1, let day = days.first {
+            let focus = state.profile.foodFocus
+            let before = focus.value(of: state.meals(on: day))
+            let added = focus.value(of: meals)
+            let goal = focus.goal(in: state.plan)
+            let total = before + added
+            let left = goal - total
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(abs(left).formatted())
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .contentTransition(.numericText())
+                    Text("\(focus.longUnit) \(left < 0 ? "over" : "left")")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Palette.secondary)
+                    Spacer()
+                    Text("+\(added.formatted()) \(focus.unit)")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(focus.color)
+                }
+                .monospacedDigit()
+                GeometryReader { geo in
+                    let scale = geo.size.width / CGFloat(max(goal, total, 1))
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(focus.color.opacity(0.18))
+                        // The whole of today behind, what was there before on top in a softer shade.
+                        Capsule().fill(focus.color).frame(width: CGFloat(total) * scale)
+                        Rectangle().fill(Palette.background.opacity(0.5)).frame(width: CGFloat(before) * scale)
+                    }
+                    .clipShape(Capsule())
+                }
+                .frame(height: 14)
+            }
+            .animation(.smooth, value: total)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(focus.title) after saving: \(total) of \(goal) \(focus.unit)")
+        }
     }
 }
 
@@ -450,8 +518,8 @@ private struct MealCard: View {
 
     var body: some View {
         let items = meal.items
-        Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 14) {
+        Card(padding: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Menu {
                         ForEach(MealType.allCases) { t in
@@ -459,8 +527,8 @@ private struct MealCard: View {
                         }
                     } label: {
                         Label(meal.type?.title ?? "Meal", systemImage: meal.type?.symbol ?? "fork.knife")
-                            .font(.system(size: 14, weight: .semibold))
-                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .font(.system(size: 13, weight: .semibold))
+                            .padding(.horizontal, 10).padding(.vertical, 5)
                             .foregroundStyle(Palette.ink)
                             .background(Capsule().fill(Palette.card))
                     }
@@ -475,13 +543,11 @@ private struct MealCard: View {
 
                 dish
 
-                VStack(spacing: 8) {
-                    stat("Calories", \.calories, "kcal", Palette.ink, .calories)
-                    HStack(spacing: 8) {
-                        stat("Protein", \.protein, "g", Palette.protein, .protein)
-                        stat("Carbs", \.carbs, "g", Palette.carbs, .carbs)
-                        stat("Fat", \.fat, "g", Palette.fat, .fat)
-                    }
+                HStack(spacing: 6) {
+                    stat("kcal", \.calories, "", Palette.ink, .calories)
+                    stat("Protein", \.protein, "g", Palette.protein, .protein)
+                    stat("Carbs", \.carbs, "g", Palette.carbs, .carbs)
+                    stat("Fat", \.fat, "g", Palette.fat, .fat)
                 }
 
                 Button {
@@ -543,8 +609,8 @@ private struct MealCard: View {
             }
         } label: {
             Label(Self.label(day), systemImage: "calendar")
-                .font(.system(size: 14, weight: .semibold))
-                .padding(.horizontal, 12).padding(.vertical, 7)
+                .font(.system(size: 13, weight: .semibold))
+                .padding(.horizontal, 10).padding(.vertical, 5)
                 .foregroundStyle(Palette.ink)
                 .background(Capsule().fill(Palette.card))
         }
@@ -562,7 +628,7 @@ private struct MealCard: View {
         if editingDish {
             HStack(alignment: .top, spacing: 8) {
                 TextField("What did you eat?", text: $dishDraft, axis: .vertical)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .focused($focus, equals: .dish)
                     .submitLabel(.done)
                     .onSubmit(updateDish)
@@ -582,7 +648,7 @@ private struct MealCard: View {
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(dishText)
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.system(size: 17, weight: .semibold))
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     Image(systemName: "pencil").font(.system(size: 14)).foregroundStyle(Palette.secondary)
@@ -638,23 +704,26 @@ private struct MealCard: View {
         )
     }
 
+    /// One of the four numbers, all the same size: the value to type over, and what it is under it.
     private func stat(_ title: String, _ key: WritableKeyPath<FoodItem, Int>, _ unit: String, _ color: Color, _ field: Field) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
+        VStack(spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
                 TextField("0", value: total(key), format: .number)
                     .keyboardType(.numberPad)
                     .focused($focus, equals: field)
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
                     .foregroundStyle(color)
                     .fixedSize()
                     .accessibilityLabel(title)
-                Text(unit).font(.system(size: 12)).foregroundStyle(Palette.secondary).fixedSize()
+                if !unit.isEmpty {
+                    Text(unit).font(.system(size: 11)).foregroundStyle(Palette.secondary).fixedSize()
+                }
             }
+            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Palette.card))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.card))
         .contentShape(Rectangle())
         .onTapGesture { focus = field }
     }

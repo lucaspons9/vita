@@ -73,6 +73,33 @@ struct WidgetSnapshot: Codable, Equatable {
         var next: String?
     }
 
+    /// For the lock screen widgets. Optional so snapshots saved before them still load.
+    var food: Food?
+    var night: Night?
+
+    struct Food: Codable, Equatable {
+        /// The goal you follow is protein rather than calories.
+        var followsProtein: Bool
+        var protein: Int
+        var proteinGoal: Int
+        /// Daily average of the goal you follow over the days you logged in the 7 before today.
+        var weekAverage: Int?
+    }
+
+    struct Night: Codable, Equatable {
+        struct Stretch: Codable, Equatable {
+            /// 0 awake, 1 REM, 2 light, 3 deep.
+            var stage: Int
+            var minutes: Double
+        }
+        /// The morning you woke up.
+        var day: Date
+        var hours: Double
+        var score: Int?
+        var stretches: [Stretch]
+        var weekAverageHours: Double?
+    }
+
     /// Average night this week (nights with something recorded).
     var sleepWeekAvg: Double? {
         let nights = sleepThisWeek.filter { $0 > 0 }

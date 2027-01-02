@@ -49,8 +49,10 @@ struct HomeHero: View {
                 .accessibilityHint("Shows Activity details")
                 .accessibilityIdentifier("hero-activity")
                 NavigationLink { FoodDetailView(day: day) } label: {
-                    ring("Food", value: kcal.formatted(), unit: "kcal", note: "of \(plan.calories.formatted())",
-                         progress: Double(kcal) / Double(max(plan.calories, 1)), color: Palette.food)
+                    let focus = state.profile.foodFocus
+                    let eaten = focus.value(of: meals)
+                    ring("Food", value: eaten.formatted(), unit: focus.longUnit, note: "of \(focus.goal(in: plan).formatted())",
+                         progress: Double(eaten) / Double(max(focus.goal(in: plan), 1)), color: focus.color)
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityHint("Shows Food details")

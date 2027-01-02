@@ -7,6 +7,8 @@ enum WidgetKind {
     static let food = "VitaFoodWidget"
     /// The small Quick log: the same five buttons in a 2 × 2 square.
     static let quickLogMini = "VitaQuickLogMiniWidget"
+    static let lockFood = "VitaLockFoodWidget"
+    static let lockSleep = "VitaLockSleepWidget"
 }
 
 /// Data the app and the widgets both read and write, kept in the App Group.
@@ -86,6 +88,20 @@ enum SharedStore {
         }
         workoutLogs = logs
         snapshot.save()
+    }
+
+    // MARK: Band sync from the lock screen
+
+    /// Set while a sync started from the widget runs.
+    static var widgetSyncStarted: Date? {
+        get { defaults.object(forKey: "widgetSyncStarted") as? Date }
+        set { defaults.set(newValue, forKey: "widgetSyncStarted") }
+    }
+
+    /// The last sync from the widget didn't reach the band.
+    static var widgetSyncFailed: Bool {
+        get { defaults.bool(forKey: "widgetSyncFailed") }
+        set { defaults.set(newValue, forKey: "widgetSyncFailed") }
     }
 
     static func reloadWidgets() {

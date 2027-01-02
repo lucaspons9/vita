@@ -94,6 +94,13 @@ enum Priority: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// The food number you care about most. It leads the Food ring and card on Home and the Food page.
+enum FoodFocus: String, Codable, CaseIterable, Identifiable {
+    case calories, protein
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+}
+
 struct UserProfile: Codable, Equatable {
     var sex: Sex = .male
     var birthDate: Date = Calendar.current.date(byAdding: .year, value: -28, to: .now) ?? .now
@@ -119,6 +126,13 @@ struct UserProfile: Codable, Equatable {
     /// Foods you don't eat (You → Foods you don't eat), e.g. "Pork", "Mushrooms". Optional in storage so
     /// profiles saved before it existed still load.
     var avoidFoodsSaved: [String]?
+    /// Optional in storage so profiles saved before it existed still load.
+    var foodFocusSaved: FoodFocus?
+
+    var foodFocus: FoodFocus {
+        get { foodFocusSaved ?? .calories }
+        set { foodFocusSaved = newValue }
+    }
 
     var avoidFoods: [String] {
         get { avoidFoodsSaved ?? [] }

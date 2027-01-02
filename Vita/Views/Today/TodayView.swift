@@ -8,6 +8,7 @@ struct TodayView: View {
     @Environment(AppState.self) private var state
     @State private var showVoiceLog = false
     @State private var voiceType: MealType?
+    @State private var voiceRecord = false
     @State private var showWorkoutLog = false
     @State private var showFocus = false
     @State private var showCoach = false
@@ -84,7 +85,7 @@ struct TodayView: View {
             .background(Palette.homeBackground)
             .safeAreaInset(edge: .top, spacing: 0) { StatusBarShield(color: Palette.homeBackground) }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType, day: selected) }
+            .sheet(isPresented: $showVoiceLog) { VoiceLogSheet(initialType: voiceType, day: selected, record: voiceRecord) }
             .sheet(isPresented: $showWorkoutLog) { WorkoutLogSheet(day: selected) }
             .sheet(item: $modifyingWalk) { WorkoutLogSheet(found: $0) }
             .sheet(isPresented: $showFocus) { FocusSheet().presentationDetents([.fraction(0.75), .large]) }
@@ -113,7 +114,7 @@ struct TodayView: View {
         case .body: BodyCard(day: selected)
         case .sleep: SleepCard(day: selected)
         case .activity: ActivityCard(day: selected, onWorkout: { showWorkoutLog = true })
-        case .food: FoodCard(day: selected, onVoice: { voiceType = nil; showVoiceLog = true })
+        case .food: FoodCard(day: selected, onVoice: { voiceType = nil; voiceRecord = false; showVoiceLog = true })
         }
     }
 
@@ -173,6 +174,7 @@ struct TodayView: View {
         state.pendingVoiceLog = nil
         goToToday()
         voiceType = request.meal
+        voiceRecord = request.record
         showVoiceLog = true
     }
 

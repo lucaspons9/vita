@@ -22,6 +22,14 @@ struct GoalsView: View {
                     Text("Busy week is on, so recommended walking and workouts are lower and sleep is longer. Switch it off from Home.")
                 }
             }
+            // A choice of what to look at, not a goal, so it applies at once.
+            Section {
+                Picker("Food shows first", selection: Binding(get: { state.profile.foodFocus },
+                                                              set: { state.profile.foodFocus = $0 })) {
+                    ForEach(FoodFocus.allCases) { Text($0.title).tag($0) }
+                }
+                .tint(Palette.ink)
+            }
         }
         // Room to scroll the last goal clear of the Save button, if it ever has to.
         .contentMargins(.bottom, showsSave ? 82 : 0, for: .scrollContent)
