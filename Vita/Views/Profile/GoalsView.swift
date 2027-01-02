@@ -5,6 +5,9 @@ struct GoalsView: View {
     @Environment(AppState.self) private var state
     /// Where you've moved the bars to, until saved.
     @State private var draft: [GoalKind: Double] = [:]
+    /// The Save button is showing its check.
+    @State private var justSaved = false
+    @State private var saves = 0
 
     var body: some View {
         List {
@@ -19,23 +22,45 @@ struct GoalsView: View {
                     Text("Busy week is on, so recommended walking and workouts are lower and sleep is longer. Switch it off from Home.")
                 }
             }
+        }
+        // Room to scroll the last goal clear of the Save button, if it ever has to.
+        .contentMargins(.bottom, showsSave ? 82 : 0, for: .scrollContent)
+        .overlay(alignment: .bottom) {
+            ZStack {
+                if showsSave {
+                    FloatingSaveButton(saved: justSaved, action: save)
+                        .padding(.horizontal, 22)
+                        .padding(.bottom, 12)
+                        .transition(.scale(scale: 0.94).combined(with: .offset(y: 24)).combined(with: .opacity))
+                }
+            }
+            .animation(.spring(duration: 0.45, bounce: 0.35), value: showsSave)
+            .animation(.spring(duration: 0.35, bounce: 0.2), value: justSaved)
+        }
+        .toolbar {
             if !changes.isEmpty {
-                Section {
-                    Button("Save", action: save)
-                        .buttonStyle(PrimaryButtonStyle())
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("goals-save")
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Undo") {
+                        withAnimation(.snappy) { draft = [:] }
+                    }
                 }
             }
         }
-        .animation(.snappy, value: changes.isEmpty)
+        // The check stays a moment, then the button leaves.
+        .task(id: justSaved) {
+            guard justSaved else { return }
+            try? await Task.sleep(for: .seconds(1.1))
+            if !Task.isCancelled { justSaved = false }
+        }
+        .sensoryFeedback(.success, trigger: saves)
         // It all fits on one screen, so it only scrolls if it has to (large text, small phones).
         .scrollBounceBehavior(.basedOnSize)
         .navigationTitle("Goals")
         .navigationBarTitleDisplayMode(.large)
         .onChange(of: state.profile) { _, _ in state.refreshNudges() }
     }
+
+    private var showsSave: Bool { justSaved || !changes.isEmpty }
 
     /// The goals moved away from what's stored, on their nearest step.
     private var changes: [GoalKind: Double] {
@@ -51,13 +76,20 @@ struct GoalsView: View {
         let shown = draft[kind].map(kind.snap) ?? current
         return Label {
             VStack(spacing: 6) {
-                LabeledContent(kind.title, value: "\(kind.shortLabel(shown)) \(kind.period)")
-                    .monospacedDigit()
+                LabeledContent {
+                    value(kind, stored: current, shown: shown)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                } label: {
+                    Text(kind.title)
+                }
+                .monospacedDigit()
                 Slider(value: Binding(
                     get: { draft[kind] ?? kind.clamp(current) },
                     set: { value in
                         guard value != (draft[kind] ?? kind.clamp(current)) else { return }
                         draft[kind] = value
+                        justSaved = false
                     }),
                        in: kind.range,
                        onEditingChanged: { editing in
@@ -76,13 +108,69 @@ struct GoalsView: View {
         .sensoryFeedback(.selection, trigger: shown)
     }
 
+    /// The stored goal; once moved, it's crossed out next to the new one.
+    private func value(_ kind: GoalKind, stored: Double, shown: Double) -> Text {
+        guard shown != stored else { return Text("\(kind.shortLabel(stored)) \(kind.period)") }
+        let old = Text(kind.crossedOutLabel(stored))
+            .strikethrough()
+            .font(.system(size: 15))
+            .foregroundStyle(Palette.secondary.opacity(0.7))
+        let new = Text(kind.shortLabel(shown))
+            .fontWeight(.semibold)
+            .foregroundStyle(Palette.ink)
+        return Text("\(old)  \(new) \(kind.period)")
+    }
+
     private func save() {
         var profile = state.profile
         for (kind, value) in changes { kind.set(value, in: &profile) }
+        saves += 1
+        justSaved = true
         withAnimation(.snappy) {
             state.profile = profile
             draft = [:]
         }
+    }
+}
+
+/// Save, floating over the bottom of Goals. Once pressed it shrinks to a circle and draws a check.
+private struct FloatingSaveButton: View {
+    var saved: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Text("Save")
+                    .font(.system(size: 17, weight: .semibold))
+                    .opacity(saved ? 0 : 1)
+                Checkmark()
+                    .trim(from: 0, to: saved ? 1 : 0)
+                    .stroke(style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    .frame(width: 22, height: 16)
+                    .opacity(saved ? 1 : 0)
+                    .animation(.easeOut(duration: 0.4).delay(0.2), value: saved)
+            }
+            .foregroundStyle(Palette.onInk)
+            .frame(maxWidth: saved ? 58 : .infinity)
+            .frame(height: 58)
+            .background(Capsule().fill(Palette.ink))
+            .shadow(color: .black.opacity(0.15), radius: 15, y: 10)
+        }
+        .buttonStyle(PressableStyle())
+        .allowsHitTesting(!saved)
+        .accessibilityLabel(saved ? "Saved" : "Save")
+        .accessibilityIdentifier("goals-save")
+    }
+}
+
+private struct Checkmark: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.32, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        return path
     }
 }
 
@@ -189,6 +277,14 @@ enum GoalKind: CaseIterable, Identifiable {
     /// The label without "steps", which the row's title already says.
     func shortLabel(_ value: Double) -> String {
         self == .steps ? Int(value).formatted() : label(value)
+    }
+
+    /// The old value when it's crossed out: the new one next to it already has the unit.
+    func crossedOutLabel(_ value: Double) -> String {
+        switch self {
+        case .calories, .steps, .workouts: Int(value).formatted()
+        case .sleep: label(value)
+        }
     }
 
     var period: String {
